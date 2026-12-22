@@ -24,6 +24,8 @@ const files = Object.fromEntries(['pages.mjs', 'short.mjs', 'project.json', 'scr
 const tile = "title: 'Order', text: 'A paid cart that never changes again. Table `orders`'"
 const text = (words) => [tile, `title: 'Order', text: '${words}'`]
 const LAYOUT = true
+/** A page with the files of all four parts of the sample. */
+const firstFiles = (more = '') => "firstFiles(null, {from: ['read']}, {parts: {Payments: [['flow-arrow', '`OrderService.js`', 'the whole payment'], ['plugs-connected', '`routes.js`', 'the endpoint']], Stock: [['books', '`Stock.js`', 'reserves a book'], ['arrow-u-up-left', '`RefundService.js`', 'returns the money']], Website: [['browser', '`index.html`', 'the cart'], ['receipt', '`OrderCard.js`', 'the paid order']], Letters: [['envelope-simple', '`Letters.js`', 'the receipt'], ['test-tube', '`orders.test.js`', 'the tests']]}" + more + '})\n\n'
 /** The larger checks are spread over the parts. */
 const turn = (n) => (n - 1) % parts === part_ - 1
 
@@ -40,6 +42,7 @@ const cases = [
   ['two parts of one colour', 'settings', 'have the same tone', 'project.json', '"browser", "tone": "c"', '"browser", "tone": "b"'],
   ['a ready page without its data', 'options', '"threat" is missing', 'pages.mjs', "threat: 'If", "treat: 'If"],
   ['a ready page never used', 'ready', 'made with legend', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
+  ['a note where four parts fill the page', 'count', 'leave out the note', 'pages.mjs', 'tree(null,', firstFiles(", note: ['info', 'Start with the payment.']") + 'tree(null,', false, 'check'],
   ['a mistyped option', 'options', 'no option "colour"', 'pages.mjs', "tone: 'a', title: 'Payment'", "colour: 'b', title: 'Payment'"],
   ['an unknown block', 'content', 'tiles is not defined', 'pages.mjs', "tile({icon: 'receipt'", "tiles({icon: 'receipt'"],
   ['an import', 'import', 'node:fs', 'pages.mjs', '// SAMPLE', "import fs from 'node:fs'\n// SAMPLE"],
@@ -207,6 +210,16 @@ try {
   const far = await inspect(work, 'check', {browser: false, short: true})
   if (!fs.existsSync(path.join(work, 'short.mjs')) || far.problems.some((x) => x.id === 'link')) fail('a link to a page of the full version', '', far.problems)
   restore()
+  if (turn(2)) {
+    put('pages.mjs', ['tree(null,', firstFiles() + 'tree(null,'])
+    const four = await inspect(work)
+    if (four.problems.length) fail('files to read first of four parts', '', four.problems)
+    restore()
+    put('project.json', ['"notInCode": {}', '"notInCode": {}, "style": {"Who changes which table": "the page is known by this name"}'])
+    const only = await inspect(work, 'check', {browser: false})
+    if (only.problems.length) fail('a reason for a page of the full version alone', '', only.problems)
+    restore()
+  }
   for (const [name, id, part, file, old, fresh, browser = false, mode = 'check', short = file === 'short.mjs'] of cases.filter((_, i) => i % parts === part_ - 1)) {
     const body = files[file].replace(old, old instanceof RegExp ? fresh : () => fresh)
     if (body === files[file]) { fail(name, `the sample has no "${old}" any more`); continue }

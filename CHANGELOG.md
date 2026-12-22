@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.2
+
+- `firstFiles` works for a module with four parts: two rows with two files each, without a note. Before, such a page never passed the check of sizes.
+- A reason in `style` is accepted for a page that stands only in the full version. Before, the check said that no page has this text.
+- The example of the README has the full version too, next to the short one.
+- The guide names the real length of a full version for a small module: 45–65 pages.
+
 ## 0.13.1
 
 - The HTML shows the whole page with the margins of the PDF. Before, most of the margin was cut and the content stood close to the edges. The browser check now measures it.

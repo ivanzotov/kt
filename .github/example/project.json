@@ -3,28 +3,121 @@
   "footer": "Book shop, pull request 1",
   "author": "The kt example",
   "language": "en",
-  "formats": ["html"],
-  "versions": ["short"],
+  "formats": [
+    "html"
+  ],
+  "versions": [
+    "full",
+    "short"
+  ],
   "repo": "../shop",
   "base": "main",
-  "scope": ["src", "web"],
-  "colors": {"brand": "#7a3e9d", "from": "--brand in web/shop.css"},
-  "logos": {"Stripe": "stripe", "Node.js": "nodedotjs"},
+  "scope": [
+    "src",
+    "web"
+  ],
+  "colors": {
+    "brand": "#7a3e9d",
+    "from": "--brand in web/shop.css"
+  },
+  "logos": {
+    "Stripe": "stripe",
+    "Node.js": "nodedotjs"
+  },
   "parts": {
-    "Payments": {"icon": "credit-card", "tone": "a"},
-    "Stock": {"icon": "books", "tone": "b"},
-    "Website": {"icon": "browser", "tone": "c"},
-    "Cart lock": {"icon": "lock", "tone": "d"}
+    "Payments": {
+      "icon": "credit-card",
+      "tone": "a"
+    },
+    "Stock": {
+      "icon": "books",
+      "tone": "b"
+    },
+    "Website": {
+      "icon": "browser",
+      "tone": "c"
+    },
+    "Cart lock": {
+      "icon": "lock",
+      "tone": "d"
+    }
   },
-  "example": {"Mia": "the buyer in all examples", "Night Train": "the book she buys"},
+  "example": {
+    "Mia": "the buyer in all examples",
+    "Night Train": "the book she buys"
+  },
   "terms": {
-    "Cart": {"instead": ["basket"], "known": "an ordinary word of every shop"},
-    "Order": {"instead": ["purchase"], "known": "an ordinary word of every shop"},
-    "Server": {"instead": ["instance"], "known": "an ordinary word for developers"}
+    "Cart": {
+      "instead": [
+        "basket"
+      ],
+      "known": "an ordinary word of every shop"
+    },
+    "Order": {
+      "instead": [
+        "purchase"
+      ],
+      "known": "an ordinary word of every shop"
+    },
+    "Server": {
+      "instead": [
+        "instance"
+      ],
+      "known": "an ordinary word for developers"
+    },
+    "Held copy": {
+      "instead": [
+        "reservation"
+      ]
+    },
+    "Idempotency key": {
+      "instead": [
+        "request key"
+      ]
+    }
   },
-  "icons": {"books": "a book, the thing the shop sells", "bookmark-simple": "a copy held for one cart"},
-  "facts": {},
-  "numbers": {"77": "a made-up cart number", "2071": "a made-up order number", "18.50": "a made-up price"},
+  "icons": {
+    "books": "a book, the thing the shop sells",
+    "bookmark-simple": "a copy held for one cart"
+  },
+  "facts": {
+    "tests": {
+      "proof": "tests",
+      "match": "pass (\\d+)"
+    },
+    "order_lines": "wc -l < src/OrderService.js",
+    "stripe_lines": "wc -l < src/StripeClient.js",
+    "stock_lines": "wc -l < src/Stock.js",
+    "lock_lines": "wc -l < src/CartLock.js",
+    "lost_charges": {
+      "proof": "lost",
+      "match": "charged (\\d+) times"
+    },
+    "two_charges": {
+      "proof": "two-servers",
+      "match": "charged (\\d+) time"
+    },
+    "one_charge": {
+      "proof": "one-server",
+      "match": "charged (\\d+) time"
+    }
+  },
+  "numbers": {
+    "77": "a made-up cart number",
+    "2071": "a made-up order number",
+    "18.50": "a made-up price"
+  },
   "notInCode": {},
-  "notInIndex": []
+  "notInIndex": [],
+  "ownDesign": {
+    "size": "nine short files need no chart of the largest ones, the four files of the payment are enough",
+    "operations": "the shop has no tables, so the page shows which step changes which data in memory"
+  },
+  "noLogo": {
+    "HTTP status codes": "a standard of the internet, it has no logo",
+    "Promise": "a part of the JavaScript language, it has no logo of its own"
+  },
+  "style": {
+    "`OrderService` is the only class that calls the others": "The map shows the classes on the server, the files of the website have a map of their own"
+  }
 }

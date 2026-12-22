@@ -9,16 +9,19 @@ cd "$1"
 git -C shop rev-parse -q --verify main >/dev/null || git -C shop branch main origin/main
 [ -d old ] || git -C shop worktree add -q --detach ../old main
 node "$root/scripts/pdf/kt.mjs" new pdf --repo shop
-cp "$root/.github/example/charges.mjs" .
+cp "$root/.github/example/charges.mjs" "$root/.github/example/risks.mjs" .
 cd pdf
-rm pages.mjs art/* screens/*
-cp "$root"/.github/example/*.json "$root/.github/example/short.mjs" "$root/.github/example/theme.css" .
-cp "$root/.github/example/art/till.svg" art/
+rm art/* screens/*
+cp "$root"/.github/example/*.json "$root/.github/example/pages.mjs" "$root/.github/example/short.mjs" "$root/.github/example/theme.css" .
+cp "$root"/.github/example/art/*.svg art/
 npm i --silent @fontsource-variable/figtree
 kt="$root/scripts/pdf/kt.mjs"
 node "$kt" prove tests -- node --test
 node "$kt" prove before -- node ../charges.mjs ../old 1
+node "$kt" prove one-test -- node --test --test-name-pattern=clicks
+node "$kt" prove one-server -- node ../charges.mjs . 1
 node "$kt" prove two-servers -- node ../charges.mjs . 2
+for what in lost refused unknown odd; do node "$kt" prove $what -- node ../risks.mjs . $what; done
 (cd ../shop && PORT=4881 exec node server.js) & one=$!
 (cd ../old && PORT=4882 exec node server.js) & two=$!
 trap 'kill $one $two 2>/dev/null' EXIT

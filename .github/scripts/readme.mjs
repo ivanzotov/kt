@@ -19,11 +19,30 @@ const round = async (png, width) => {
 // One picture for every question a reader has.
 const pages = await browser.newPage({viewport: {width: 1536, height: 912}, deviceScaleFactor: 1.5})
 for (const id of ['change', 'map', 'code', 'look', 'screen', 'failure']) {
-  await pages.goto(`${file}#${id}`)
+  await pages.goto(`${file}#s-${id}`)
   await pages.waitForTimeout(300)
-  const box = await pages.locator(`#${id} section`).boundingBox()
+  const box = await pages.locator(`#s-${id} section`).boundingBox()
   const picture = await round(await pages.screenshot({clip: box}), 1200)
   await picture.webp({quality: 86}).toFile(path.join(to, `page-${id}.webp`))
+}
+
+// All pages of both versions, so that one look tells how they differ.
+const small = await browser.newPage({viewport: {width: 1536, height: 912}, deviceScaleFactor: .5})
+for (const [name, columns, rows] of [['short', 4, 5], ['full', 8, 9]]) {
+  await small.goto(file)
+  const ids = await small.evaluate((v) => [...document.querySelectorAll(`[data-version="${v}"] .page`)].map((x) => x.id), name)
+  const gap = name === 'short' ? 16 : 10, width = Math.floor((1200 - gap * (columns - 1)) / columns), height = Math.round(width * 9 / 16), tiles = []
+  if (ids.length > columns * rows) throw new Error(`${name}: ${ids.length} pages do not fit into ${columns} by ${rows}`)
+  for (const [i, id] of ids.entries()) {
+    await small.goto(`${file}#${id}`)
+    await small.waitForTimeout(60)
+    const shape = (more) => Buffer.from(`<svg width="${width}" height="${height}"><rect x=".5" y=".5" width="${width - 1}" height="${height - 1}" rx="5" ${more}/></svg>`)
+    const page = await sharp(await small.screenshot({clip: await small.locator(`#${id} section`).boundingBox()})).resize(width, height, {fit: 'fill', kernel: 'lanczos3'}).composite([{input: shape('fill="#fff"'), blend: 'dest-in'}]).png().toBuffer()
+    tiles.push({input: await sharp(page).composite([{input: shape('fill="none" stroke="#b9b4c2"')}]).png().toBuffer(), left: i % columns * (width + gap), top: Math.floor(i / columns) * (height + gap)})
+  }
+  const lines = Math.ceil(ids.length / columns)
+  await sharp({create: {width: 1200, height: lines * (height + gap) - gap, channels: 4, background: {r: 0, g: 0, b: 0, alpha: 0}}}).composite(tiles).webp({quality: 88}).toFile(path.join(to, `${name}.webp`))
+  console.log(`${name}: ${ids.length} pages`)
 }
 
 // The tour: a reader goes through the document. The pointer is drawn, a headless browser has none.
@@ -48,20 +67,31 @@ await tour.evaluate(([x, y]) => { const p = document.querySelector('#pointer'); 
 await tour.waitForTimeout(400)
 await shoot(2000)
 const visit = async (id, ms) => {
-  await move(tour.locator(`.side a[href="#${id}"]`).first())
+  const link = tour.locator(`.side a[href="#${id}"]`).first()
+  await link.scrollIntoViewIfNeeded()
+  await move(link)
   delay[delay.length - 1] = 250
-  await tour.locator(`.side a[href="#${id}"]`).first().click()
+  await link.click()
   await tour.waitForTimeout(250)
   await shoot(ms)
 }
-await visit('change', 2600)
-await visit('map', 2200)
-await visit('code', 1200)
-for (const n of [1, 2, 3]) await move(tour.locator(`#code [data-note="${n}"]`).first())
-await visit('look', 2600)
-await visit('screen', 1800)
-for (const n of [1, 3, 4]) await move(tour.locator(`#screen [data-mark="${n}"]`).first())
-await visit('failure', 3000)
+await visit('s-change', 2600)
+await visit('s-map', 2200)
+await visit('s-code', 1200)
+for (const n of [1, 2, 3]) await move(tour.locator(`#s-code [data-note="${n}"]`).first())
+await visit('s-look', 2600)
+await visit('s-screen', 1800)
+for (const n of [1, 3, 4]) await move(tour.locator(`#s-screen [data-mark="${n}"]`).first())
+await visit('s-failure', 2600)
+// From the short version to the full one.
+const full = tour.locator('[data-version="short"] .which a:not(.now)')
+await move(full)
+delay[delay.length - 1] = 500
+await full.click()
+await tour.waitForTimeout(250)
+await shoot(2600)
+await visit('classes', 2200)
+await visit('lost', 2400)
 await browser.close()
 await sharp(frames, {join: {animated: true}}).webp({quality: 90, delay, loop: 0, effort: 5}).toFile(path.join(to, 'tour.webp'))
 for (const f of fs.readdirSync(to)) console.log(f, Math.round(fs.statSync(path.join(to, f)).size / 1000) + ' KB')

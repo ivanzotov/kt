@@ -34,20 +34,41 @@ Every page answers one question.
 
 <table>
 <tr>
-<td width="50%" valign="top"><b>What changed?</b><br><a href="https://ivanzotov.github.io/kt-example/#change"><img alt="Two columns, before and now, with three changes each" src=".github/assets/page-change.webp"></a></td>
-<td width="50%" valign="top"><b>Who talks to whom?</b><br><a href="https://ivanzotov.github.io/kt-example/#map"><img alt="A map: buyer, website, payments, Stripe, stock and the new cart lock" src=".github/assets/page-map.webp"></a></td>
+<td width="50%" valign="top"><b>What changed?</b><br><a href="https://ivanzotov.github.io/kt-example/#s-change"><img alt="Two columns, before and now, with three changes each" src=".github/assets/page-change.webp"></a></td>
+<td width="50%" valign="top"><b>Who talks to whom?</b><br><a href="https://ivanzotov.github.io/kt-example/#s-map"><img alt="A map: buyer, website, payments, Stripe, stock and the new cart lock" src=".github/assets/page-map.webp"></a></td>
 </tr>
 <tr>
-<td valign="top"><b>Which lines matter?</b><br><a href="https://ivanzotov.github.io/kt-example/#code"><img alt="The method pay with three numbered notes beside it" src=".github/assets/page-code.webp"></a></td>
-<td valign="top"><b>What does the user see now?</b><br><a href="https://ivanzotov.github.io/kt-example/#look"><img alt="The order card before and now, with numbers on the changes" src=".github/assets/page-look.webp"></a></td>
+<td valign="top"><b>Which lines matter?</b><br><a href="https://ivanzotov.github.io/kt-example/#s-code"><img alt="The method pay with three numbered notes beside it" src=".github/assets/page-code.webp"></a></td>
+<td valign="top"><b>What does the user see now?</b><br><a href="https://ivanzotov.github.io/kt-example/#s-look"><img alt="The order card before and now, with numbers on the changes" src=".github/assets/page-look.webp"></a></td>
 </tr>
 <tr>
-<td valign="top"><b>Where does each field end up?</b><br><a href="https://ivanzotov.github.io/kt-example/#screen"><img alt="The order card on the left, the JSON answer on the right, arrows from five fields to their places" src=".github/assets/page-screen.webp"></a></td>
-<td valign="top"><b>What can still go wrong?</b><br><a href="https://ivanzotov.github.io/kt-example/#failure"><img alt="A failure in four steps, with its cause, consequences and solution" src=".github/assets/page-failure.webp"></a></td>
+<td valign="top"><b>Where does each field end up?</b><br><a href="https://ivanzotov.github.io/kt-example/#s-screen"><img alt="The order card on the left, the JSON answer on the right, arrows from five fields to their places" src=".github/assets/page-screen.webp"></a></td>
+<td valign="top"><b>What can still go wrong?</b><br><a href="https://ivanzotov.github.io/kt-example/#s-failure"><img alt="A failure in four steps, with its cause, consequences and solution" src=".github/assets/page-failure.webp"></a></td>
 </tr>
 </table>
 
 Afterwards the developer can explain why the code exists, find the right place from a user complaint, predict what a failure does, and change something small.
+
+## Short and full, both by default
+
+One command makes two versions in one file. A switch at the top leads from one to the other. These are all pages of the example:
+
+<table>
+<tr>
+<td width="50%" valign="top"><b>Short</b>: 14 pages, about 10 minutes<br><br><a href="https://ivanzotov.github.io/kt-example/#s-cover"><img alt="All 14 pages of the short version" src=".github/assets/short.webp"></a></td>
+<td width="50%" valign="top"><b>Full</b>: 65 pages, about 45 minutes<br><br><a href="https://ivanzotov.github.io/kt-example/#cover"><img alt="All 65 pages of the full version" src=".github/assets/full.webp"></a></td>
+</tr>
+<tr>
+<td valign="top"><b>For</b> a reviewer, or the first day with the code</td>
+<td valign="top"><b>For</b> the developer who will change the code</td>
+</tr>
+<tr>
+<td valign="top">What changed, who talks to whom, the main path, the one method to know, the main failure, three questions</td>
+<td valign="top">Seven chapters: purpose, what the user sees, the module from the outside and from the inside, rules and failures, reading the code, practice</td>
+</tr>
+</table>
+
+The short version takes its pages from the full one, so the two never disagree. Need only one? Say `/kt billing short` or `/kt billing full`. A module with about 40 files gets 70–85 pages in the full version.
 
 ## Three formats
 
@@ -57,14 +78,9 @@ Afterwards the developer can explain why the code exists, find the right place f
 | **PDF** | The same pages to print or send | <code>/kt&nbsp;billing&nbsp;pdf</code> |
 | **Video** | A narrated video with subtitles, 3–5 or 20–30 minutes | <code>/kt&nbsp;billing&nbsp;video</code> |
 
-HTML and PDF come in two versions. The **short** one takes 10–15 minutes and has 10–20 pages, like the example above. The **full** one has seven chapters, from the purpose of the module to exercises: 30–40 pages for a small module, 70–85 for about 40 files.
+**A video** looks like this (two scenes at double speed):
 
-<table>
-<tr>
-<td width="50%" valign="top"><b>Pages of a full version</b><br><img alt="Six pages: the cover, a map, the size of the module, a code walkthrough, a failure step by step, and an assessment" src=".github/assets/pages.jpg"></td>
-<td width="50%" valign="top"><b>Two scenes of a video</b>, at double speed<br><img alt="Arrows between the browser, the shop and Stripe appear one by one, then lines of a Java method light up next to short notes" src=".github/assets/sample.webp"></td>
-</tr>
-</table>
+<img width="560" alt="Arrows between the browser, the shop and Stripe appear one by one, then lines of a Java method light up next to short notes" src=".github/assets/sample.webp">
 
 ## Checked against your code
 

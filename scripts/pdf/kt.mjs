@@ -240,7 +240,7 @@ export async function inspect(folder, mode = 'check', {browser = true, short = f
   if (all && !(both && short)) {
     for (const k of all.claims.unused()) say('settings', `project.json: indirect["${k}"] is not needed, the code shows it or no arrow says it`)
     for (const name of Object.keys(project.icons ?? {})) if (!all.used.icons.has(name)) say('settings', `project.json: the icon "${name}" is not used on any page`)
-    const written = new Set(all.pages.flatMap((p) => (p.texts ?? []).map((t) => t.raw)))
+    const written = new Set([...kit.pages, ...all.pages].flatMap((p) => (p.texts ?? []).map((t) => t.raw)))
     for (const k of Object.keys(project.style ?? {})) if (!written.has(k)) say('settings', `project.json: style["${k.slice(0, 40)}"] is not needed, no page has this text`)
     for (const name of Object.keys(project.facts ?? {})) if (!all.used.facts.has(name)) say('settings', `project.json: the fact "${name}" is not used on any page`)
   }

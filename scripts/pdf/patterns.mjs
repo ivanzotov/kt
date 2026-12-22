@@ -78,17 +78,20 @@ export function makePatterns({blocks, words, project, take, count, problem, page
         notes: {'': 'what the main folder holds', 'folder': 'what it holds', ...}, every folder. The files come from the commit. */
     tree: ready('tree', ['notes'], [], (d) => [[12, 6, tree(d.notes)]]),
 
-    /** Where to start reading. parts: {part: [[icon, '`File`', text], ...]}, every part of the module, two to four, up to ten files in all; note: [icon, text] */
-    firstFiles: ready('firstFiles', ['parts', 'note'], [], (d) => {
+    /** Where to start reading. parts: {part: [[icon, '`File`', text], ...]}, every part of the module, two to four, up to ten files in all; note: [icon, text].
+        Four parts stand in two rows with two files each, and there is no room for a note. */
+    firstFiles: ready('firstFiles', ['parts'], ['note'], (d) => {
       const all = count('firstFiles', Object.entries(d.parts ?? {}), 2, 4, 'parts')
       record('parts', {names: all.map((x) => x[0])})
       count('firstFiles', all.flatMap((x) => x[1]), 4, 10, 'files')
+      if (all.length === 4 && d.note) problem('count', 'firstFiles: four parts fill the page, leave out the note')
+      if (all.length < 4 && !d.note) problem('options', 'firstFiles: "note" is missing')
       const stem = (x) => String(x[1]).replace(/`/g, '').replace(/\.\w+$/, '')
       record('start', {files: Object.fromEntries(all.flatMap(([name, files]) => (files ?? []).map((x) => [stem(x), parts[name]?.tone ?? 'accent'])))})
       return [...all.map(([name, files]) => {
         if (!parts[name]) problem('parts', `firstFiles: there is no part "${name}" in parts of project.json. Parts: ${Object.keys(parts).join(', ')}`)
         const {icon = 'cube', tone = 'none'} = parts[name] ?? {}
-        return [12 / all.length, 5, panel({icon, tone, title: name}, rows('firstFiles', files, 2, 5, tone))]
+        return [...(all.length === 4 ? [6, 3] : [12 / all.length, 5]), panel({icon, tone, title: name}, rows('firstFiles', files, 2, all.length === 4 ? 2 : 5, tone))]
       }), ...remark(d.note)]
     }),
 

@@ -238,7 +238,7 @@ All of this is made for you, also the chapter numbers, the numbers of the questi
 
 ## Length
 
-The full version: up to 15 files, 30–40 pages; around 40 files, 70–85 pages; scale in proportion between and slightly above. Over 100 files, first propose how to split the module.
+The full version: up to 15 files, 45–65 pages; around 40 files, 70–85 pages; scale in proportion between and slightly above. Over 100 files, first propose how to split the module.
 
 ## Check
 
