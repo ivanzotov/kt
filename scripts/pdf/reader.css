@@ -1,6 +1,6 @@
 /* The HTML document around the pages: the bar, the contents, one page at a time. The pages themselves are in layout.css.
    Pages change without scripts: a link leads to #id, and :target shows that page. Where a preview blocks such links, reader.js sets .on.
-   A page is 1536x864. Its empty margins are cut to 1424x760, because the window has edges of its own. */
+   A page is 1536x864 and is shown whole, with the same margins of 72 as in the PDF. */
 html, body { height: 100%; overflow: hidden; background: var(--page) }
 .kt { height: 100vh; height: 100dvh; background: var(--page); color: var(--text); font: 15px/20px var(--font); outline: none }
 .kt [hidden] { display: none !important }
@@ -40,9 +40,11 @@ html, body { height: 100%; overflow: hidden; background: var(--page) }
 .main { overflow: auto; container: page / size; grid-column: 2 }
 .fold:checked ~ .main { grid-column: 1 / -1 }
 .page { min-height: 100%; place-content: center }
-/* The page fills the width. It may fill the height as well, unless its text would get smaller than 12 px. */
-.fit { --w: tan(atan2(100cqw, 1424px)); --h: tan(atan2(100cqh, 760px)); --k: max(min(var(--w), var(--h)), min(var(--w), .72)); width: calc(1424px * var(--k)); height: calc(760px * var(--k)); position: relative; overflow: hidden }
-.fit section { font: 20px/28px var(--font); transform-origin: 0 0; transform: scale(var(--k)) translate(-56px, -48px) }
+/* The page fills the width. It may fill the height as well, unless its text would get smaller than 12 px.
+   --cut is taken from every side of the page: nothing, except in a narrow window, where the text needs the room more than the margins. */
+.fit { --cut: 0px; --pw: calc(1536px - 2 * var(--cut)); --ph: calc(864px - 2 * var(--cut)); --w: tan(atan2(100cqw, var(--pw))); --h: tan(atan2(100cqh, var(--ph))); --k: max(min(var(--w), var(--h)), min(var(--w), .72)); width: calc(var(--pw) * var(--k)); height: calc(var(--ph) * var(--k)); position: relative; overflow: hidden }
+.fit section { font: 20px/28px var(--font); transform-origin: 0 0; transform: scale(var(--k)) translate(calc(-1 * var(--cut)), calc(-1 * var(--cut))) }
+@container page (max-width: 1000px) { .fit { --cut: 40px } }
 .fit footer .way, .fit footer .num, .fit footer > a[href*='contents'], .fit .stamp { display: none }
 .fit footer .after { margin-left: auto; color: var(--ink); font-weight: 600; white-space: nowrap }
 
@@ -70,7 +72,8 @@ html, body { height: 100%; overflow: hidden; background: var(--page) }
 .away { position: absolute; left: 50%; bottom: 24px; z-index: 20; transform: translateX(-50%); width: min(680px, calc(100% - 32px)); padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); box-shadow: 0 8px 32px rgb(0 0 0 / .18) }
 .away input { display: block; width: 100%; margin-top: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--page); color: var(--ink); font: 14px/20px var(--mono) }
 
-@media (max-width: 1279px) {
+/* Beside the contents the page needs 1075 px to stay readable. */
+@media (max-width: 1359px) {
   .side { display: none; position: absolute; z-index: 10; left: 0; top: 48px; bottom: 0; width: min(340px, 100%); box-shadow: 0 8px 32px rgb(0 0 0 / .18) }
   .fold:checked ~ .side { display: block }
   .main { grid-column: 1 / -1 }

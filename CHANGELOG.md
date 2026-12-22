@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.1
+
+- The HTML shows the whole page with the margins of the PDF. Before, most of the margin was cut and the content stood close to the edges. The browser check now measures it.
+- The contents stand beside the page from a window of 1360 px, so the text stays large enough.
+
 ## 0.13.0
 
 - **What the user sees is shown.** Two new ready pages: `beforeAfter` for a changed look, and `screenData` for an answer of the backend. The second one is split in half: the component on the left, the endpoint and its JSON on the right, an arrow from every field to its place.

@@ -29,8 +29,10 @@
         if (small) say(`${where}: text of ${getComputedStyle(small).fontSize}: "${words(small)}"`)
         if (main.scrollWidth > main.clientWidth + 1) say(`${where}: ${main.scrollWidth - main.clientWidth}px stick out to the right`)
         if (MODE !== 'phone') {
-          const scale = page.querySelector('.fit').getBoundingClientRect().width / 1424
-          if (!(scale > .7) || Math.abs(page.querySelector('section').getBoundingClientRect().width / 1536 - scale) > .01) say(`${where}: the page is drawn at ${scale.toFixed(2)} of its size`)
+          const sheet = page.querySelector('section').getBoundingClientRect(), fit = page.querySelector('.fit').getBoundingClientRect(), scale = sheet.width / 1536
+          if (!(scale > .69)) say(`${where}: the page is drawn at ${scale.toFixed(2)} of its size`)
+          // The margins of the PDF, 72 of 1536, are there on every side.
+          if (['left', 'top', 'right', 'bottom'].some((s) => Math.abs(sheet[s] - fit[s]) > 1)) say(`${where}: the margins of the page are cut`)
         } else {
           const blocks = all('.body > .block', page).map((e) => e.getBoundingClientRect())
           if (blocks.some((b, n) => n && b.top < blocks[n - 1].bottom - 1)) say(`${where}: blocks cover each other on a phone`)

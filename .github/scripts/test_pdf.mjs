@@ -318,7 +318,8 @@ try {
       ['a picture from another site', 'the preview blocks', (s) => s.replace('</h1>', '<img alt="" src="https://example.com/a.png"></h1>')],
       ['handlers that do not run', 'does not lead to it', (s) => s.replace('onclick="', 'data-off="').replace('onkeydown="', 'data-off2="')],
       ['a broken script', 'a script fails', (s) => s.replace('onclick="', 'onclick="nothing_here(); ')],
-      ['a page wider than the window', 'stick out', (s) => s.replace('.fit { --w', '.fit { min-width: 1600px; --w')],
+      ['a page wider than the window', 'stick out', (s) => s.replace('.fit { --cut', '.fit { min-width: 1600px; --cut')],
+      ['margins smaller than in the PDF', 'margins of the page are cut', (s) => s.replace('--cut: 0px', '--cut: 56px')],
       ['an answer without room', 'too long for its place', (s) => s.replace(/(<details class="told">[\s\S]*?<b>)/, '$1' + 'A very long answer. '.repeat(60))],
       ['a search that finds nothing', 'the search does not', (s) => s.replace('oninput="', 'data-off3="')],
       ['small letters from the bar', 'text of 15px', (s) => s.replace('.fit section { font: 20px/28px var(--font);', '.fit section {')],
@@ -364,5 +365,5 @@ try {
   await checkLinks(new Map([['https://no-such-site.invalid/', 'Nothing']]), (id, text) => gone.push({id, text}))
   if (!gone.length) fail('a link to a site that does not exist', '')
 } finally { restore() }
-console.log(`Part ${part_} of ${parts}, ${cases.length + 42} planted mistakes in all, ${wrong} not caught`)
+console.log(`Part ${part_} of ${parts}, ${cases.length + 43} planted mistakes in all, ${wrong} not caught`)
 process.exit(wrong ? 1 : 0)
