@@ -13,12 +13,14 @@ import {iconsFor} from '../../scripts/pdf/signs.mjs'
 import {columns, treeRows} from '../../scripts/pdf/tree.mjs'
 import {crossings} from '../../scripts/pdf/logic.mjs'
 import {takeAnswers, unread, writeList} from '../../scripts/pdf/voice.mjs'
+import {checkScreens, lead, linesOf, shows, spread, withoutGaps, writeAnswer} from '../../scripts/pdf/screen.mjs'
+import {isVisual} from '../../scripts/pdf/survey.mjs'
 import {makeReader} from '../../scripts/pdf/reader.mjs'
 import {inspect, next, python, tryHtml} from '../../scripts/pdf/kt.mjs'
 
 const work = path.resolve(process.argv[2])
 const [part_, parts] = (process.argv[3] ?? '1/1').split('/').map(Number)
-const files = Object.fromEntries(['pages.mjs', 'short.mjs', 'project.json', 'theme.css', 'art/shop.svg', 'proofs/tests.json'].map((f) => [f, fs.readFileSync(path.join(work, f), 'utf8')]))
+const files = Object.fromEntries(['pages.mjs', 'short.mjs', 'project.json', 'screens/order.json', 'theme.css', 'art/shop.svg', 'proofs/tests.json'].map((f) => [f, fs.readFileSync(path.join(work, f), 'utf8')]))
 const tile = "title: 'Order', text: 'A paid cart that never changes again. Table `orders`'"
 const text = (words) => [tile, `title: 'Order', text: '${words}'`]
 const LAYOUT = true
@@ -126,7 +128,7 @@ const cases = [
   ['only one chapter of seven', 'chapters', 'seven are needed', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
   ['a sample left inside', 'unfinished', 'text of the sample', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
   ['a short version without the main path', 'short', 'the main path in order', 'short.mjs', "reuse('path')", '', false, 'build'],
-  ['a short version that is too short', 'short', 'has 9 pages', 'short.mjs', "reuse('map')\nreuse('words')\nreuse('stack')\nreuse('tree')\nreuse('path')\n", '', false, 'build'],
+  ['a short version that is too short', 'short', 'has 9 pages', 'short.mjs', "reuse('map')\nreuse('words')\nreuse('stack')\nreuse('tree')\nreuse('path')\nreuse('code')\n", '', false, 'build'],
   ['a short version without the main thing first', 'short', 'must be essentials', 'short.mjs', "essentials(null, {from: ['read']}, {", "reuse('map')\nessentials(null, {from: ['read']}, {", false, 'build'],
   ['a page twice in the short version', 'short', 'two pages have the title', 'short.mjs', "reuse('words')", "reuse('words')\nreuse('words')", false, 'build'],
   ['a sample left in the short version', 'unfinished', 'still in short.mjs', 'short.mjs', '// SAMPLE', '// sample', false, 'build'],
@@ -163,6 +165,23 @@ const cases = [
   ['icons glued together', 'layout', 'look glued together', 'pages.mjs', "    [null, '`RefundService`: refunds', '{refund_lines}', 'a', '{refund_lines} lines'],\n", ['one', 'two', 'three', 'four', 'five'].map((n) => `    ['number-circle-${n}', 'Refunds ${n}', '{refund_lines}', 'a', '{refund_lines} lines'],\n`).join(''), LAYOUT],
   ['words over an arrow', 'layout', 'cover an arrow', 'pages.mjs', "tone: 'a', back: true, shift: 10}", "tone: 'a', back: true, shift: 10, text: 'paid'}", LAYOUT],
   ['texts nobody else has read', 'read', 'second pair of eyes', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
+  // What the user sees.
+  ['a field the answer does not have', 'example', 'no such field', 'pages.mjs', "{field: 'book'}", "{field: 'boook'}"],
+  ['a value nobody sees', 'screen', 'does not show true', 'pages.mjs', "{field: 'paid', shows: 'Paid', how: 'The label appears only when `paid` is true.'}", "{field: 'paid'}"],
+  ['another text without a reason', 'screen', 'Say in how', 'pages.mjs', "{field: 'paid', shows: 'Paid', how: 'The label appears only when `paid` is true.'}", "{field: 'paid', shows: 'Paid'}"],
+  ['a text that is not on the screen', 'screen', 'does not show "Total"', 'pages.mjs', "{field: 'order'},", "{field: 'order', shows: 'Total'},"],
+  ['a component that does not use the field', 'claim', 'never uses order', 'pages.mjs', "component: 'web/OrderCard.js'", "component: 'src/Stock.js'"],
+  ['a component that does not exist', 'file', 'there is no file web/Card.js', 'pages.mjs', "component: 'web/OrderCard.js'", "component: 'web/Card.js'"],
+  ['another endpoint than the recorded one', 'claim', 'was recorded with POST /orders', 'pages.mjs', "method: 'POST', route: '/orders', when: 'The button \"Pay\" in the cart',\n  screen", "method: 'GET', route: '/orders', when: 'The button \"Pay\" in the cart',\n  screen"],
+  ['an answer typed by hand', 'example', 'the recorded answer has 1042', 'pages.mjs', "  screen: 'order', alt: 'The card of", "  answer: '{\"order\": 1043, \"book\": \"The Long Road\", \"paid\": true}', screen: 'order', alt: 'The card of"],
+  ['two arrows from one line', 'options', 'has an arrow already', 'pages.mjs', "{field: 'book'},", "{field: 'book'}, {field: 'book'},"],
+  ['a screen nobody recorded', 'file', 'there is no screens/orders.png', 'pages.mjs', "  screen: 'order', alt: 'The card of", "  screen: 'orders', alt: 'The card of"],
+  ['before and now are the same picture', 'proof', 'the same picture', 'pages.mjs', "before: {screen: 'order-before'", "before: {screen: 'order'"],
+  ['a change without a place', 'options', 'where it is seen', 'pages.mjs', "opening the letter.', after: 'The Long Road'}", "opening the letter.'}"],
+  ['a picture of a real address', 'secret', 'anna@shop.com', 'screens/order.json', '"Continue shopping"', '"anna@shop.com"'],
+  ['a picture of another commit', 'proof', 'was made on commit', 'screens/order.json', '"commit": "', '"commit": "0'],
+  ['a base that does not exist', 'repo', 'base "nowhere"', 'project.json', '"scope":', '"base": "nowhere", "scope":'],
+  ['a frontend that does not exist', 'repo', 'frontend "../web"', 'project.json', '"scope":', '"frontend": "../web", "scope":'],
   ['an unknown format', 'settings', 'formats is', 'project.json', '"formats": ["html"]', '"formats": ["web"]'],
   ['an unknown version', 'settings', 'versions is', 'project.json', '["full", "short"]', '["full", "brief"]'],
   ['a version nobody asked for', 'settings', 'has no "short"', 'project.json', '["full", "short"]', '["full"]', false, 'check', true],
@@ -255,6 +274,29 @@ try {
     if (crossings(lines).length !== 2) fail('arrows that cross', JSON.stringify(crossings(lines)))
   }
 
+  // What the user sees: small parts first, then what the survey asks for.
+  if (turn(5)) {
+    const same = (name, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) fail(name, `${JSON.stringify(a)} instead of ${JSON.stringify(b)}`) }
+    same('values as the user sees them', [shows('Total $1,250.50', 1250.5), shows('1.250,50 €', 1250.5), shows('1 250', 1250), shows('Order 1200', 12), shows('ORDER open', 'Open'), shows('Paid', true)], [true, true, true, false, true, false])
+    const body = {id: 1, total: 5, who: {id: 2, name: 'Anna'}, items: [{id: 1, title: 'A'}, {id: 2, title: 'B'}, {id: 3, title: 'C'}]}
+    const text = writeAnswer(body, ['items[1].title', 'total'], 8, 54), lines = linesOf(text)
+    same('a shortened answer keeps the place in a list', [text.split('\n')[lines['items[1].title']].trim(), text.split('\n')[lines.total].trim()], ['"items": [{…}, {"title": "B", …}, …]', '"total": 5,'])
+    same('a shortened answer can be read by a program', JSON.parse(withoutGaps(text)).items[1], {title: 'B'})
+    same('an arrow goes around a text', lead([10, 100, 50, 20], [[100, 100, 50, 20]], [], {right: 300, height: 400})?.edge > 0, true)
+    same('no way for an arrow', lead([10, 100, 50, 20], [[62, 0, 50, 400], [0, 0, 60, 98], [0, 122, 60, 278]], [], {right: 300, height: 400}), null)
+    same('numbers keep a distance', spread([100, 104, 300], 24, 60, 400), [100, 124, 300])
+    same('files the user sees', ['a.css', 'A.tsx', 'web/a.vue', 'a.java', 'A.test.tsx'].map((f) => isVisual(f, '')), [true, true, true, false, false])
+    const shop = {file: 'src/routes.js', method: 'POST', route: '/orders', bare: '/orders', seen: ['web/index.html']}
+    const ask = (found, project = {}, pages = [], short = false) => { const said = []; checkScreens({pages, project, found: {visual: [], onScreen: [], changed: null, ...found}, short, say: (id, t) => said.push(t) }); return said.join('|') }
+    same('an answer on a screen must be shown', /connects an answer/.test(ask({onScreen: [shop]})), true)
+    same('a changed look must be shown', /beforeAfter/.test(ask({visual: ['a.css'], changed: {'a.css': 'M'}})), true)
+    same('a new look has no before', /Show it with screenData/.test(ask({visual: ['a.css'], changed: {'a.css': 'A'}})), true)
+    same('the short version shows it too', /short document/.test(ask({onScreen: [shop]}, {}, [], true)), true)
+    same('a reason is enough', [ask({onScreen: [shop]}, {notOnScreen: {'POST /orders': 'only a test page'}}), ask({visual: ['a.css']}, {ownDesign: {beforeAfter: 'only a letter'}}), ask({visual: []})], ['', '', ''])
+    const seen = survey({scope: ['api.js'], files: ['api.js', 'Card.jsx', 'other.js'], text: (f) => ({'api.js': "app.get('/api/orders/:id', x); app.delete('/api/orders/:id', x)", 'Card.jsx': 'await fetch(`${API}/orders/${id}`)', 'other.js': "fetch('/api/books')"})[f]})
+    same('the endpoint a screen asks', seen.onScreen.map((e) => `${e.method} ${e.route} ${e.seen}`), ['GET /api/orders/:id Card.jsx'])
+  }
+
   // The HTML document: the sample works everywhere, and every kind of damage is found.
   if (turn(4)) {
     const seen = [await inspect(work, 'check', {short: true, keep: true}), await inspect(work, 'check', {keep: true})], out = path.join(work, 'out')
@@ -322,5 +364,5 @@ try {
   await checkLinks(new Map([['https://no-such-site.invalid/', 'Nothing']]), (id, text) => gone.push({id, text}))
   if (!gone.length) fail('a link to a site that does not exist', '')
 } finally { restore() }
-console.log(`Part ${part_} of ${parts}, ${cases.length + 28} planted mistakes in all, ${wrong} not caught`)
+console.log(`Part ${part_} of ${parts}, ${cases.length + 42} planted mistakes in all, ${wrong} not caught`)
 process.exit(wrong ? 1 : 0)

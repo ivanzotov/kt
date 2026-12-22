@@ -13,7 +13,7 @@ export const EXPECTED = ['legend', 'glossary', 'stack', 'size', 'tree', 'firstFi
 
 const NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'].map((n) => 'number-circle-' + n)
 
-export function makePatterns({blocks, words, project, take, count, problem, pages, claims, used, record, sign, source}) {
+export function makePatterns({blocks, words, project, take, count, problem, pages, claims, used, record, sign, source, look, binding, screenOf}) {
   const {page, tree, tile, list, panel, note, table, matrix, key, stat, bars, steps, tech, code, example, notes, endpoint, judge, ask} = blocks
   const parts = project.parts ?? {}
   const remark = (n) => n ? [[12, 1, note(...[].concat(n))]] : []
@@ -33,6 +33,9 @@ export function makePatterns({blocks, words, project, take, count, problem, page
     if (usual && !title) for (const t of pages.at(-1).texts) if (t.kind === 'title') t.fixed = true
     Object.assign(pages.at(-1), {pattern: name}, name === 'glossary' && {explains: [...pages.at(-1).explains, ...(d.words ?? []).map((w) => w[1])]}, name === 'meet' && {example: true, from: []})
   }
+
+  /** A recorded screen is a proof by itself. */
+  const seenBy = (names) => names.every((n) => screenOf(n)?.recorded) ? {from: ['run'], proof: names} : {from: ['read']}
 
   return {
     /** What the colours and marks mean. parts: {part: text}, grades: [good, better, change], origins: {run, read, plan, idea...: text}, note: [icon, text] */
@@ -100,6 +103,34 @@ export function makePatterns({blocks, words, project, take, count, problem, page
       [6, 2, example({title: words.request, lang: 'json', text: d.request})],
       [6, 5, panel({icon: 'warning-circle', tone: 'warn', title: words.errors}, rows('request errors', d.errors, 3, 4, 'warn'))],
       [6, 3, example({title: d.status, lang: 'json', text: d.answer})]]),
+
+    /** An answer and the screen that shows it: the component on the left, the JSON on the right, an arrow from every field to its place.
+        screen: a record made with kt.mjs screen <name> <url> --select '...' --data 'GET /...'; alt: what it shows, in a sentence.
+        component: the file that draws it. links: 1-6 {field: 'items[0].title', shows: 'the text on the screen', how: 'what the component does with it'}.
+        shows may be left out if the screen shows the value itself. how is needed when it shows something else: true as "Paid".
+        at: [left, top, width, height] in % instead of shows for a place without text. The answer is the recorded one, or answer: JSON as text. */
+    screenData: (title, options, data) => {
+      const d = take('screenData', data, ['method', 'route', 'when', 'screen', 'alt', 'links'], ['component', 'answer', 'status'])
+      page(title, {...seenBy([d.screen]), ...options}, [12, 1, endpoint(d.method, d.route, d.when)], [12, 5, binding(d)])
+      pages.at(-1).pattern = 'screenData'
+    },
+
+    /** A changed look: the component before and now. before, after: {screen, alt}, two records of kt.mjs screen, the first one made on the old code (--in).
+        changes: 2-3 {title, text, before, after}: the text on the old and on the new screen that shows the change, or [left, top, width, height] in %. One of them is enough. */
+    beforeAfter: (title, options, data) => {
+      const d = take('beforeAfter', data, ['before', 'after', 'changes'])
+      const [old, now] = ['before', 'after'].map((k) => take(`beforeAfter ${k}`, d[k], ['screen', 'alt'])), [a, b] = [old, now].map((x) => screenOf(x.screen))
+      const changes = count('beforeAfter', d.changes, 2, 3, 'changes').map((x) => take('beforeAfter change', x, ['title', 'text'], ['before', 'after']))
+      changes.forEach((x, i) => { if (!x.before && !x.after) problem('options', `beforeAfter, change ${i + 1}: say in before or after where it is seen`) })
+      if (a && b && a.bytes.equals(b.bytes)) problem('proof', `beforeAfter: "${old.screen}" and "${now.screen}" are the same picture. Record the old one on the code before the change: kt.mjs screen ${old.screen} <url> --in <folder with the old code>`)
+      const marks = (k) => changes.flatMap((x, i) => x[k] ? [[x[k], i + 1]] : [])
+      const told = list(changes.map((x, i) => [NUMBERS[i], {title: x.title, text: x.text}]), {even: true})
+      // High components stand beside the changes, wide ones above them.
+      const high = [a, b].some((s) => s && s.height > s.width * .8)
+      const looks = [look(old.screen, old.alt, words.lookBefore, marks('before')), look(now.screen, now.alt, words.lookNow, marks('after'))]
+      page(title, {...seenBy([now.screen]), ...options}, ...(high ? [...looks.map((x) => [4, 6, x]), [4, 6, panel({title: words.changes, icon: 'list-numbers', tone: 'none'}, told)]] : [...looks.map((x) => [6, 4, x]), [12, 2, told]]))
+      pages.at(-1).pattern = 'beforeAfter'
+    },
 
     /** Who changes what. head: ['Action', 'table', ...], rows: [[[icon, text, tone], 'write', '', 'read', 'remove', 'call'], ...]. The key appears by itself.
         code: for every row the place of its queries, 'File.java#method' or a list. The marks are compared with it. */

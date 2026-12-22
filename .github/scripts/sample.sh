@@ -2,7 +2,8 @@
 # Makes the sample shop a git repository and a work folder next to it: sample.sh <folder>
 set -e
 root=$(cd "$(dirname "$0")/../.." && pwd)
-mkdir -p "$1" && cd "$1"
+mkdir -p "$1"
+cd "$1"
 cp -R "$root/.github/sample/shop" shop
 cd shop
 git init -q

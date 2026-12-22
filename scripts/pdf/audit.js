@@ -71,7 +71,7 @@ document.fonts.ready.then(() => {
       const line = page.querySelector(`.code [data-mark="${li.dataset.note}"]`)
       if (line && Math.abs(box(line).top - box(li).top) > 48) say(`note ${li.dataset.note} is ${round(Math.abs(box(line).top - box(li).top) / 24)} lines away from its code: shorten the notes`)
     })
-    page.querySelectorAll('.panel, .sheet, .note, .endpoint, .code, .node, .who, .shot > div, .chip, .list.even li, .body tr, .bars i').forEach((e) => {
+    page.querySelectorAll('.panel, .sheet, .note, .endpoint, .code, .node, .who, .shot > div, .view, .chip, .list.even li, .body tr, .bars i').forEach((e) => {
       const b = box(e)
       if (lost(b.top) || lost(b.bottom)) say(`a box is off the 4 px lines: "${words(e) || e.className}"`)
     })
@@ -90,7 +90,7 @@ document.fonts.ready.then(() => {
     }
     // Nothing touches or covers anything else: frames and icons keep a distance, texts keep off texts and icons.
     // Only the round arrow between two steps stands on their edges on purpose.
-    const frames = [...page.querySelectorAll('.chip, .panel, .sheet, .note, .endpoint, .code, .node, .who, .tag, .shot > div, .dot, .method, .bars i')].filter((e) => !e.closest('.next')).map((e) => ({e, b: box(e)}))
+    const frames = [...page.querySelectorAll('.chip, .panel, .sheet, .note, .endpoint, .code, .node, .who, .tag, .shot > div, .view, .dot, .method, .bars i')].filter((e) => !e.closest('.next')).map((e) => ({e, b: box(e)}))
     const lines = []
     const walk = document.createTreeWalker(page.querySelector('.body') ?? page, NodeFilter.SHOW_TEXT)
     while (walk.nextNode()) {
@@ -153,12 +153,12 @@ document.fonts.ready.then(() => {
         if (side < 6) say(`text touches the right edge of its frame: "${words(frame)}"`)
         if (frame.matches('.panel') && low > 96 && low > f.height * .4) say(`a panel is ${round(low / f.height * 100)}% empty, take fewer rows: "${words(frame)}"`)
       })
-      const code = block.querySelector('.code')
+      const code = block.querySelector('.code:not(.linked .code)')
       if (code) {
         const low = b.bottom - Math.max(...ink.map((r) => r.bottom))
         if (low > 108) say(`the code leaves ${round(low)}px empty: take ${Math.floor(low / 96)} rows less`)
       }
-      if (!block.querySelector('.panel, .sheet, .note, .endpoint, .map, .seq, .shot, .code, .notes') && h > 1 && !listed) {
+      if (!block.querySelector('.panel, .sheet, .note, .endpoint, .map, .seq, .shot, .view, .code, .notes') && h > 1 && !listed) {
         const low = b.bottom - Math.max(...ink.map((r) => r.bottom))
         if (low > 96) say(`block ${size} leaves ${Math.floor(low / 96)} rows empty: "${words(block)}"`)
       }

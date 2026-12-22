@@ -11,6 +11,7 @@ import {createRequire} from 'node:module'
 import {fileURLToPath} from 'node:url'
 import {makeClaims} from './claims.mjs'
 import {makePatterns} from './patterns.mjs'
+import {findText, lead, linesOf, readScreen, shows, spread, valueAt, withoutGaps, writeAnswer} from './screen.mjs'
 
 const COL = 118, ROW = 96, GAP = 24
 export const TONES = ['accent', 'good', 'warn', 'bad', 'none', 'a', 'b', 'c', 'd']
@@ -253,11 +254,11 @@ export function makeKit({work, project, source, colors}) {
     const list = [].concat(given ?? [])
     if (!list.length) problem('proof', `${what} says "run" but names no proof. Record one: kt.mjs prove <name> -- <command>, then write proof: '<name>'`)
     for (const name of list) {
-      const run = source.proofs[name]
+      const run = source.proofs[name] ?? (screenOf(name)?.recorded ? {...screenOf(name), exit: 0} : undefined)
       used.proofs.add(name)
       if (!run) problem('proof', `there is no recorded run "${name}". Recorded: ${Object.keys(source.proofs).join(', ') || 'none'}`)
       else if (run.exit !== 0) problem('proof', `the run "${name}" failed with code ${run.exit}`)
-      else if (run.commit !== source.commit) problem('proof', `the run "${name}" was made on commit ${run.commit.slice(0, 8)}, the document describes ${source.commit.slice(0, 8)}. Run it again`)
+      else if (run.commit !== source.commit && !(run.texts && run.commit === source.front?.commit)) problem('proof', `the run "${name}" was made on commit ${run.commit.slice(0, 8)}, the document describes ${source.commit.slice(0, 8)}. Run it again`)
     }
   }
 
@@ -577,6 +578,128 @@ export function makeKit({work, project, source, colors}) {
     })
   }
 
+  // ---- what the user sees
+
+  const screens = {}
+  /** A record of kt.mjs screen. */
+  const screenOf = (name) => screens[name] ??= readScreen(work, name)
+  const screen = (name, what) => {
+    const s = screenOf(name)
+    if (!s) { problem('file', `${what}: there is no screens/${name}.png. Record it: kt.mjs screen ${name} <url of the running app> --select '<the component>'`); return null }
+    if (!s.recorded && !(name in (project.notRecorded ?? {}))) problem('proof', `${what}: the picture "${name}" was not recorded, so nobody can check it. Record it with kt.mjs screen, or explain in notRecorded of project.json why that is impossible`)
+    if (s.recorded && s.changed?.length && what === 'screenData') problem('proof', `${what}: "${name}" was recorded with changes that are not committed: ${s.changed[0]}. Record it on the code of the commit`)
+    const mail = s.texts.map((t) => t.text).join(' ').match(/[\w.+-]+@(?!(?:[\w-]+\.)*(?:example\.(?:com|org|net)|[\w-]+\.(?:test|example))\b)[\w-]+(?:\.[\w-]+)+/)
+    if (mail) problem('secret', `${what}: the picture "${name}" shows the address ${mail[0]}. Record it with made-up data`)
+    record('screen', {text: s.texts.map((t) => t.text).join(' ')})
+    return s
+  }
+  /** The place of a mark: a text of the screen, or [left, top, width, height] in % when it is not a text. */
+  const spotOf = (s, wanted, at, what) => {
+    if (at) {
+      if (Array.isArray(at) && at.length === 4 && at.every((n) => n >= 0 && n <= 100)) return [at[0] * s.width / 100, at[1] * s.height / 100, at[2] * s.width / 100, at[3] * s.height / 100]
+      problem('options', `${what}: at is [left, top, width, height] in % of the picture`)
+      return null
+    }
+    const hit = findText(s, wanted)
+    if (typeof hit === 'string') { problem('screen', `${what}: ${hit}${s.recorded ? '' : '. Give at: [left, top, width, height] in % of the picture'}`); return null }
+    return hit.box
+  }
+  /** The frame with a picture in it, as large as it fits. Returns the way from the picture to the block. */
+  const view = (s, alt, caption, w, h, what) => {
+    const room = [w - 2 - 32, h - 2 - 47 - 32], k = Math.min(1.5, room[0] / s.width, room[1] / s.height)
+    const pw = Math.round(s.width * k), ph = Math.round(s.height * k), x = Math.round((w - 2 - pw) / 2), y = 48 + Math.round((h - 50 - ph) / 2)
+    if (k < .7) problem('screen', `${what}: the picture "${s.name}" is ${Math.round(s.width)}x${Math.round(s.height)} and would be shown at ${Math.round(k * 100)}%, too small to read. Record a smaller part with --select, at most ${Math.floor(room[0] / .7)}x${Math.floor(room[1] / .7)}`)
+    if (String(alt ?? '').trim().length < 20) problem('access', `${what}: say in alt what the picture "${s.name}" shows, in a sentence`)
+    return {
+      place: ([l, t, pw_, ph_]) => [x + 1 + l * k, y + t * k, pw_ * k, ph_ * k], edge: x + 1 + pw,
+      html: (inner = '', style = '') => `<figure role="group" class="view" data-visual style="width:${w}px;height:${h}px;${style}"><figcaption>${icon('browser', 20)}<span>${caption}</span></figcaption><div class="pic" style="left:${x}px;top:${y - 1}px;width:${pw}px;height:${ph}px"><img src="../${s.file}" alt="${attr(alt)}" data-crop="[0,0,100,100]"></div>${inner}</figure>`,
+    }
+  }
+  const frame = ([x, y, w, h], n) => `<i class="spot" data-link="${n}" style="left:${(x - 5).toFixed(1)}px;top:${(y - 4).toFixed(1)}px;width:${(w + 10).toFixed(1)}px;height:${(h + 8).toFixed(1)}px"></i>`
+
+  /** One look of a component with numbers on it. marks: [text of the screen or [left, top, width, height] in %, number] */
+  const look = (name, alt, caption, marks = []) => new Block('look', [[4, 6], [3, 6]], (c, r) => {
+    const s = screen(name, 'beforeAfter')
+    if (!s) return ''
+    const W = c * COL - GAP, H = r * ROW - GAP, v = view(s, alt, esc(caption), W, H, 'beforeAfter')
+    const texts = s.texts.map((t) => v.place(t.box))
+    return v.html(marks.map(([wanted, n]) => {
+      const box = spotOf(s, wanted, Array.isArray(wanted) && wanted, `beforeAfter, change ${n}`)
+      if (!box) return ''
+      const [x, y, w, h] = v.place(box), mid = y + h / 2
+      // The number stands beside the text, where nothing else is.
+      const free = [[x + w + 20, mid], [x - 20, mid], [x + w / 2, y - 20], [x + w / 2, y + h + 20]].find(([a, b]) => a > 14 && a < W - 14 && b > 62 && b < H - 14 && !texts.some(([l, t, tw, th]) => a + 13 > l && a - 13 < l + tw && b + 13 > t && b - 13 < t + th))
+      if (!free) problem('screen', `beforeAfter, change ${n}: there is no free place for the number beside "${wanted}". Mark a neighbouring text, or give at`)
+      const [a, b] = free ?? [x + w + 20, mid]
+      return `${frame([x, y, w, h], n)}<span class="dot" style="left:${Math.round(a - 11)}px;top:${Math.round((b - 11) / 4) * 4}px">${n}</span>`
+    }).join(''))
+  })
+
+  /** The screen on the left, the answer on the right, and an arrow from every field to the place where the user sees it. */
+  const binding = (d) => new Block('binding', [[12, 12], [5, 5]], (c, r) => {
+    record('binding', {method: d.method, route: d.route})
+    const s = screen(d.screen, 'screenData')
+    if (!s) return ''
+    const W = c * COL - GAP, H = r * ROW - GAP, half = 640, start = W - half, links = count('screenData', d.links, 1, 6, 'links').map((l) => take('screenData link', l, ['field'], ['shows', 'at', 'how']))
+    const got = s.answer
+    if (got && (got.method !== d.method || !new RegExp(`${String(d.route).replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{[^}]*\}|:[A-Za-z_]\w*/g, '[^/]+')}/?$`).test(got.route))) problem('claim', `screenData: the page says ${d.method} ${d.route}, but "${d.screen}" was recorded with ${got.method} ${got.route}`)
+    if (!got && !d.answer) problem('options', `screenData: "${d.screen}" was recorded without an answer. Record it again with --data '${d.method} ${d.route}', or give answer as text`)
+    const how = links.map((l, i) => [i + 1, l]).filter(([, l]) => l.how), most = Math.floor((H - 74 - (how.length ? 16 + how.length * 48 : 0)) / 24)
+    const text = d.answer ? String(d.answer).replace(/^\n+|\s+$/g, '') : got ? writeAnswer(got.body, links.map((l) => l.field), most, 54) : '{}'
+    let body = got?.body
+    source.checkExample('json', withoutGaps(text), problem)
+    if (d.answer) {
+      let typed = null
+      try { typed = JSON.parse(withoutGaps(text).replace(/^\s*…\s*$/gm, '').replace(/,(\s*[}\]])/g, '$1')) } catch { /* checkExample has said it */ }
+      if (body) for (const l of links) if (typed && JSON.stringify(valueAt(typed, l.field)) !== JSON.stringify(valueAt(body, l.field))) problem('example', `screenData: \`${l.field}\` is ${JSON.stringify(valueAt(typed, l.field))} on the page, the recorded answer has ${JSON.stringify(valueAt(body, l.field))}. Leave answer out and the recorded one is taken`)
+      body ??= typed
+    }
+    const rows = text.split('\n').map((l, i) => ({n: i + 1, text: l})), lines = linesOf(text), marks = {}
+    for (const row of rows) if (row.text.length > 54) problem('example', `screenData: line ${row.n} of the answer has ${row.text.length} characters, 54 fit beside the screen`)
+    if (rows.length > most) problem('example', `screenData: the answer takes ${rows.length} lines, ${most} fit. Link fewer fields, or fields from the start of a list${how.length ? ', or explain fewer of them in how' : ''}`)
+    const home = d.component ? [source, source.front].filter(Boolean).flatMap((x) => x.files.filter((f) => f === d.component || f.endsWith('/' + d.component)).map((f) => ({file: f, text: x.text(f) ?? ''}))) : []
+    if (d.component && home.length !== 1) problem('file', `screenData: ${home.length ? `${home.length} files are called ${d.component}, give more of the path` : `there is no file ${d.component} in the project${source.front ? ' or its frontend' : '. If the screens are in another repository, set frontend in project.json'}`}`)
+    if (!d.component && !got) problem('options', 'screenData: name the file of the component, or record the screen together with its answer (--data)')
+    const v = view(s, d.alt, home[0] ? `${esc(words.onScreen)}: <code>${esc(path.basename(home[0].file))}</code>` : esc(words.onScreen), half, H, 'screenData')
+    const texts = s.texts.map((t) => v.place(t.box)), taken = [], said = []
+    const drawn = links.map((l, i) => {
+      const n = i + 1, what = `screenData, \`${l.field}\``, value = valueAt(body, l.field), row = lines[l.field]
+      if (value === undefined || row === undefined) { problem('example', `${what}: the answer has no such field. Fields: ${Object.keys(lines).filter(Boolean).slice(0, 20).join(', ')}`); return null }
+      if (marks[row + 1]) { problem('options', `${what}: this line of the answer has an arrow already`); return null }
+      marks[row + 1] = n
+      const key = l.field.match(/[A-Za-z_$][\w$]*(?=[^A-Za-z_$]*$)/)?.[0] ?? l.field, camel = key.replace(/_([a-z])/g, (_, x) => x.toUpperCase())
+      if (home.length === 1 && ![key, camel].some((k) => new RegExp(`(?<![\\w$])${k.replace(/\$/g, '\\$&')}(?![\\w$])`).test(home[0].text))) problem('claim', `${what}: ${home[0].file} never uses ${key}. Name the file that draws it`)
+      let wanted = l.shows
+      if (!wanted && !l.at) {
+        const hit = s.texts.filter((t) => shows(t.text, value)).sort((a, b) => a.box[2] * a.box[3] - b.box[2] * b.box[3])[0]
+        if (!hit) { problem('screen', `${what}: the screen does not show ${JSON.stringify(value)}. Say in shows which text comes from it, and in how what the component does with it`); return null }
+        wanted = hit.text
+      }
+      if (!l.how && (l.at || !shows(wanted, value))) problem('screen', `${what} is ${JSON.stringify(value)}, the user sees ${l.at ? 'something that is not this text' : `"${wanted}"`}. Say in how what the component does with it`)
+      const place = spotOf(s, wanted, l.at, what)
+      if (!place) return null
+      said.push(`${l.field} → ${wanted ?? l.how}`)
+      return {n, box: v.place(place), wanted, what, from: 72 + 24 * row}
+    }).filter(Boolean)
+    // The spots on the right get the straight arrows, the ones behind them go around.
+    for (const l of [...drawn].sort((p, q) => q.box[0] + q.box[2] - p.box[0] - p.box[2])) {
+      l.way = lead(l.box, [...texts, ...drawn.filter((o) => o !== l).map(({box: [x, y, w, h]}) => [x - 6, y - 6, w + 12, h + 12])], taken, {right: v.edge, height: H})
+      if (l.way) taken.push(l.way)
+      else problem('screen', `${l.what}: no arrow gets to "${l.wanted}" without crossing other texts. Record a smaller part of the screen, or point at a place on its right with at`)
+    }
+    // Between the halves the arrows may cross, so each has its number at both ends.
+    const good = drawn.filter((l) => l.way), ports = spread(good.map((l) => l.way.y), 24, 62, H - 14), port = half + 20
+    good.forEach((l, i) => {
+      const {way, from, n} = l, y = ports[i], bend = v.edge + 2
+      const curve = `M${start} ${from}C${start - 44} ${from} ${port + 54} ${y} ${port + 10} ${y}`
+      const line = `M${port - 10} ${y}C${port - 18} ${y} ${bend + 8} ${way.y} ${bend} ${way.y}${way.edge === undefined ? `H${way.from}` : `H${way.from + 6}Q${way.from} ${way.y} ${way.from} ${way.y + (way.edge < way.y ? -6 : 6)}V${way.edge}`}`
+      l.wires = `<g class="link" data-link="${n}"><path class="wire t-accent" d="${curve}"/><path class="halo" d="${line}"/><path class="wire t-accent" d="${line}" ${head('accent')}/></g>`
+      l.port = `<span class="dot t-accent port" data-link="${n}" style="left:${port - 10}px;top:${y - 10}px">${n}</span>`
+    })
+    const caption = `${esc(words.answer)}${d.status ?? got?.status ? ` ${esc(d.status ?? got.status)}` : ''}`
+    return `<div class="linked">${v.html(good.map((l) => frame(l.box, l.n)).join(''))}<div class="data">${listing({caption, lang: 'json', rows, marks, t: 'accent'})}${how.length ? `<ol class="how">${how.map(([n, l]) => `<li><span class="dot t-accent">${n}</span><p>${rich(l.how)}</p></li>`).join('')}</ol>` : ''}</div><svg class="e" role="img" aria-label="${attr(said.join('; '))}" width="${W}" height="${H}">${good.map((l) => l.wires).join('')}</svg>${good.map((l) => l.port).join('')}</div>`
+  })
+
   // ---- technologies
 
   const KINDS = ['tool', 'library', 'standard', 'approach']
@@ -651,7 +774,7 @@ export function makeKit({work, project, source, colors}) {
 
   const blocks = {cover, chapter, page, reuse, tree, tile, list, panel, text, note, table, matrix, key, stat, bars, steps, map, sequence, drawing, code, example, notes, endpoint, shot, tech, judge, ask}
   return {
-    blocks: {...blocks, ...makePatterns({blocks, words, project, take, count, problem, pages, claims, used, record, sign, source})},
+    blocks: {...blocks, ...makePatterns({blocks, words, project, take, count, problem, pages, claims, used, record, sign, source, look, binding, screenOf})},
     work, pages, questions, used, icon, origin, withLogos, arrowHeads, answerPages, growTrees, startShort, claims, left: () => pending,
   }
 }

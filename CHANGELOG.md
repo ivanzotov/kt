@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.0
+
+- **What the user sees is shown.** Two new ready pages: `beforeAfter` for a changed look, and `screenData` for an answer of the backend. The second one is split in half: the component on the left, the endpoint and its JSON on the right, an arrow from every field to its place.
+- `kt.mjs screen` records a component from the running app: the picture, the place of every text and the real answer. Arrows are drawn from this record, nobody measures a picture by hand.
+- The survey finds files that draw something and endpoints that a screen uses, and the strict check asks for the pages. `frontend` names another repository with the screens, `base` tells where a pull request started.
+- Checked: the value is on the screen, the component uses the field, the record fits the endpoint and the commit, arrows do not run through texts, the picture shows no real e-mail address.
+- `kt.mjs survey` works in a new folder before the first check.
+
 ## 0.12.0
 
 - **HTML by default.** `/kt` makes one interactive file with the short and the full version. A PDF or a video is made only when the user asks for it.

@@ -64,6 +64,31 @@ const SETTINGS = [/@Value\s*\(\s*"\$\{([\w.-]+)/g, /@ConfigurationProperties\s*\
 export const TEST = /(^|\/)(tests?|__tests__|spec)\/|[._-](test|spec)\.[a-z]+$|Tests?\.(java|kt|cs)$|_test\.(go|py)$|(^|\/)test_[^/]+\.py$/
 const TESTS_IN = /@(?:Test|ParameterizedTest|RepeatedTest)\b|^\s*(?:it|test)\s*\(\s*['"`]|^\s*def test_|^func Test\w+\(|\[(?:Fact|Test|Theory)\]/gm
 
+const DRAWN = /\.(css|scss|sass|less|styl|jsx|tsx|vue|svelte|astro|html?|hbs|ejs|erb|jinja2?|twig|mustache|storyboard|xib)$/i
+const DRAWS = {js: /\.innerHTML\b|document\.createElement|customElements\.define/, ts: /\.innerHTML\b|document\.createElement|customElements\.define|@Component\s*\(/, mjs: /\.innerHTML\b|document\.createElement|customElements\.define/, swift: /:\s*View\s*\{/, kt: /@Composable\b/, dart: /extends\s+\w*(?:Widget|State)\b/}
+/** A file that decides what the user sees. */
+export const isVisual = (file, text) => !TEST.test(file) && (DRAWN.test(file) || !!DRAWS[file.split('.').pop()]?.test(text ?? ''))
+const FRONT = /\.([mc]?[jt]sx?|html?|vue|svelte|astro|dart|swift)$/
+
+/** Endpoints whose path stands in the code of a screen: [{...endpoint, seen: [files]}]. */
+function usedOnScreen(source, endpoints) {
+  const place = source.front ?? source, own = new Set(endpoints.map((e) => e.file))
+  const files = place.files.filter((f) => FRONT.test(f) && !TEST.test(f) && (source.front || !own.has(f)))
+  if (!files.length || !place.files.some((f) => isVisual(f, place.text(f)))) return []
+  const calls = files.flatMap((file) => {
+    const text = place.text(file) ?? ''
+    return [...text.matchAll(/(["'`])(?:(GET|POST|PUT|PATCH|DELETE) )?(?:https?:\/\/[^/"'`\s]+|\$\{[^}]*\})?(\/(?:\$\{[^}]*\}|[^"'`\s$])*)\1/g)].map((m) => {
+      const near = text.slice(Math.max(0, m.index - 40), m.index).match(/\.(get|post|put|patch|delete)\s*(?:<[^>]*>)?\(\s*$/i)?.[1] ?? text.slice(m.index, m.index + 160).match(/^[^;]*?\bmethod:\s*['"`](\w+)/)?.[1]
+      return {file, method: (m[2] ?? near)?.toUpperCase(), path: sameRoute(m[3].replace(/\$\{[^}]*\}/g, '{}').replace(/[?#].*/, ''))}
+    }).filter((c) => /[a-z]{3}/i.test(c.path))
+  })
+  return endpoints.flatMap((e) => {
+    const routes = [e.route, e.bare].map(sameRoute), twins = endpoints.filter((x) => sameRoute(x.route) === sameRoute(e.route)).length
+    const seen = calls.filter((c) => routes.some((r) => r === c.path || r.endsWith(c.path)) && (c.method ? c.method === e.method : twins === 1 || e.method === 'GET')).map((c) => c.file)
+    return seen.length ? [{...e, seen: [...new Set(seen)]}] : []
+  })
+}
+
 /** source: see facts.mjs. Returns what the module has; every list is sorted, so the same commit gives the same survey. */
 export function survey(source) {
   const scope = new Set(source.scope), text = (f) => source.text(f) ?? ''
@@ -93,7 +118,11 @@ export function survey(source) {
     .map((file) => ({file, count: (text(file).match(TESTS_IN) ?? []).length})).filter((t) => t.count)
 
   const lines = code.reduce((n, f) => n + (text(f) ? text(f).replace(/\n$/, '').split('\n').length : 0), 0)
-  return {files: code.length, lines, endpoints, tables, starts, settings, tests}
+  // What the user sees of it. For a change only what the change touches.
+  const {changed} = source, touched = (f) => !changed || f in changed
+  const visual = (changed ? Object.keys(changed) : code).filter((f) => touched(f) && isVisual(f, source.text(f))).sort()
+  const onScreen = usedOnScreen(source, endpoints).filter((e) => touched(e.file))
+  return {files: code.length, lines, endpoints, tables, starts, settings, tests, visual, onScreen, changed}
 }
 
 /** What the document forgot. shown: the text of all pages. leaveOut: {name: reason} of project.json. */
@@ -122,10 +151,13 @@ export function surveyText(found, libraries) {
     ...list('Endpoints', found.endpoints.map((e) => `${e.method} ${e.route}   ${e.file}:${e.line}`), 'none found'),
     ...list('Tables', found.tables.map((t) => `${t.name}   ${t.file}:${t.line}`), 'none found'),
     ...list('Starts by itself', found.starts.map((s) => `${s.what}: ${s.how}   ${s.file}:${s.line}`), 'nothing found'),
+    ...list(found.changed ? 'Changes what the user sees' : 'Draws what the user sees', found.visual, 'nothing found'),
+    ...list('Its answers are used by screens', found.onScreen.map((e) => `${e.method} ${e.route}   ${e.seen.slice(0, 3).join(', ')}`), 'none found. Are the screens in another repository? Set frontend in project.json'),
     ...list('Settings it reads', found.settings, 'none found'),
     ...list('Tests', found.tests.map((t) => `${t.file}   ${t.count} tests`), 'none found'),
     ...list('Libraries it imports', [...new Set(Object.keys(libraries).map((n) => /^\w+(\.\w+){2}/.test(n) && !n.includes('/') ? n.split('.').slice(0, 3).join('.') : n))].sort(), 'none found'),
     '',
+    ...(found.visual.length || found.onScreen.length ? ['What the user sees must be shown: record it with kt.mjs screen, then use beforeAfter(...) for a changed look and screenData(...) for an answer on a screen.'] : []),
     'The document must show every endpoint and every table, or give the reason in leaveOut of project.json.',
     'A script finds only what is written in a usual way. Read the code as well: what you find and the list does not have belongs in the document too.',
   ].join('\n')

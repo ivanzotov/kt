@@ -4,6 +4,7 @@
 //   node kt.mjs check [folder]                  every check except "is anything missing"; use it after each chapter
 //   node kt.mjs look [folder] [pages]           pictures of the pages in out/look, for example: look . 12-20
 //   node kt.mjs prove <name> [--in <folder>] -- <command>   runs a command and records the result as a proof
+//   node kt.mjs screen <name> <url> [--select '.card'] [--data 'GET /orders/1'] [--in <folder of the app>]   records what the user sees, and the answer behind it
 //   node kt.mjs sample [folder]                 out/sample.html, marked SAMPLE, before the whole document is ready
 //   node kt.mjs build [folder]                  the finished document, only when there is not a single problem
 //   node kt.mjs compare <old.pdf> [folder]     after a change in the skill: which pages look different, side by side in out/compare
@@ -24,6 +25,7 @@ import {promisify} from 'node:util'
 import {repoFolder, prove, readSource} from './facts.mjs'
 import {nearestColor, palette, projectPalette} from './colors.mjs'
 import {checkLinks, checkStack, libraries} from './claims.mjs'
+import {checkScreens, recordScreen} from './screen.mjs'
 import {survey, surveyText} from './survey.mjs'
 import {typograph} from './typography.mjs'
 import {checkLogic} from './logic.mjs'
@@ -206,6 +208,7 @@ export async function inspect(folder, mode = 'check', {browser = true, short = f
   }
   if (kit.pages[0]?.kind !== 'cover') { say('order', 'the first page must be the cover'); return {problems} }
   if (kit.left().length) kit.pages.at(-1).problems.push(...kit.left())
+  if (mode === 'build') checkScreens({pages: kit.pages, project, found, short, say})
   if (mode === 'build' && short) checkShort({kit, project, say, template: TEMPLATE})
   else if (mode === 'build') checkComplete({kit, project, work, source, say, template: TEMPLATE, found})
   kit.answerPages()
@@ -300,7 +303,7 @@ async function main([mode, ...rest]) {
     return 0
   }
   if (mode === 'survey') {
-    const work = rest[0] ?? '.', project = withWords(JSON.parse(fs.readFileSync(path.join(work, 'project.json'), 'utf8'))), wrong = []
+    const work = path.resolve(rest[0] ?? '.'), project = withWords(JSON.parse(fs.readFileSync(path.join(work, 'project.json'), 'utf8'))), wrong = []
     const source = readSource({work, project, problem: (id, text) => wrong.push(text)})
     if (!source.commit || !source.scope.length) throw new Error([...wrong, 'Set repo and scope in project.json first'].join('\n'))
     console.log(surveyText(survey(source), libraries(source)))
@@ -327,6 +330,20 @@ async function main([mode, ...rest]) {
     return bad ? 1 : 0
   }
   if (mode === 'next') { const step = await next(rest[0] ?? '.'); console.log(step.text); return step.done ? 0 : 1 }
+  if (mode === 'screen') {
+    const signIn = rest.includes('--sign-in')
+    if (signIn) rest.splice(rest.indexOf('--sign-in'), 1)
+    const click = []
+    for (let c; (c = option('--click'));) click.push(c)
+    const work = path.resolve(option('--work') ?? '.'), [select, data, width, folder, saved] = ['--select', '--data', '--width', '--in', '--answer'].map(option), [name, url] = rest
+    const project = JSON.parse(fs.readFileSync(path.join(work, 'project.json'), 'utf8'))
+    const s = await recordScreen({chrome: chrome(), work, repo: path.resolve(folder ?? repoFolder(work, {repo: project.frontend ?? project.repo})), name, url, select, data, saved, width, click, signIn})
+    console.log(`screens/${name}.png: ${Math.round(s.width)}x${Math.round(s.height)}, commit ${s.commit.slice(0, 8)}${s.changed.length ? `, with changes that are not committed: ${s.changed.slice(0, 3).join(', ')}` : ''}`)
+    console.log(`Texts: ${s.texts.slice(0, 20).map((t) => `"${t.text.slice(0, 40)}"`).join(', ')}`)
+    if (s.answer) console.log(`${s.answer.method} ${s.answer.route} ${s.answer.status}: ${JSON.stringify(s.answer.body).slice(0, 400)}`)
+    console.log('Look at the picture: does it show made-up data only, and no names or addresses of real people?')
+    return 0
+  }
   if (mode === 'prove') {
     const cut = rest.indexOf('--')
     const command = cut < 0 ? '' : rest.splice(cut).slice(1).join(' '), folder = option('--in'), work = option('--work') ?? '.'
@@ -340,7 +357,7 @@ async function main([mode, ...rest]) {
   // The old PDF may be the result in this folder, which the next lines replace.
   const kept = old && path.join(os.tmpdir(), `kt-${process.pid}.pdf`)
   if (kept) fs.copyFileSync(old, kept)
-  if (!['check', 'look', 'compare', 'grid', 'sample', 'build'].includes(mode)) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 17).map((l) => l.slice(3)).join('\n')); return 2 }
+  if (!['check', 'look', 'compare', 'grid', 'sample', 'build'].includes(mode)) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 18).map((l) => l.slice(3)).join('\n')); return 2 }
 
   const short = rest.includes('--short')
   if (short) rest.splice(rest.indexOf('--short'), 1)
@@ -378,7 +395,7 @@ const ranges = (numbers) => numbers.reduce((list, n) => { const last = list.at(-
 
 const STEPS = [
   ['Make the files run', ['folder', 'settings', 'repo', 'colors', 'theme', 'import', 'content', 'order']],
-  ['Make it true', ['name', 'claim', 'counted', 'proof', 'fact', 'example', 'lines', 'file', 'link', 'secret', 'stack', 'logo', 'origin']],
+  ['Make it true', ['name', 'claim', 'counted', 'proof', 'fact', 'example', 'lines', 'file', 'link', 'secret', 'stack', 'logo', 'origin', 'screen']],
   ['Forget nothing', ['chapters', 'ready', 'tree', 'coverage', 'short', 'art', 'unfinished', 'terms']],
   ['Use the blocks as they are meant', ['count', 'size', 'options', 'block', 'tone', 'parts', 'icon', 'color', 'html', 'notes', 'map', 'access', 'contrast', 'logic']],
   ['Make the text read well', ['wording', 'style', 'example', 'typography', 'language', 'text']],

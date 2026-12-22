@@ -72,6 +72,12 @@ Afterwards the developer can explain why the module exists, find the right place
 
 ![Four scenes of the sample video: a map of who talks to whom, what happens on a failure, an assessment, and a question with its answer](.github/assets/scenes.jpg)
 
+### What the user sees
+
+If a change is visible, the document shows it: the component before and now. If a backend answer ends up on a screen, one page connects both, with an arrow from every JSON field to the place where the user sees it. The picture and the answer are recorded from the running app.
+
+![The order card on the left, the answer of POST /orders on the right, and arrows from order, book and paid to their places on the card](.github/assets/screen-data.jpg)
+
 ### On a pull request
 
 The HTML is one file that loads nothing from outside, made for the [Artifacts tab](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/adding-artifacts-to-a-pull-request) of a GitHub pull request. One page is shown at a time, with contents, search and arrow keys, and a switch between the short and the full version. The agent asks before it publishes:

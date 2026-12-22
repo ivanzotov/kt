@@ -81,9 +81,11 @@ Every document is built on one grid, from ready blocks. HTML is not accepted, an
 | From a complaint to the repair | `complaints` |
 | A method with notes | `walkthrough` |
 | What to repair first | `priorities` |
+| A changed look, before and now | `beforeAfter` |
+| Which field of an answer stands where on the screen | `screenData` |
 | The assessment and the questions of a chapter | `assessment`, `questions` |
 
-The strict check asks for each of them. If the module has no such topic, or another page explains it better, say why in `ownDesign` of `project.json`.
+The strict check asks for each of them, for the two pages with screens only when [the user sees the result](document.md#what-the-user-sees). If the module has no such topic, or another page explains it better, say why in `ownDesign` of `project.json`.
 
 **All other pages are free**: the story, the maps, the scenarios, the decisions. Build them from blocks and look for the best picture of that one idea. **Choose the block by what the page says**, not by what is quickest:
 
@@ -94,7 +96,7 @@ The strict check asks for each of them. If the module has no such topic, or anot
 | What happens over time | `steps`, three `tile` | 12×3, 4×3 each |
 | Limits, patterns | six `tile`; five are 4×3 three times and 6×3 twice | 4×3 each |
 | Before and after, safe and not safe | two `panel` with a `list`, `note` | 6×5 each, 12×1 |
-| What the user sees | `shot`, `panel`, `note` | 8×5, 4×5, 12×1 |
+| What the user sees, a scenario without an endpoint | `shot`, `panel`, `note` | 8×5, 4×5, 12×1 |
 | How the classes depend on each other | `drawing`, `note` | 12×5, 12×1 |
 | Facts the reader compares by column | `table` | 12×6 |
 

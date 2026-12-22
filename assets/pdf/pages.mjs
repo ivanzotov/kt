@@ -2,7 +2,7 @@
 // Pages are made only of the blocks this function receives. A long document may keep each chapter in its own file.
 // Ready pages (scripts/pdf/patterns.mjs) for the usual topics, blocks (scripts/pdf/kit.mjs) for everything else.
 // null as a title takes the usual title of a ready page. A person of the example appears only after meet(...) and on pages with example: true.
-export default ({assessment, bars, chapter, complaints, cover, failure, list, map, meet, note, page, panel, questions, request, operations, sequence, stack, stat, tile, tree, walkthrough}) => {
+export default ({assessment, bars, beforeAfter, chapter, complaints, cover, failure, list, map, meet, note, page, panel, questions, request, operations, screenData, sequence, stack, stat, tile, tree, walkthrough}) => {
 
 cover({title: 'Order payment', art: 'art/shop.svg'})
 
@@ -81,6 +81,15 @@ page('A second click no longer charges the card twice', {from: ['doc'], example:
   ], {tone: 'good', even: true}))],
   [12, 1, note('chat-circle-text', '**In short:** the module locks the cart, reserves the book, charges the card and saves the order, in this order.')])
 
+beforeAfter('The buyer now sees which book was paid for', {id: 'look', example: true}, {
+  before: {screen: 'order-before', alt: 'The old card thanks the buyer and shows only the number of the order'},
+  after: {screen: 'order', alt: 'The new card shows the number of the order, the book and the label Paid'},
+  changes: [
+    {title: 'The title names the order', text: 'Support asks for this number first.', before: 'Thank you!', after: 'Order 1042'},
+    {title: 'The book is shown', text: 'The buyer can check it without opening the letter.', after: 'The Long Road'},
+  ],
+})
+
 questions(null, {example: true}, [
   {icon: 'lock', question: 'A colleague wants to store card numbers in the database to make payments faster. What do you answer?', hint: 'Look at the map of the module', answer: ['Card numbers must not be stored', 'Only Stripe stores them. The shop would have to protect them itself.']},
   {icon: 'cursor-click', question: 'Anna pressed the button twice and received one order. Is it an error?', hint: 'Remember the cart lock', answer: ['It is not an error', 'The second request waited for the lock and returned the same order.']},
@@ -115,6 +124,16 @@ request('Payment takes one request', {id: 'pay', from: ['run'], proof: 'tests'},
     ['books', '410 The book is sold out', 'Another buyer bought the last copy.', 'bad'],
     ['credit-card', '402 The card was refused', 'The buyer can try another card.', 'warn'],
     ['cloud-slash', '503 Stripe did not answer', 'The buyer can press the button again.', 'bad'],
+  ],
+})
+
+screenData('Every field of the answer appears on the order card', {id: 'screen', example: true}, {
+  method: 'POST', route: '/orders', when: 'The button "Pay" in the cart',
+  screen: 'order', alt: 'The card of a paid order with its number, the book and the label Paid', component: 'web/OrderCard.js',
+  links: [
+    {field: 'order'},
+    {field: 'book'},
+    {field: 'paid', shows: 'Paid', how: 'The label appears only when `paid` is true.'},
   ],
 })
 

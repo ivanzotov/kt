@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Book shop</title>
+<link rel="stylesheet" href="/shop.css">
+<main id="app"><button id="pay">Pay</button></main>
+<script type="module">
+  import {showOrder} from '/OrderCard.js'
+  document.querySelector('#pay').onclick = async () => {
+    const answer = await fetch('/orders', {method: 'POST', body: JSON.stringify({cart: 77, card: 'card'})})
+    showOrder(document.querySelector('#app'), await answer.json())
+  }
+</script>
+</html>

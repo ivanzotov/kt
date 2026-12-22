@@ -24,7 +24,8 @@ export function checkExample({pages, project, say, plain}) {
       const who = stranger.find((n) => search(n).test(open(t)))
       if (who) say('example', `${at}: "${who}" is a made-up person nobody introduced: "${t.raw.slice(0, 60)}". Write about the user in general, or add the name to example in project.json and introduce it with meet(...)`)
     }
-    const used = given.filter((n) => texts.some((t) => search(n).test(open(t))))
+    const seen = (p.data ?? []).filter((x) => x.kind === 'screen').map((x) => x.text)
+    const used = given.filter((n) => texts.some((t) => search(n).test(open(t))) || seen.some((t) => search(n).test(t)))
     const title = texts.find((t) => t.kind === 'title' || ['cover', 'opener'].includes(p.kind))
     const early = title && given.find((n) => search(n).test(open(title)))
     if (early && !(title.raw in style)) say('example', `${at}: the title names "${early}". The reader meets it in the contents, before anybody has explained it. Say what the module or the user does`)

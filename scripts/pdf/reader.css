@@ -55,6 +55,14 @@ html, body { height: 100%; overflow: hidden; background: var(--page) }
 .told summary::-webkit-details-marker, .told[open] summary .shut, .told:not([open]) summary .open { display: none }
 .told > div { position: absolute; inset: 0; z-index: 1; padding: 20px 220px 20px 104px; border-radius: var(--radius); background: color-mix(in srgb, var(--good) 10%, var(--panel)); display: flex; flex-direction: column; justify-content: center; gap: 4px; font-size: 20px; line-height: 28px; color: var(--text) }
 .told > div b { font-size: 24px; line-height: 32px }
+/* One field at a time: pointing at its line or its place hides the other arrows. */
+.link, .spot, .port { transition: opacity .15s }
+.linked:has([data-mark='1']:hover, .spot[data-link='1']:hover) :is(.link, .spot, .port):not([data-link='1']),
+.linked:has([data-mark='2']:hover, .spot[data-link='2']:hover) :is(.link, .spot, .port):not([data-link='2']),
+.linked:has([data-mark='3']:hover, .spot[data-link='3']:hover) :is(.link, .spot, .port):not([data-link='3']),
+.linked:has([data-mark='4']:hover, .spot[data-link='4']:hover) :is(.link, .spot, .port):not([data-link='4']),
+.linked:has([data-mark='5']:hover, .spot[data-link='5']:hover) :is(.link, .spot, .port):not([data-link='5']),
+.linked:has([data-mark='6']:hover, .spot[data-link='6']:hover) :is(.link, .spot, .port):not([data-link='6']) { opacity: .12 }
 /* A note and its line of code point at each other. */
 .code pre div, .notes li { border-radius: 6px; transition: background .15s }
 
@@ -88,8 +96,9 @@ html, body { height: 100%; overflow: hidden; background: var(--page) }
   .fit .art { aspect-ratio: 802 / 696 }
   .fit .body { display: block }
   .fit .block { overflow-x: auto; display: block; margin-bottom: 16px }
-  .fit .block:has(.map, .seq, .drawing, .sheet, .code, .tree, .bars) > * { width: var(--bw) }
+  .fit .block:has(.map, .seq, .drawing, .sheet, .code, .tree, .bars, .linked, .view) > * { width: var(--bw) }
   .fit .block:has(.map, .seq, .drawing) > * { height: var(--bh) }
+  .fit .block:has(.linked, .view) > * { height: var(--bh) }
   .fit .shot > div { flex: none }
   .fit .shot img { height: auto }
   .fit .steps { grid-auto-flow: row; gap: 16px }

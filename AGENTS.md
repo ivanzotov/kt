@@ -6,7 +6,7 @@ This repository is one agent skill. The root is the skill folder: whoever instal
 |---|---|
 | `SKILL.md` | The entry point. Loaded whenever the skill runs, so only what both formats need |
 | `references/` | Read only for the format that was asked for |
-| `scripts/pdf/` | The engine of the HTML document and the PDF, run from the skill folder and never copied: `kt.mjs` the commands, `kit.mjs` the blocks, `patterns.mjs` the ready pages, `icons.json` the icons, `colors.mjs` the palette, `typography.mjs` the scale, the fonts and the small typography, `survey.mjs` what a script finds in the code, `logic.mjs` what can be proved about a page, `signs.mjs` which icon fits a title, `tree.mjs` the files of the module, `voice.mjs` the example and the reading, `words.json` the fixed words and titles, `facts.mjs` code, numbers and proofs, `claims.mjs` arrows, tables and evidence, `wording.json` officialese, `rules.mjs` text and completeness, `audit.js` layout, `finish_pdf.py` navigation of a PDF, `reader.mjs` the HTML document with `reader.css`, `reader.js` (what it does by itself), `reader-check.js` (tries it out) and `pack.py` (fonts and pictures) |
+| `scripts/pdf/` | The engine of the HTML document and the PDF, run from the skill folder and never copied: `kt.mjs` the commands, `kit.mjs` the blocks, `patterns.mjs` the ready pages, `icons.json` the icons, `colors.mjs` the palette, `typography.mjs` the scale, the fonts and the small typography, `survey.mjs` what a script finds in the code, `screen.mjs` records a screen and connects it with an answer, `logic.mjs` what can be proved about a page, `signs.mjs` which icon fits a title, `tree.mjs` the files of the module, `voice.mjs` the example and the reading, `words.json` the fixed words and titles, `facts.mjs` code, numbers and proofs, `claims.mjs` arrows, tables and evidence, `wording.json` officialese, `rules.mjs` text and completeness, `audit.js` layout, `finish_pdf.py` navigation of a PDF, `reader.mjs` the HTML document with `reader.css`, `reader.js` (what it does by itself), `reader-check.js` (tries it out) and `pack.py` (fonts and pictures) |
 | `assets/pdf/` | What `kt.mjs new` copies into a work folder: sample pages, colours, words, pictures |
 | `assets/video/` | The Remotion template, copied into every new video |
 | `.claude-plugin/` | The plugin manifest and the marketplace entry |
@@ -41,6 +41,8 @@ node .github/scripts/test_pdf.mjs /tmp/kt-pdf/pdf
 node scripts/pdf/kt.mjs sample /tmp/kt-pdf/pdf --short
 node scripts/pdf/kt.mjs sample /tmp/kt-pdf/pdf
 ```
+
+After a change in `.github/sample/shop`, record its two pictures again (`sh .github/scripts/screens.sh`): a record belongs to a commit, and the commit of the sample has changed.
 
 After a change in the video template, build its sample in a copy, never in place:
 

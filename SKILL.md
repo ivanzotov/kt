@@ -63,6 +63,7 @@ A short version or video covers skill 1, the start of 2 and the idea behind 3. S
 ## Research
 
 - For a document, start with `kt.mjs survey`: a script lists the endpoints, tables, settings and tests. The list is the least the material must cover, not all of it.
+- **Find out what the user sees.** Does the code draw a screen, or does a screen show its answers? Then the material shows that screen: the look before and now for a visual change, and for an answer of the backend the component beside the JSON, with an arrow from every field to its place. The screens are often in another repository: ask where, if you cannot find it.
 - Study the code, tests, migrations, configuration, git history, documents and audits. For a pull request also read its description, review comments and the task behind it.
 - Determine the target's type and size, then [adapt](#adapting) the structure.
 - List what it is built with: tools, libraries, and also the standards and approaches behind them, such as OAuth 2.0 or idempotent requests.

@@ -92,7 +92,11 @@
   "blocked": "This preview does not open other sites. Copy the address:",
   "hide": "Back to the question",
   "tabShort": "Short",
-  "tabFull": "Full"
+  "tabFull": "Full",
+  "onScreen": "On the screen",
+  "lookBefore": "Before",
+  "lookNow": "Now",
+  "changes": "What has changed"
  },
  "ru": {
   "contents": "Содержание",
@@ -187,6 +191,10 @@
   "blocked": "Здесь ссылки на другие сайты не открываются. Скопируйте адрес:",
   "hide": "Вернуться к вопросу",
   "tabShort": "Кратко",
-  "tabFull": "Полностью"
+  "tabFull": "Полностью",
+  "onScreen": "На экране",
+  "lookBefore": "Раньше",
+  "lookNow": "Теперь",
+  "changes": "Что изменилось"
  }
 }

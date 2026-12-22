@@ -10,9 +10,33 @@ export const repoFolder = (work, project) => path.resolve(work, String(project.r
 const SQL = new Set('select from where order by group having insert into values update set delete join left right inner outer on and or not null is in like limit offset as distinct count sum min max asc desc interval now between exists case when then else end with union all true false coalesce'.split(' '))
 const IDENT = /[A-Za-z_$][\w$]*/g
 
+/** The files of the last commit of a repository, unpacked into a folder of their own. */
+function cleanCopy(repo, commit, folder) {
+  const copy = path.join(folder, commit.slice(0, 12))
+  if (!fs.existsSync(path.join(copy, '.done'))) {
+    fs.rmSync(folder, {recursive: true, force: true})
+    fs.mkdirSync(copy, {recursive: true})
+    const tar = path.join(folder, 'code.tar')
+    execFileSync('git', ['-C', repo, 'archive', '--format=tar', '-o', tar, 'HEAD'], {stdio: ['ignore', 'pipe', 'pipe']})
+    execFileSync('tar', ['-xf', tar, '-C', copy], {stdio: ['ignore', 'pipe', 'pipe']})
+    fs.rmSync(tar)
+    fs.writeFileSync(path.join(copy, '.done'), '')
+  }
+  const walk = (at) => fs.readdirSync(at, {withFileTypes: true}).flatMap((e) => e.isDirectory() ? walk(path.join(at, e.name)) : e.isFile() && e.name !== '.done' ? [path.join(at, e.name)] : [])
+  const files = [], texts = {}
+  for (const full of walk(copy)) {
+    const file = path.relative(copy, full).split(path.sep).join('/')
+    files.push(file)
+    if (fs.statSync(full).size > 2e6) continue
+    const text = fs.readFileSync(full, 'utf8')
+    if (!text.includes('\0')) texts[file] = text
+  }
+  return {copy, files, texts}
+}
+
 export function readSource({work, project, problem}) {
   const repo = repoFolder(work, project)
-  const source = {facts: {}, proofs: {}, files: [], commit: '', asOf: '', read: () => null, text: () => null, has: () => false, checkExample() {}, checkName() {}, checkText() {}, words: new Set(), scope: [], numbers: new Set()}
+  const source = {facts: {}, proofs: {}, files: [], commit: '', asOf: '', read: () => null, text: () => null, has: () => false, checkExample() {}, checkName() {}, checkText() {}, words: new Set(), scope: [], numbers: new Set(), front: null, changed: null}
   try {
     source.commit = git(repo, 'rev-parse', 'HEAD')
   } catch {
@@ -21,29 +45,18 @@ export function readSource({work, project, problem}) {
   }
 
   // ---- a clean copy of the commit
-  const copy = path.join(work, 'out/code', source.commit.slice(0, 12))
-  if (!fs.existsSync(path.join(copy, '.done'))) {
-    fs.rmSync(path.join(work, 'out/code'), {recursive: true, force: true})
-    fs.mkdirSync(copy, {recursive: true})
-    const tar = path.join(work, 'out/code/code.tar')
-    execFileSync('git', ['-C', repo, 'archive', '--format=tar', '-o', tar, 'HEAD'], {stdio: ['ignore', 'pipe', 'pipe']})
-    execFileSync('tar', ['-xf', tar, '-C', copy], {stdio: ['ignore', 'pipe', 'pipe']})
-    fs.rmSync(tar)
-    fs.writeFileSync(path.join(copy, '.done'), '')
-  }
-  const walk = (folder) => fs.readdirSync(folder, {withFileTypes: true}).flatMap((e) => e.isDirectory() ? walk(path.join(folder, e.name)) : e.isFile() && e.name !== '.done' ? [path.join(folder, e.name)] : [])
-  const texts = [], byFile = {}
-  for (const full of walk(copy)) {
-    const file = path.relative(copy, full).split(path.sep).join('/')
-    source.files.push(file)
-    for (const w of file.match(IDENT) ?? []) source.words.add(w)
-    if (fs.statSync(full).size > 2e6) continue
-    const text = fs.readFileSync(full, 'utf8')
-    if (text.includes('\0')) continue
-    texts.push(text)
-    byFile[file] = text
-    for (const w of text.match(IDENT) ?? []) source.words.add(w)
-  }
+  const {copy, files, texts: byFile} = cleanCopy(repo, source.commit, path.join(work, 'out/code')), texts = Object.values(byFile)
+  source.files.push(...files)
+  for (const part of [...files, ...texts]) for (const w of part.match(IDENT) ?? []) source.words.add(w)
+  // The screens may live in a repository of their own.
+  if (project.frontend) try {
+    const folder = repoFolder(work, {repo: project.frontend}), commit = git(folder, 'rev-parse', 'HEAD'), front = cleanCopy(folder, commit, path.join(work, 'out/front'))
+    source.front = {commit, files: front.files, text: (file) => front.texts[file] ?? null}
+  } catch { problem('repo', `project.json: frontend "${project.frontend}" is not a folder of a git repository`) }
+  // For a change: {file: 'A' added, 'M' changed, 'D' removed}.
+  if (project.base) try {
+    source.changed = Object.fromEntries(git(repo, 'diff', '--name-status', '--no-renames', `${project.base}...HEAD`).split('\n').filter(Boolean).map((l) => l.split('\t').reverse()))
+  } catch { problem('repo', `project.json: base "${project.base}" is not a commit or branch the change started from`) }
   source.has = (part) => texts.some((t) => t.includes(part))
   source.text = (file) => byFile[file] ?? null
   const has = (part) => texts.some((t) => t.includes(part))

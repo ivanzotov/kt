@@ -10,7 +10,7 @@ The result is **one HTML file** with two versions: the full one with seven chapt
 
 The pages, the blocks and the checks do not depend on the format.
 
-Contents: [Steps](#steps) · [Evidence](#evidence) · [Stack](#stack) · [The tree](#the-tree) · [The example](#the-example) · [Logic](#logic) · [Structure](#structure) · [The short version](#the-short-version) · [The HTML document](#the-html-document) · [On a pull request](#on-a-pull-request) · [Navigation](#navigation) · [Length](#length) · [Check](#check)
+Contents: [Steps](#steps) · [Evidence](#evidence) · [Stack](#stack) · [The tree](#the-tree) · [The example](#the-example) · [Logic](#logic) · [Structure](#structure) · [The short version](#the-short-version) · [The HTML document](#the-html-document) · [On a pull request](#on-a-pull-request) · [Navigation](#navigation) · [What the user sees](#what-the-user-sees) · [Length](#length) · [Check](#check)
 
 ## Steps
 
@@ -48,6 +48,7 @@ At any moment `node <skill>/scripts/pdf/kt.mjs next <work folder>` names the one
 | `kt.mjs check` | Every check except completeness. Use it after each chapter |
 | `kt.mjs look [12-20]` | Draws the pages as pictures, and sheets of 12, in `out/look` |
 | `kt.mjs prove <name> --in <folder> -- <command>` | Runs a command and records the result in `proofs/<name>.json` |
+| `kt.mjs screen <name> <url> --select '.card' --data 'GET /orders/1'` | Takes a picture of a component in the running app and records where every text stands, and the answer behind it, see [What the user sees](#what-the-user-sees) |
 | `kt.mjs sample` | `out/sample.html` (or `.pdf`), marked SAMPLE |
 | `kt.mjs build` | The strict check, then every format and version of `project.json`. The HTML is opened and tried out page by page |
 | `--short` after `check`, `look`, `sample`, `compare` or `grid` | The same for the short version |
@@ -70,6 +71,7 @@ The document is made for one commit, and the checks compare it with that commit.
 - **"Should change"** needs evidence: a proof, or `at`: `File.java#method`, `File.java:31` or a link.
 - **What a script cannot follow** (a trigger, an event, a cascade) goes to `indirect` as `"From > To": "reason"`.
 - **Words**: a page that explains a term says so: the glossary by itself, another page with `explains: ['Term']`. `terms` gives for each `instead` (other names not to write) and, if the word is used earlier, `known` (why the reader understands it).
+- **Screens** are recorded with `kt.mjs screen`, and a record belongs to its commit like a proof. A picture made in another way needs a reason in `notRecorded`. An endpoint whose answer nobody sees goes to `notOnScreen`.
 - **Files left out** of the document go to `leaveOut` with the reason.
 
 A reason is read by people. Do not use these lists to silence a mistake.
@@ -125,7 +127,7 @@ If a page is right another way, give the reason in `style` of `project.json` und
 The cover, the contents, seven chapters, the answers to all questions, the index.
 
 1. **Purpose and size.** What the module does, its place in the system, what it does NOT do, a glossary, the [stack](#stack), the numbers (files, lines, tests, tables, endpoints, integrations), [the tree](#the-tree) of the code and at most 10 files to start with.
-2. **User scenarios.** Real screenshots: where the module comes into play and what the person sees when it fails.
+2. **User scenarios.** Real screenshots, see [What the user sees](#what-the-user-sees): where the module comes into play and what the person sees when it fails.
 3. **Black box.** Endpoints and when they are called, contracts and errors, events, background jobs, tables and what one row means, an "operation × table" matrix.
 4. **Internals.** A class map, the main classes and methods, the path of a request and of an event, who calls the module from outside, recurring patterns, a reference list of the remaining files.
 5. **Rules and failures.**
@@ -143,6 +145,37 @@ Every chapter has:
 - **An opener.** On the left the title, the chapter's one idea and three things the reader will be able to do; on the right the illustration.
 - **An honest assessment** as the second-to-last page, 6 findings. Each has a verdict (good / could be better / should change), the consequence, what to do and whose opinion it is. In chapter 7 the priority list replaces it.
 - **Three questions** as the last page. They test applying the material, not remembering it.
+
+## What the user sees
+
+A developer understands a change faster when they see it. Two ready pages show it:
+
+| The code | Page | What it shows |
+|---|---|---|
+| Changes a screen, a style, a letter | `beforeAfter` | The component before and now, with a number on every change |
+| Gives an answer that a screen shows | `screenData` | The page is split in half: the component on the left, the endpoint's JSON on the right, an arrow from every field to its place |
+
+The survey finds both cases: files that draw something, and endpoints whose path stands in the code of a screen. The strict check then asks for the page. Two settings of `project.json` help it:
+
+- **`frontend`**: the folder of the repository with the screens, if it is another one, like `"../web"`.
+- **`base`**: for a pull request, the branch or commit it started from, like `"origin/main"`. Then every changed look needs `beforeAfter`, and every changed endpoint that a screen uses needs `screenData`. Without `base`, one page for the most important screen is enough.
+
+**Record the screen**, do not draw it:
+
+1. Start the app with made-up data. If it cannot run, use a story of the component (Storybook) or a small page that shows only this component with an example answer.
+2. Record the component, not the whole window:
+   ```bash
+   kt.mjs screen order http://localhost:3000/orders/1042 --select '.order-card' --data 'GET /orders/1042'
+   ```
+   `--select` is the component, `--data` is the request whose answer it shows. `--click '.open'` presses something first, `--width 390` makes the window as narrow as a phone, `--in <folder>` names the repository the app runs from. If the server of the frontend asks for the answer and the browser never sees it (Next.js, Rails), save it to a file, with `curl` or from the mock data of the frontend, and add `--answer answer.json`. With `--sign-in` a window opens, the user signs in there, and the picture is taken when the component appears.
+3. For the look before the change, start the old code from a copy (`git worktree add <folder> <base>`) and record it under another name with `--in <folder>`.
+4. Look at the picture. It must show made-up data only.
+
+**Connect the fields.** Write only `{field: 'order'}` if the screen shows the value itself: the script finds the place, also for 1250.5 shown as $1,250.50. If the component turns it into something else, say into what and why: `{field: 'paid', shows: 'Paid', how: 'The label appears only when `paid` is true.'}`. A place without text gets `at`. The answer comes from the record, shortened to the fields with arrows.
+
+Checked: the value stands on the screen, the file in `component` uses the field, the endpoint is the recorded one, the record was made on this commit, and no arrow runs through a text.
+
+Take 3–5 fields that matter, at most six. A large screen becomes several pages, one component each. For the other fields say in a sentence who needs them.
 
 ## The short version
 
