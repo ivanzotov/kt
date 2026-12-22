@@ -1,0 +1,41 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  skill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python3 .github/scripts/check.py
+      - run: npx --yes @anthropic-ai/claude-code@2.1.354 plugin validate .
+
+  video-template:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Copy the template, as the skill does
+        run: cp -R assets/video "$RUNNER_TEMP/sample"
+      - name: Build and check the sample without a voice
+        working-directory: ${{ runner.temp }}/sample
+        run: |
+          npm ci
+          npx remotion browser ensure
+          npm run estimate
+          npm run types
+          npm run check

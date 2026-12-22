@@ -1,35 +1,101 @@
 # kt
 
-A Claude Code skill that explains a module, pull request or task to a developer who has never seen the code. It makes a designed PDF or a narrated video, whichever you ask for, in the style of the project it runs in.
+**Knowledge transfer without the call.** `/kt` explains a module, pull request or task to a developer who has never seen the code, as a designed PDF or a narrated video.
+
+[![Check](https://github.com/ivanzotov/kt/actions/workflows/check.yml/badge.svg)](https://github.com/ivanzotov/kt/actions/workflows/check.yml)
+[![Agent Skill](https://img.shields.io/badge/Agent_Skill-compatible-1f2328)](https://agentskills.io)
+[![MIT](https://img.shields.io/badge/license-MIT-1f2328)](LICENSE)
+
+![Two scenes of a sample video about a made-up book shop. First arrows between the browser, the shop and Stripe appear one by one. Then lines of a Java method light up next to short notes.](.github/assets/sample.webp)
+
+<sub>Two scenes of the bundled sample, at double speed. The book shop is made up.</sub>
 
 ## Install
 
-From the root of this repository:
+**Claude Code plugin:**
 
-```bash
-ln -s "$PWD" ~/.claude/skills/kt
+```
+/plugin marketplace add ivanzotov/kt
+/plugin install kt@kt
 ```
 
-The video needs a Mac with Apple silicon and macOS 26 or newer, Node.js, Python 3, uv, ffmpeg and the Xcode command line tools. The voice is [Caramel-2](https://cloudy.so/caramel): free, offline, about 4 GB on disk.
+Installed this way, the full name of the command is `/kt:kt`.
+
+**Any agent**, with the [`skills`](https://github.com/vercel-labs/skills) CLI:
+
+```bash
+npx skills add ivanzotov/kt -g
+```
+
+**With git:**
+
+```bash
+git clone https://github.com/ivanzotov/kt.git ~/.claude/skills/kt
+```
+
+The skill is written for Claude Code and has not been tried in other agents.
 
 ## Use
 
-```
-/kt <target> [pdf | video] [language] [length] [reference]
-```
+Run it inside the project you want to explain:
 
 ```
-/kt billing pdf
-/kt billing video
-/kt https://github.com/example/shop/pull/42 video short
+/kt billing
+/kt billing video short
+/kt https://github.com/example/shop/pull/42 video
 ```
 
-The skill shows a sample and waits for your approval before it builds everything.
+Or just ask: "make a knowledge transfer about the billing module".
 
-## Files
+| Option | Values | Default |
+|---|---|---|
+| target | path, package, module, pull request or task | asks |
+| format | `pdf`, `video` | `pdf` |
+| language | any for a PDF; a video is always in English | the language you write in |
+| length | for a video: `short` is 3–5 minutes, `long` is 20–30 | `long` |
+| reference | a finished PDF or video whose style to follow | none |
 
-- [SKILL.md](SKILL.md): goal, research, the project's style, accuracy and writing rules
-- [references/pdf.md](references/pdf.md): chapters, length and checks of the PDF
-- [references/video.md](references/video.md): story, narration, scenes, voice and checks of the video
-- [references/design.md](references/design.md): grid, diagrams, icons, code, logos, illustrations
-- [assets/video](assets/video): the Remotion template; colours and fonts live only in `src/theme.ts`
+## What you get
+
+| | PDF | Video |
+|---|---|---|
+| **For** | Reading, searching, coming back to | Understanding the idea from start to finish |
+| **Contains** | Seven chapters, from the purpose of the module to exercises | Idea, code, failures, practice |
+| **Size** | 30–40 pages for a small module, 70–85 for about 40 files | 3–5 or 20–30 minutes, 1080p, with subtitles |
+
+Afterwards the developer can explain why the module exists, find the right place from a user complaint, predict what a failure does, change something small, and name the weak spots.
+
+![Four scenes of the sample: a map of who talks to whom, what happens on a failure, an assessment, and a question with its answer](.github/assets/scenes.jpg)
+
+## How it works
+
+1. **Reads** the code, tests, migrations, git history and documents, and asks the owner up to seven questions.
+2. **Finds the project's style**: colours, fonts and logo come from your project, not from this skill.
+3. **Shows a sample** and waits for your answer.
+4. **Builds** everything around one example, a person and their data.
+5. **Checks** the result against the code: code lines, names, endpoints and numbers. In a video it also compares the recorded voice with the script.
+
+It never changes the code it explains.
+
+## Requirements
+
+- **PDF:** Chrome or another Chromium browser, to turn the pages into a PDF.
+- **Video:** a Mac with Apple silicon and macOS 26 or newer, Node.js, Python 3, [uv](https://docs.astral.sh/uv/), ffmpeg and the Xcode command line tools.
+
+The voice is [Caramel-2](https://cloudy.so/caramel). It is free and runs on your Mac, so the script is not sent to a voice service. The skill downloads it once, about 2.4 GB, which takes about 4 GB on disk.
+
+## What's inside
+
+```
+SKILL.md              goal, workflow, research, style, accuracy and writing rules
+references/pdf.md     chapters, length and checks of the PDF
+references/video.md   story, narration, scenes, voice and checks of the video
+references/design.md  grid, diagrams, icons, code, logos, illustrations
+assets/video/         the Remotion template with the sample
+```
+
+To change the skill, start with [AGENTS.md](AGENTS.md). Releases are in the [changelog](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE). The tools it uses have their own licenses. In particular, [Remotion](https://www.remotion.dev/docs/license), which renders the video, is free for individuals and companies with up to 3 people; larger companies need a paid license.
