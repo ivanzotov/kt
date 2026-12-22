@@ -1,0 +1,34 @@
+{
+ "en": {
+  "contents": "Contents", "index": "Index of names from the code", "chapter": "Chapter", "short": "Short version", "inFull": "in the full version", "more": "See the full version for details",
+  "goals": "After this chapter you can", "answers": "Answers", "answer": "Answer", "asof": "Code as of {date}, commit {commit}",
+  "coverFull": "A detailed guide for developers who are new to this code. Reading time: about {minutes} minutes.",
+  "coverShort": "A short introduction for developers who are new to this code. Reading time: about {minutes} minutes.",
+  "example": "made-up example", "madeUp": "The people, companies and data below are made up. Later pages use them as an example.",
+  "run": "confirmed by running", "unchecked": "not run", "read": "read in the code", "doc": "documented", "plan": "team plan", "idea": "suggestion",
+  "tool": "tool", "library": "library", "standard": "standard", "approach": "approach", "added": "new here",
+  "good": "Good", "better": "Could be better", "change": "Should change", "parts": "Parts of the module", "grades": "Assessment", "origins": "Source of the information",
+  "request": "Request", "errors": "Possible errors", "writes": "writes", "reads": "only reads", "removes": "removes", "calls": "calls another system",
+  "holds": "The module keeps working", "hands": "Somebody has to step in", "why": "Cause", "threat": "Consequences", "fix": "Solution",
+  "purpose": "Purpose", "flow": "How it works", "start": "Where to start reading", "sure": "What is guaranteed", "breaks": "Known problem", "before": "Before you change the code",
+  "titles": {"essentials": "The module at a glance", "legend": "Symbols in this document", "glossary": "Glossary", "stack": "Technologies", "size": "Size of the module", "firstFiles": "Files to read first", "meet": "The example in this document",
+   "whatIf": "Behaviour during failures", "complaints": "Common complaints and their causes", "priorities": "What to fix first", "questions": "Check yourself", "assessment": "Strengths and weaknesses"},
+  "heads": {"glossary": ["Term", "Meaning"], "complaints": ["Complaint", "Where to look", "What to do"], "priorities": ["Problem", "Harm", "Solution", "Source"]}
+ },
+ "ru": {
+  "contents": "Содержание", "index": "Указатель имён из кода", "chapter": "Глава", "short": "Короткая версия", "inFull": "в полной версии", "more": "Подробности в полной версии",
+  "goals": "После этой главы вы сможете", "answers": "Ответы", "answer": "Ответ", "asof": "Код на {date}, коммит {commit}",
+  "coverFull": "Подробное руководство для новых разработчиков. Время чтения: около {minutes} минут.",
+  "coverShort": "Краткое введение для новых разработчиков. Время чтения: около {minutes} минут.",
+  "example": "вымышленный пример", "madeUp": "Люди, компании и данные на этой странице вымышлены. Дальше они встречаются в примерах.",
+  "run": "проверено запуском", "unchecked": "не запускали", "read": "прочитано в коде", "doc": "записано в документах", "plan": "план команды", "idea": "предложение",
+  "tool": "инструмент", "library": "библиотека", "standard": "стандарт", "approach": "подход", "added": "новое здесь",
+  "good": "Хорошо", "better": "Можно лучше", "change": "Стоит изменить", "parts": "Части модуля", "grades": "Оценка", "origins": "Источник сведений",
+  "request": "Запрос", "errors": "Возможные ошибки", "writes": "пишет", "reads": "только читает", "removes": "удаляет", "calls": "вызывает другую систему",
+  "holds": "Модуль продолжит работать", "hands": "Потребуется вмешательство", "why": "Причина", "threat": "Последствия", "fix": "Решение",
+  "purpose": "Назначение", "flow": "Как работает", "start": "С чего начать чтение", "sure": "Что гарантировано", "breaks": "Известная проблема", "before": "Что учесть перед изменением",
+  "titles": {"essentials": "Коротко о модуле", "legend": "Условные обозначения", "glossary": "Словарь", "stack": "Технологии", "size": "Размер модуля", "firstFiles": "С каких файлов начать", "meet": "Пример, который используется дальше",
+   "whatIf": "Поведение при сбоях", "complaints": "Частые жалобы и их причины", "priorities": "Что исправить в первую очередь", "questions": "Проверьте себя", "assessment": "Сильные и слабые стороны"},
+  "heads": {"glossary": ["Термин", "Значение"], "complaints": ["Жалоба", "Где искать причину", "Что делать"], "priorities": ["Проблема", "Последствия", "Решение", "Источник"]}
+ }
+}

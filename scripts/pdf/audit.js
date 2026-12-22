@@ -88,6 +88,39 @@ document.fonts.ready.then(() => {
       if (v.width && (a.x < v.x - 1 || a.y < v.y - 1 || a.x + a.width > v.x + v.width + 1 || a.y + a.height > v.y + v.height + 1)) say('the illustration is cut off at its edge')
       return
     }
+    // Nothing touches or covers anything else: frames and icons keep a distance, texts keep off texts and icons.
+    // Only the round arrow between two steps stands on their edges on purpose.
+    const frames = [...page.querySelectorAll('.chip, .panel, .sheet, .note, .endpoint, .code, .node, .who, .tag, .shot > div, .dot, .method, .bars i')].filter((e) => !e.closest('.next')).map((e) => ({e, b: box(e)}))
+    const lines = []
+    const walk = document.createTreeWalker(page.querySelector('.body') ?? page, NodeFilter.SHOW_TEXT)
+    while (walk.nextNode()) {
+      const n = walk.currentNode, e = n.parentElement
+      if (!n.nodeValue.trim() || e.closest('svg, .stamp, .next')) continue
+      let home = e
+      while (getComputedStyle(home).display.startsWith('inline') && home.parentElement !== page) home = home.parentElement
+      const range = document.createRange()
+      range.selectNodeContents(n)
+      for (const b of range.getClientRects()) if (b.width > 1) lines.push({e, home, b})
+    }
+    const told = new Set()
+    const tell = (a, c, how) => { const key = [a, c].map(words).sort().join() + how; if (!told.has(key)) { told.add(key); say(`${how}: "${words(a) || a.className}" and "${words(c) || c.className}"`) } }
+    const near = (a, c) => [Math.max(c.left - a.right, a.left - c.right), Math.max(c.top - a.bottom, a.top - c.bottom)]
+    frames.forEach((a, n) => frames.slice(n + 1).forEach((c) => {
+      if (a.e.contains(c.e) || c.e.contains(a.e)) return
+      const [dx, dy] = near(a.b, c.b), space = Math.max(dx, dy)
+      if (space < -.5) tell(a.e, c.e, 'two frames cover each other')
+      // Numbers on neighbouring lines of code: the line is 24 px high.
+      else if (space < (a.e.matches('.dot') && c.e.matches('.dot') ? 3.5 : 5.5)) tell(a.e, c.e, `two frames stand ${Math.max(0, round(space))}px apart and look glued together, at least 6 are needed`)
+    }))
+    // The box of a line is higher than its letters, so a quarter of it above and below may meet.
+    const letters_ = ({b}) => ({left: b.left, right: b.right, top: b.top + b.height * .25, bottom: b.bottom - b.height * .22})
+    lines.forEach((a, n) => lines.slice(n + 1).forEach((c) => {
+      if (a.home === c.home) return
+      const [dx, dy] = near(letters_(a), letters_(c))
+      if (dx < -1 && dy < -1) tell(a.home, c.home, 'two texts cover each other')
+    }))
+    const signs = [...page.querySelectorAll('.body svg.i')].filter((e) => !e.closest('.next')).map((e) => ({e, b: box(e)}))
+    signs.forEach((s) => lines.forEach((l) => { const [dx, dy] = near(s.b, letters_(l)); if (dx < -1 && dy < -1) tell(s.e.parentElement, l.home, 'an icon and a text cover each other') }))
     const listed = page.matches('.contents, .index'), answers = page.dataset.kind === 'answers'
     const body = page.querySelector('.body')
     const area = box(body)
@@ -171,6 +204,15 @@ document.fonts.ready.then(() => {
           const q = w.getPointAtLength(t), hit = boxes.find((n) => { const r = box(n); return q.x + base.left > r.left + 1 && q.x + base.left < r.right - 1 && q.y + base.top > r.top + 1 && q.y + base.top < r.bottom - 1 })
           if (hit) { say(`an arrow runs through "${words(hit)}"`); break }
         }
+      })
+      // A label has the background of the page, so it hides every arrow it lies on.
+      labels.forEach((l) => {
+        const f = box(l)
+        const hidden = [...block.querySelectorAll('.map .wire')].find((w) => {
+          const base = box(w.ownerSVGElement), length = w.getTotalLength()
+          for (let t = 0; t <= length; t += 4) { const q = w.getPointAtLength(t); if (q.x + base.left > f.left + 1 && q.x + base.left < f.right - 1 && q.y + base.top > f.top + 1 && q.y + base.top < f.bottom - 1) return true }
+        })
+        if (hidden) say(`the words "${words(l)}" cover an arrow`)
       })
       const items = [...block.querySelectorAll('.notes li')]
       if (items.length && box(items[0]).top < b.top - 4) say('the notes do not fit beside the code')

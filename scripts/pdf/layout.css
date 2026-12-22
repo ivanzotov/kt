@@ -83,6 +83,7 @@ td:first-child { color: var(--ink); font-weight: 600 }
 .stat strong { display: block; font-size: 40px; line-height: 48px; font-weight: 650; letter-spacing: -.02em; color: var(--ink); font-variant-numeric: tabular-nums }
 .stat small { display: block }
 .bars { display: grid; grid-template-columns: max-content 1fr max-content; grid-auto-rows: var(--row); gap: 0 24px; align-items: center; align-content: start }
+.bars .chip.s { width: 32px; height: 32px }
 .bars i { display: block; height: 24px; border-radius: 4px; background: var(--tone) }
 .bars .with { color: var(--ink); font-weight: 600 }
 
@@ -136,7 +137,7 @@ td:first-child { color: var(--ink); font-weight: 600 }
 .code pre em { font: 500 16px/24px var(--mono); text-align: right; padding-right: 8px; color: var(--code-mute) }
 .code pre code { font-size: 16px; line-height: 24px; color: inherit; white-space: pre-wrap; padding-left: 8px }
 .code pre div.lit { background: var(--soft) }
-.dot { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--tone); color: var(--panel); font: 650 16px/24px var(--font) }
+.dot { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--tone); color: var(--panel); font: 650 16px/20px var(--font) }
 .notes { position: relative }
 .notes li { position: absolute; left: 0; right: 0; display: grid; grid-template-columns: 24px 1fr; gap: 0 12px }
 .notes h2 { font-size: 20px; line-height: 28px }

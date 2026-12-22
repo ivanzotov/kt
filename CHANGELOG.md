@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.0
+
+- Voice: neutral documentation instead of a story. New guide `references/voice.md`, checks for programs with a will, "we", fragments and riddles.
+- `kt.mjs read` gives all texts to a second reader and puts the new wordings into the pages. A PDF is not built from texts nobody else has read.
+- The usual titles, the line on the cover with the reading time, table heads and all words of the engine are fixed, in English and Russian.
+- Made-up people are introduced on a page of their own (`meet`), marked in the footer, and never appear in titles or general descriptions.
+- Nothing touches or covers anything else: frames, icons, texts, labels and arrows are measured against each other. Icons beside bars no longer stick together.
+- Logic that can be proved: `kt.mjs logic` tests colours, icons, parts, answers, sums, shares, order and crossing arrows, and says why.
+- Highlights are neutral, so that the colour of a part means only this part.
+- Older work folders: remove `words`, give `essentials` its six texts by name, write `null` for the usual titles, add `example` and `meet`.
+
 ## 0.9.0
 
 - `kt.mjs survey` finds the endpoints, tables, settings and tests of the module. The PDF must show every endpoint and table, or give a reason.

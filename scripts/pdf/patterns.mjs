@@ -13,7 +13,7 @@ export const EXPECTED = ['legend', 'glossary', 'stack', 'size', 'firstFiles', 'a
 
 const NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'].map((n) => 'number-circle-' + n)
 
-export function makePatterns({blocks, words, project, take, count, problem, pages, claims, used}) {
+export function makePatterns({blocks, words, project, take, count, problem, pages, claims, used, record}) {
   const {page, tile, list, panel, note, table, matrix, key, stat, bars, steps, tech, code, example, notes, endpoint, judge, ask} = blocks
   const parts = project.parts ?? {}
   const remark = (n) => n ? [[12, 1, note(...[].concat(n))]] : []
@@ -21,14 +21,22 @@ export function makePatterns({blocks, words, project, take, count, problem, page
   const rows = (what, items, least, most, t) => list(count(what, items, least, most, 'items').map(([icon, title, text, own]) => [icon, {title, text}, own ?? t]), {tone: t, even: true})
   const ready = (name, needed, optional, build) => (title, options, data) => {
     const d = Array.isArray(needed) ? take(name, data, needed, optional) : data
-    page(title, options ?? {}, ...build(d))
-    Object.assign(pages.at(-1), {pattern: name}, name === 'glossary' && {explains: (d.words ?? []).map((w) => w[1])})
+    // Reference pages have the same title in every PDF, so that the contents read like contents.
+    let usual = words.titles?.[name]
+    const chapter = pages.filter((p) => p.kind === 'opener').length
+    if (usual && chapter && ['questions', 'assessment'].includes(name)) usual += `. ${words.chapter} ${chapter}`
+    const again = pages.filter((p) => p.pattern === name && p.title.startsWith(usual)).length
+    if (usual && again) usual += `, ${again + 1}`
+    if (usual && title && title !== usual && !(title in (project.style ?? {}))) problem('style', `${name}: write null instead of "${title}", the usual title is "${usual}". If yours is better, give the reason in style of project.json`)
+    page(title || usual || '', {...(name === 'meet' && {sub: words.madeUp, from: ['idea']}), ...options}, ...build(d))
+    if (usual && !title) for (const t of pages.at(-1).texts) if (t.kind === 'title') t.fixed = true
+    Object.assign(pages.at(-1), {pattern: name}, name === 'glossary' && {explains: [...pages.at(-1).explains, ...(d.words ?? []).map((w) => w[1])]}, name === 'meet' && {example: true, from: []})
   }
 
   return {
     /** What the colours and marks mean. parts: {part: text}, grades: [good, better, change], origins: {run, read, plan, idea...: text}, note: [icon, text] */
     legend: ready('legend', ['parts', 'grades', 'origins'], ['note'], (d) => [
-      [4, d.note ? 5 : 6, panel({icon: 'package', tone: 'none', title: words.parts}, rows('legend parts', Object.entries(d.parts ?? {}).map(([name, text]) => {
+      [4, (record('parts', {names: Object.keys(d.parts ?? {})}), d.note ? 5 : 6), panel({icon: 'package', tone: 'none', title: words.parts}, rows('legend parts', Object.entries(d.parts ?? {}).map(([name, text]) => {
         if (!parts[name]) problem('parts', `legend: there is no part "${name}" in parts of project.json. Parts: ${Object.keys(parts).join(', ')}`)
         return [parts[name]?.icon ?? 'cube', name, text, parts[name]?.tone]
       }), 2, 5, 'none'))],
@@ -36,12 +44,17 @@ export function makePatterns({blocks, words, project, take, count, problem, page
       [4, d.note ? 5 : 6, panel({icon: 'fingerprint', tone: 'none', title: words.origins}, rows('legend origins', Object.entries(d.origins ?? {}).map(([name, text]) => [{run: 'flask', read: 'code', doc: 'file-text', plan: 'flag', idea: 'lightbulb'}[name] ?? name, (words[name] ?? name).replace(/^./u, (c) => c.toUpperCase()), text]), 3, 5, 'none'))],
       ...remark(d.note)]),
 
-    /** The whole module on one page, the first one of the short PDF. Six {icon, title, text, tone}: what it is for, how it goes,
-        where to start, what holds, what breaks, what to know before a change. */
-    essentials: ready('essentials', null, [], (d) => count('essentials', d, 6, 6, 'thoughts').map((x) => [4, 3, tile(x)])),
+    /** The whole module on one page, the first one of the short PDF. Six texts: purpose, flow (how it works), start (where to read first),
+        sure (what is guaranteed), breaks (the known problem), before (what to know before a change). Titles and icons are fixed. */
+    essentials: ready('essentials', ['purpose', 'flow', 'start', 'sure', 'breaks', 'before'], [], (d) => [['purpose', 'compass'], ['flow', 'path'], ['start', 'folder-open'], ['sure', 'shield-check', 'good'], ['breaks', 'warning', 'bad'], ['before', 'wrench', 'warn']]
+      .map(([k, icon, tone = 'none']) => [4, 3, tile({icon, tone, title: words[k] ?? k, text: d[k]})])),
+
+    /** The made-up example, introduced before its first use. who: 2-4 {icon, title, text}, every name from example of project.json;
+        story: 3-5 steps, what happens to them in this PDF. */
+    meet: ready('meet', ['who', 'story'], [], (d) => { const who = count('meet', d.who, 2, 4, 'people and things'); return [...who.map((x) => [12 / Math.max(2, Math.min(4, who.length)), 3, tile({tone: 'none', ...x})]), [12, 3, steps(d.story)]] }),
 
     /** Words with one meaning. head: [word, meaning], words: [[icon, word, meaning], ...] 5-8 */
-    glossary: ready('glossary', ['head', 'words'], [], (d) => [[12, 6, table(d.head, count('glossary', d.words, 5, 8, 'words').map(([icon, word, meaning]) => [[icon, word], meaning]), [22, 78])]]),
+    glossary: ready('glossary', ['words'], ['head'], (d) => [[12, 6, table(d.head ?? words.heads?.glossary ?? [], count('glossary', d.words, 5, 8, 'words').map(([icon, word, meaning]) => [[icon, word], meaning]), [22, 78])]]),
 
     /** What it is built with: tools, libraries, and also the standards and approaches. 3, 4, 6, 8 or 9 items as in tech().
         More of them make a second page, for example standards and tools first, libraries after. */
@@ -57,9 +70,10 @@ export function makePatterns({blocks, words, project, take, count, problem, page
       ...count('size', d.stats, 4, 4, 'numbers').map((s) => [3, 2, stat(...s)]),
       [12, 3, bars(d.bars?.title, d.bars?.items)], ...remark(d.note)]),
 
-    /** Where to start reading. parts: {part: [[icon, '`File`', text], ...]}, three parts, up to ten files in all; note: [icon, text] */
+    /** Where to start reading. parts: {part: [[icon, '`File`', text], ...]}, every part of the module, two to four, up to ten files in all; note: [icon, text] */
     firstFiles: ready('firstFiles', ['parts', 'note'], [], (d) => {
-      const all = count('firstFiles', Object.entries(d.parts ?? {}), 2, 3, 'parts')
+      const all = count('firstFiles', Object.entries(d.parts ?? {}), 2, 4, 'parts')
+      record('parts', {names: all.map((x) => x[0])})
       count('firstFiles', all.flatMap((x) => x[1]), 4, 10, 'files')
       return [...all.map(([name, files]) => {
         if (!parts[name]) problem('parts', `firstFiles: there is no part "${name}" in parts of project.json. Parts: ${Object.keys(parts).join(', ')}`)
@@ -102,8 +116,8 @@ export function makePatterns({blocks, words, project, take, count, problem, page
       [4, 3, tile({icon: 'wrench', tone: 'good', title: words.fix, text: d.fix})]]),
 
     /** From a complaint to the repair. head: three words; rows: 4-6 [icon, complaint, where to look, what to do, tone]; note: [icon, text] */
-    complaints: ready('complaints', ['head', 'rows', 'note'], [], (d) => [
-      [12, 5, table(d.head, count('complaints', d.rows, 4, 6, 'complaints').map(([icon, says, look, fix, tone = 'warn']) => [[icon, says, tone], look, fix]), [29, 38, 33])], ...remark(d.note)]),
+    complaints: ready('complaints', ['rows', 'note'], ['head'], (d) => [
+      [12, 5, table(d.head ?? words.heads?.complaints ?? [], count('complaints', d.rows, 4, 6, 'complaints').map(([icon, says, look, fix, tone = 'warn']) => [[icon, says, tone], look, fix]), [29, 38, 33])], ...remark(d.note)]),
 
     /** A method with its notes. file, lines as in code(); notes: 2-5 [line or [lines], title, text]: the note stands beside its first line */
     walkthrough: ready('walkthrough', ['file', 'lines', 'notes'], ['tone'], (d) => {
@@ -115,7 +129,7 @@ export function makePatterns({blocks, words, project, take, count, problem, page
     }),
 
     /** What to repair first. head: four words; rows: 4-8 [problem, harm, what to do, whose opinion, tone]. The numbers appear by themselves. */
-    priorities: ready('priorities', ['head', 'rows'], [], (d) => [
-      [12, 6, table(d.head, count('priorities', d.rows, 4, 8, 'problems').map(([what, harm, fix, whose, tone = 'warn'], i) => [[NUMBERS[i] ?? NUMBERS[7], what, tone], harm, fix, whose]), [29, 27, 24, 20])]]),
+    priorities: ready('priorities', ['rows'], ['head'], (d) => (record('ranks', {tones: (d.rows ?? []).map((x) => x[4] ?? 'warn')}), [
+      [12, 6, table(d.head ?? words.heads?.priorities ?? [], count('priorities', d.rows, 4, 8, 'problems').map(([what, harm, fix, whose, tone = 'warn'], i) => [[NUMBERS[i] ?? NUMBERS[7], what, tone], harm, fix, whose]), [29, 27, 24, 20])]])),
   }
 }

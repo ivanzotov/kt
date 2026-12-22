@@ -63,7 +63,9 @@ export function palette({brand, also = [], page} = {}, say = () => {}) {
   // ---- colours with a meaning. Readable as text, as white on colour, on their own tint and on a marked line of code
   const alone = (v) => contrast(v, panel) >= LEAST.text + .15 && contrast(v, mix(v, panel, .1)) >= LEAST.text + .1 && contrast(v, back) >= LEAST.text
   const strength = grey ? .13 : Math.min(.17, Math.max(.095, bc))
-  const accent = readable(bl, bc, bh, alone)
+  // The brand belongs to the first part of the module. Highlights are a dark neutral with a trace of it:
+  // a highlight in the colour of a part would say that everything highlighted is about this part.
+  const accent = readable(dark ? .78 : .4, .035, grey ? nh : bh, alone)
   const marked = mix(accent, panel, .1)
   const solid = (v) => alone(v) && contrast(v, marked) >= LEAST.text + .05
   const middle = lch(readable(dark ? .7 : .56, strength, grey ? 255 : bh, solid))[0]
@@ -73,7 +75,7 @@ export function palette({brand, also = [], page} = {}, say = () => {}) {
   const status = Object.fromEntries(Object.entries(MEANING).map(([k, range]) => [k, readable(middle, strength, meaning(range), solid)]))
 
   // ---- one colour for each part of the module
-  // A nearly black brand stays as it is for the accent, but a part must be seen as a colour.
+  // A nearly black brand is made lighter: a part must be seen as a colour.
   const first = readable(grey ? middle : dark ? Math.min(bl, .82) : Math.max(bl, .4), grey ? strength : bc, grey ? 255 : bh, solid)
   const point = (v, h, l) => ({v, h, l, seen: Object.values(SIGHT).map((m) => lab(v, m))})
   const a = point(first, grey ? 255 : bh, 0)

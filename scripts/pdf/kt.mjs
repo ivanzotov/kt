@@ -9,6 +9,8 @@
 //   node kt.mjs compare <old.pdf> [folder]     after a change in the skill: which pages look different, side by side in out/compare
 //   node kt.mjs next [folder]                   the one step to do now. Run it again after every step, until it says that nothing is left
 //   node kt.mjs survey [folder]                 what a script finds in the module: endpoints, tables, settings, tests
+//   node kt.mjs read [folder]                   the texts nobody has read yet, as a list. --answers <file.json> takes the answers
+//   node kt.mjs logic [folder]                  which rules of logic were tested on the pages, and what breaks them
 //   node kt.mjs colors <#brand> [--page #hex]    prints the palette of a brand colour, for a video
 //   node kt.mjs recolor <file.svg> [folder]     puts the palette into an illustration instead of typed colours
 //   node kt.mjs grid [folder]                   out/grid.pdf with the grid drawn over every page
@@ -23,6 +25,8 @@ import {nearestColor, palette, projectPalette} from './colors.mjs'
 import {checkLinks, checkStack, libraries} from './claims.mjs'
 import {survey, surveyText} from './survey.mjs'
 import {typograph} from './typography.mjs'
+import {checkLogic} from './logic.mjs'
+import {checkExample, takeAnswers, unread, withWords, writeList} from './voice.mjs'
 import {createHash} from 'node:crypto'
 import {esc, makeKit} from './kit.mjs'
 import {checkComplete, checkSettings, checkShort, checkTerms, checkTexts, checkTheme} from './rules.mjs'
@@ -90,7 +94,7 @@ function compose({project, kit, stamp, grid, work, short, colors}) {
   const chapters = pages.filter((p) => p.kind === 'opener')
   const footer = (p) => {
     const now = chapters.find((c) => c.chapter === p.chapter)
-    return `<footer>${now ? link(now, `${esc(words.chapter)} ${now.chapter}. ${esc(typograph(plain(now.title), project.language))}`) : `<span>${esc(project.footer)}${short ? `. ${esc(words.short)}` : ''}</span>`}${(p.from ?? []).map(origin).join('')}<span class="way">${chapters.map((c) => `<i class="${c.chapter <= p.chapter ? 'past' : ''}"></i>`).join('')}</span>${link(tocPages[0], esc(words.contents))}<span class="num">${p.number} / ${pages.length}</span></footer>`
+    return `<footer>${now ? link(now, `${esc(words.chapter)} ${now.chapter}. ${esc(typograph(plain(now.title), project.language))}`) : `<span>${esc(project.footer)}${short ? `. ${esc(words.short)}` : ''}</span>`}${(p.from ?? []).map(origin).join('')}${p.example ? `<span class="from">${icon('user', 20)}${esc(words.example ?? '')}</span>` : ''}<span class="way">${chapters.map((c) => `<i class="${c.chapter <= p.chapter ? 'past' : ''}"></i>`).join('')}</span>${link(tocPages[0], esc(words.contents))}<span class="num">${p.number} / ${pages.length}</span></footer>`
   }
   // A long name may go to the next line only between its words.
   const breakable = (html) => html.replace(/(?<!<pre>)<code>([^<]{12,})<\/code>/g, (all, name) => `<code>${name.replace(/(?<=[a-z0-9])(?=[A-Z])|(?<=[._/:-])(?=\w)/g, '<wbr>')}</code>`)
@@ -164,12 +168,12 @@ export async function inspect(folder, mode = 'check', {browser = true, short = f
   if (!fs.existsSync(path.join(work, 'node_modules/@phosphor-icons/core'))) { say('folder', `run npm install in ${work}`); return {problems} }
 
   let project
-  try { project = JSON.parse(fs.readFileSync(path.join(work, 'project.json'), 'utf8')) } catch (e) { say('settings', `project.json is broken: ${e.message}`); return {problems} }
+  try { project = withWords(JSON.parse(fs.readFileSync(path.join(work, 'project.json'), 'utf8'))) } catch (e) { say('settings', `project.json is broken: ${e.message}`); return {problems} }
   checkSettings({project, work, say, template: TEMPLATE})
   const versions = project.versions ?? ['full', 'short'], both = versions.length > 1
   if (!problems.length && !versions.includes(short ? 'short' : 'full')) say('settings', `versions of project.json has no "${short ? 'short' : 'full'}"${short ? '' : ', so add --short'}`)
   if (versions.includes('short') && !fs.existsSync(path.join(work, 'short.mjs'))) say('folder', `${work} has no short.mjs. Write the short version, or take "short" out of versions in project.json`)
-  if (problems.length) return {problems}
+  if (problems.some((p) => p.id !== 'style')) return {problems}
   const colors = projectPalette(project.colors, (text) => say('colors', text))
   if (!colors) return {problems}
   const fonts = checkTheme({colors, work, project, say, template: TEMPLATE, mode, untouched: untouched(work)})
@@ -177,7 +181,7 @@ export async function inspect(folder, mode = 'check', {browser = true, short = f
   if (!source.commit) return {problems}
 
   // What a script finds in the module, and the numbers it counts for free.
-  const found = survey(source), number = new Intl.NumberFormat(project.language)
+  const found = {...survey(source), own: {...source.facts}}, number = new Intl.NumberFormat(project.language)
   for (const [k, v] of Object.entries({files: found.files, lines: found.lines, endpoints: found.endpoints.length, tables: found.tables.length})) source.facts[k] ??= number.format(v)
   const kit = makeKit({work, project, source, colors})
   for (const f of fs.readdirSync(work, {recursive: true}).filter((x) => /\.m?js$/.test(x) && !/^(node_modules|out)[\\/]/.test(x)))
@@ -195,6 +199,9 @@ export async function inspect(folder, mode = 'check', {browser = true, short = f
   if (mode === 'build' && short) checkShort({kit, project, say, template: TEMPLATE})
   else if (mode === 'build') checkComplete({kit, project, work, source, say, template: TEMPLATE, found})
   kit.answerPages()
+  // Code is read slowly and pictures take a moment: 130 words a minute, in steps of five minutes.
+  const amount = kit.pages.reduce((n, p) => n + (p.html ?? '').replace(/<svg[\s\S]*?<\/svg>|<[^>]+>/g, ' ').split(/\s+/).filter((w) => /\p{L}{2}/u.test(w)).length, 0)
+  kit.pages[0].html = kit.pages[0].html.replace('{minutes}', String(Math.max(5, Math.ceil(amount / 130 / 5) * 5)))
 
   const done = compose({project, kit, work, short, colors, grid: mode === 'grid', stamp: {look: 'DRAFT', grid: 'GRID', sample: 'SAMPLE'}[mode]})
   for (const p of kit.pages) {
@@ -204,6 +211,9 @@ export async function inspect(folder, mode = 'check', {browser = true, short = f
   }
   done.problems.forEach((text) => say('link', text))
   checkTerms({pages: kit.pages, project, say, plain, short})
+  checkExample({pages: kit.pages, project, say, plain})
+  const proofs = checkLogic({pages: kit.pages, project, found, say, plain, strict: mode === 'build'})
+  if (mode === 'build') { const left = unread(work, kit.pages).length; if (left) say('read', `${left} texts were not read by a second pair of eyes. Run: kt.mjs read`) }
   // The short PDF may show a part of the stack, and leftovers are looked for in the full one.
   if (!short) checkStack({source, project, used: kit.used, say})
   const remarks = ['sample', 'build'].includes(mode) ? await checkLinks(kit.used.web, say) : []
@@ -238,7 +248,7 @@ export async function inspect(folder, mode = 'check', {browser = true, short = f
   // A page looks the same as long as its content, the colours and the fonts are the same.
   const look = JSON.stringify(colors) + fs.readFileSync(path.join(work, 'theme.css'), 'utf8')
   const marks = kit.pages.map((p) => createHash('sha1').update(look + p.html).digest('hex').slice(0, 12))
-  return {problems: unique, pages: kit.pages, summary, out, source, project, remarks, marks}
+  return {problems: unique, proofs, pages: kit.pages, summary, out, source, project, remarks, marks}
 }
 const untouched = (work) => ['pages.mjs', 'theme.css'].every((f) => fs.existsSync(path.join(work, f)) && fs.readFileSync(path.join(work, f), 'utf8') === fs.readFileSync(path.join(TEMPLATE, f), 'utf8'))
 
@@ -278,11 +288,31 @@ async function main([mode, ...rest]) {
     return 0
   }
   if (mode === 'survey') {
-    const work = rest[0] ?? '.', project = JSON.parse(fs.readFileSync(path.join(work, 'project.json'), 'utf8')), wrong = []
+    const work = rest[0] ?? '.', project = withWords(JSON.parse(fs.readFileSync(path.join(work, 'project.json'), 'utf8'))), wrong = []
     const source = readSource({work, project, problem: (id, text) => wrong.push(text)})
     if (!source.commit || !source.scope.length) throw new Error([...wrong, 'Set repo and scope in project.json first'].join('\n'))
     console.log(surveyText(survey(source), libraries(source)))
     return 0
+  }
+  if (mode === 'read') {
+    const given = option('--answers'), work = path.resolve(rest[0] ?? '.')
+    if (given) {
+      const done = takeAnswers({work, answers: JSON.parse(fs.readFileSync(given, 'utf8'))})
+      done.problems.forEach((x) => console.log(x))
+      if (done.read) console.log(`${done.read} texts read, ${done.changed} changed`)
+      return done.problems.length ? 1 : 0
+    }
+    const {versions = ['full', 'short']} = JSON.parse(fs.readFileSync(path.join(work, 'project.json'), 'utf8')), pages = []
+    for (const v of versions) { const seen = await inspect(work, 'check', {browser: false, short: v === 'short', keep: true}); if (!seen.pages) throw new Error(seen.problems.map((p) => p.text).join('\n')); pages.push(...seen.pages) }
+    const {file, count} = writeList({work, pages})
+    console.log(count ? `${count} texts are in ${file}, without the layout.\nGive this file and ${path.join(HERE, '../../references/voice.md')} to a fresh agent that has not written them, or read them yourself aloud, one by one.\nThe answer is a JSON file: {"1": "ok", "2": "the new wording", ...}. Then: kt.mjs read --answers <file> [folder]` : 'Every text has been read')
+    return 0
+  }
+  if (mode === 'logic') {
+    const work = rest[0] ?? '.', {versions = ['full', 'short']} = JSON.parse(fs.readFileSync(path.join(work, 'project.json'), 'utf8'))
+    let bad = 0
+    for (const v of versions) { const seen = await inspect(work, 'build', {browser: false, short: v === 'short', keep: true}), wrong = seen.problems.filter((p) => p.id === 'logic'); bad += wrong.length; console.log(`${v}: ${wrong.length} mistakes. Tested:`); (seen.proofs ?? []).forEach((x) => console.log('  ' + x)); wrong.forEach((p) => console.log(`[logic] ${p.text}`)) }
+    return bad ? 1 : 0
   }
   if (mode === 'next') { const step = await next(rest[0] ?? '.'); console.log(step.text); return step.done ? 0 : 1 }
   if (mode === 'prove') {
@@ -298,7 +328,7 @@ async function main([mode, ...rest]) {
   // The old PDF may be the result in this folder, which the next lines replace.
   const kept = old && path.join(os.tmpdir(), `kt-${process.pid}.pdf`)
   if (kept) fs.copyFileSync(old, kept)
-  if (!['check', 'look', 'compare', 'grid', 'sample', 'build'].includes(mode)) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 15).map((l) => l.slice(3)).join('\n')); return 2 }
+  if (!['check', 'look', 'compare', 'grid', 'sample', 'build'].includes(mode)) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 17).map((l) => l.slice(3)).join('\n')); return 2 }
 
   const short = rest.includes('--short')
   if (short) rest.splice(rest.indexOf('--short'), 1)
@@ -338,9 +368,10 @@ const STEPS = [
   ['Make the files run', ['folder', 'settings', 'repo', 'colors', 'theme', 'import', 'content', 'order']],
   ['Make it true', ['name', 'claim', 'counted', 'proof', 'fact', 'example', 'lines', 'file', 'link', 'secret', 'stack', 'logo', 'origin']],
   ['Forget nothing', ['chapters', 'ready', 'coverage', 'short', 'art', 'unfinished', 'terms']],
-  ['Use the blocks as they are meant', ['count', 'size', 'options', 'block', 'tone', 'parts', 'icon', 'color', 'html', 'notes', 'map', 'access', 'contrast']],
-  ['Make the text read well', ['wording', 'style', 'typography', 'language', 'text']],
+  ['Use the blocks as they are meant', ['count', 'size', 'options', 'block', 'tone', 'parts', 'icon', 'color', 'html', 'notes', 'map', 'access', 'contrast', 'logic']],
+  ['Make the text read well', ['wording', 'style', 'example', 'typography', 'language', 'text']],
   ['Make every page fit', ['layout']],
+  ['Let somebody else read the texts', ['read']],
 ]
 /** The one step to do now, found from what the folder holds. It never asks in which order the work was done. */
 export async function next(folder) {

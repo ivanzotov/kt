@@ -11,6 +11,8 @@ Read this only when the user asks to make the skill itself better, or says that 
 | A tile, a table or an arrow should look different everywhere | The block in `scripts/pdf/kit.mjs` or `scripts/pdf/layout.css` |
 | An icon is wrong, or one is missing in every project | `scripts/pdf/icons.json`: one meaning, one icon |
 | A check stopped a page that was better its own way | Give the check a way out with a reason, or narrow it. See "A floor and a default" in `AGENTS.md` |
+| A text sounds wrong | The phrase into `voice` of `wording.json`, a pair of bad and good into [voice.md](voice.md). If a ready page always needs the same words, fix them in `words.json` |
+| A page is illogical | A rule in `logic.mjs`, if it can be proved from the page and the code. The message says why |
 | A mistake got through that a script could have seen | A check in `rules.mjs`, `facts.mjs`, `claims.mjs` or `audit.js`; a phrase in `wording.json`, and a planted mistake in `.github/scripts/test_pdf.mjs` |
 | A mistake got through that only a person can see | One line under "What no script can see" in [pdf.md](pdf.md#check) |
 

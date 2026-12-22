@@ -6,7 +6,7 @@ This repository is one agent skill. The root is the skill folder: whoever instal
 |---|---|
 | `SKILL.md` | The entry point. Loaded whenever the skill runs, so only what both formats need |
 | `references/` | Read only for the format that was asked for |
-| `scripts/pdf/` | The PDF engine, run from the skill folder and never copied: `kt.mjs` the commands, `kit.mjs` the blocks, `patterns.mjs` the ready pages, `icons.json` the icons, `colors.mjs` the palette, `typography.mjs` the scale, the fonts and the small typography, `survey.mjs` what a script finds in the code, `facts.mjs` code, numbers and proofs, `claims.mjs` arrows, tables and evidence, `wording.json` officialese, `rules.mjs` text and completeness, `audit.js` layout, `finish_pdf.py` navigation |
+| `scripts/pdf/` | The PDF engine, run from the skill folder and never copied: `kt.mjs` the commands, `kit.mjs` the blocks, `patterns.mjs` the ready pages, `icons.json` the icons, `colors.mjs` the palette, `typography.mjs` the scale, the fonts and the small typography, `survey.mjs` what a script finds in the code, `logic.mjs` what can be proved about a page, `voice.mjs` the example and the reading, `words.json` the fixed words and titles, `facts.mjs` code, numbers and proofs, `claims.mjs` arrows, tables and evidence, `wording.json` officialese, `rules.mjs` text and completeness, `audit.js` layout, `finish_pdf.py` navigation |
 | `assets/pdf/` | What `kt.mjs new` copies into a work folder: sample pages, colours, words, pictures |
 | `assets/video/` | The Remotion template, copied into every new video |
 | `.claude-plugin/` | The plugin manifest and the marketplace entry |

@@ -8,7 +8,11 @@ export const sameRoute = (route) => route.replace(/\{[^}]*\}|:[A-Za-z_]\w*|<[^>]
 const lineOf = (text, index) => text.slice(0, index).split('\n').length
 // ${api.prefix:/api} is /api, ${api.prefix} is nothing.
 const plainPath = (p) => String(p ?? '').replace(/\$\{[^}:]*:([^}]*)\}/g, '$1').replace(/\$\{[^}]*\}/g, '')
-const first = (args) => args.match(/(?:value\s*=\s*|path\s*=\s*)?\{?\s*["'`]([^"'`]*)["'`]/)?.[1] ?? ''
+// "/{id:" + PATTERN + "}/nodes" is /{id}/nodes: the pieces are put together, and what a constant says is left out.
+const first = (args) => {
+  const start = args.match(/["'`][^"'`]*["'`](?:\s*\+\s*(?:[\w.]+|["'`][^"'`]*["'`]))*/)?.[0] ?? ''
+  return [...start.matchAll(/["'`]([^"'`]*)["'`]/g)].map((m) => m[1]).join('').replace(/(?<!\$)\{(\w+):[^}]*\}/g, '{$1}')
+}
 
 /** Endpoints of one file: [{method, route, line}]. */
 function endpointsOf(file, text) {

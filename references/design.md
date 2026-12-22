@@ -67,6 +67,7 @@ Every PDF is built on one grid, from ready blocks. HTML is not accepted, and a b
 |---|---|
 | What the colours and marks mean | `legend` |
 | The whole module in six sentences, first page of the short PDF | `essentials` |
+| The made-up people and things, before their first use | `meet` |
 | Words with one meaning | `glossary` |
 | What it is built with: tools, libraries, standards, approaches | `stack` |
 | How big it is | `size` |
@@ -161,7 +162,8 @@ Three weights: 500 for code, 600 for labels, 650 for titles. Nothing is smaller 
 
 **What you watch yourself**, and the check names:
 
-- A title says the thought of the page in at least three words and has no period.
+- A title says what the page shows in at least three words and has no period. Reference pages (glossary, technologies, size, files, complaints, repairs, questions) have a usual title: write `null`. So has the line under the title of the cover.
+- The words of the engine ("Cause", "Solution", "Contents") come from `scripts/pdf/words.json` in English and Russian. For another language translate all of them into `words` of `project.json`.
 - Running texts in one kind of block all end with a period, or none does.
 - At most three names from the code in a sentence. A list of names counts as one.
 
@@ -189,6 +191,8 @@ What the formula keeps, for every brand colour:
 - **Calm**: greys carry a trace of the background, and code uses the same few colours.
 
 If the brand colour is too pale for text, such as yellow, it is made darker and keeps its hue. Do not repair a palette by hand. If it looks wrong, check whether `brand` is really the main colour of the project, and tell the user.
+
+The brand is the colour of the first part. Highlights (`--accent`) are a dark neutral on purpose: in the colour of a part they would say that everything highlighted is about this part.
 
 Names: `--accent` for highlights, `--a` to `--d` for the parts, `--good`, `--warn`, `--bad`, and for text `--ink`, `--text`, `--mute`.
 

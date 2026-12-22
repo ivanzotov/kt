@@ -2,7 +2,7 @@
 
 The result is **two PDFs** from one work folder: the full one with seven chapters, and [the short one](#the-short-version) for a quick understanding. If the user asks for only one, make only that one.
 
-Contents: [Steps](#steps) · [Evidence](#evidence) · [Stack](#stack) · [Structure](#structure) · [The short version](#the-short-version) · [Navigation](#navigation) · [Length](#length) · [Check](#check)
+Contents: [Steps](#steps) · [Evidence](#evidence) · [Stack](#stack) · [The example](#the-example) · [Logic](#logic) · [Structure](#structure) · [The short version](#the-short-version) · [Navigation](#navigation) · [Length](#length) · [Check](#check)
 
 ## Steps
 
@@ -15,7 +15,7 @@ At any moment `node <skill>/scripts/pdf/kt.mjs next <work folder>` names the one
    ```
    It holds only content. The blocks, the grid and the checks stay in the skill, so a page cannot be repaired by weakening a check.
    - `theme.css`: the project's fonts and corner radius. No colours.
-   - `project.json`: title, author, language, the brand `colors` ([how to choose](design.md#colours)), logos, the fixed words in the language of the PDF, the `parts` of the module with their icon and colour, the `terms` with the names not to use for them, the `scope` (every file the PDF must explain) and the `facts`.
+   - `project.json`: title, author, language, the brand `colors` ([how to choose](design.md#colours)), logos, the made-up `example`, the `parts` of the module with their icon and colour, the `terms` with the names not to use for them, the `scope` (every file the PDF must explain) and the `facts`.
    - `versions` in `project.json`: `["full", "short"]`, or only one of them if the user wants one.
    - `short.mjs`: the pages of the short PDF, see [The short version](#the-short-version).
    - `pages.mjs`: the pages. The sample in it shows the blocks in use; replace all of it. A long PDF can have one file per chapter, imported here.
@@ -26,13 +26,16 @@ At any moment `node <skill>/scripts/pdf/kt.mjs next <work folder>` names the one
 4. **Collect the evidence** before writing, see [Evidence](#evidence). Start with `kt.mjs survey`.
 5. **Build** chapter by chapter. After each one run `kt.mjs check` and fix every problem it lists.
 6. **Look** at the pages: `kt.mjs look`, then see [Check](#check).
-7. **Write the short version** when the full one is ready, and check it with `kt.mjs check --short`.
-8. **Finish** with `kt.mjs build`. It writes `out/result.pdf` and `out/result-short.pdf`, both or none, only when nothing is wrong. Never hand over another file.
+7. **Let somebody else read the texts**: `kt.mjs read`, see [voice.md](voice.md#reading-by-somebody-else).
+8. **Write the short version** when the full one is ready, and check it with `kt.mjs check --short`.
+9. **Finish** with `kt.mjs build`. It writes `out/result.pdf` and `out/result-short.pdf`, both or none, only when nothing is wrong. Never hand over another file.
 
 | Command, run in the work folder | What it does |
 |---|---|
 | `kt.mjs next` | The one step to do now. Says "Nothing is left" when the PDFs are made from the pages as they are |
 | `kt.mjs survey` | The endpoints, tables, settings, tests and libraries a script finds in the module |
+| `kt.mjs read` | The texts nobody has read yet, without the layout. `--answers <file.json>` puts the new wordings into the pages |
+| `kt.mjs logic` | Which rules of logic were tested on the pages, how often, and what breaks them |
 | `kt.mjs check` | Every check except completeness. Use it after each chapter |
 | `kt.mjs look [12-20]` | Draws the pages as pictures, and sheets of 12, in `out/look` |
 | `kt.mjs prove <name> --in <folder> -- <command>` | Runs a command and records the result in `proofs/<name>.json` |
@@ -73,6 +76,30 @@ A page in the first chapter, made with `stack`, right after the glossary. A newc
 - Every library the module imports (Java, Kotlin, Scala, JavaScript, TypeScript, Python and Go are read; check others yourself) is on the page or in `notInStack` with the reason. Leave out what the reader does not need to know, such as a logger.
 - **For a pull request** show what the change touches, and mark with `added: true` what it brings into the project.
 
+## The example
+
+People like Anna make a scenario easy to follow, and a description hard to understand: the reader does not know whether Anna is a real person, a role or any user.
+
+- List the made-up people and things in `example` of `project.json`: `{"Anna": "the buyer in all examples"}`.
+- Introduce them with the ready page `meet`, before their first use. It says by itself that they are made up.
+- Mark every page that follows the example with `example: true`. The footer then says "made-up example". On all other pages write "the user" or "the buyer".
+- Titles never name them. The contents are read before the introduction.
+
+## Logic
+
+Every page must have an answer to "why is it drawn like this". What can be proved from the page, the settings and the code is checked, and the message says why. `kt.mjs logic` lists the rules that were tested:
+
+- A colour and an icon of a part mean only this part. Everything else is grey, or has the colour of a verdict.
+- An overview shows every part, always in the order of `project.json`.
+- An answer returns to the one who asked. The first caller stands on the left. A notification is an `event`, not an answer.
+- Arrows do not cross. Different things on a page have different icons.
+- The bars of a chart add up to the number in its title, and "half" in a title is a half in the bars.
+- One name means one number: a fact called `tables` counts all tables of the module.
+- A failure shows a failure, in the order of time. A ranked list goes from the worst down.
+- The whole comes before the details, and the usual path before the failure.
+
+If a page is right another way, give the reason in `style` of `project.json` under its title.
+
 ## Structure
 
 The cover, the contents, seven chapters, the answers to all questions, the index.
@@ -102,7 +129,7 @@ Every chapter has:
 A fifth of the pages gives most of the understanding. The reader gets it in 10–15 minutes and can then talk about the module, find the main code and recognize the main failure.
 
 - **10–20 pages**, with the cover, the contents and the answers. No chapters, no index.
-- **First page: `essentials`**, the whole module in six sentences: what it is for, how it goes, where to start, what holds, what breaks, what to know before a change. Somebody who reads only this page already knows the main thing.
+- **First page: `essentials`**, the whole module in six texts: `purpose`, `flow`, `start`, `sure` (what is guaranteed), `breaks` (the known problem), `before` (what to know before a change). Titles and icons are fixed. Somebody who reads only this page already knows the main thing.
 - **Then the best pages of the full PDF**, taken over with `reuse('id')`: who talks to whom, the words, the stack, the main path, the one function to know, the main failure, the complaints or the priorities. Give such a page an `id` in `pages.mjs`. A page is never copied, so the two PDFs cannot disagree.
 - **Last page: three questions** about the main thing, not taken from the full PDF. Their answers are added by themselves.
 - **How to choose a page**: would a newcomer make a mistake or get lost in the first week without it? If not, leave it out. Rare cases, reference lists, all endpoints and all classes stay in the full PDF.
@@ -140,9 +167,12 @@ The full PDF: up to 15 files, 30–40 pages; around 40 files, 70–85 pages; sca
 - **Claims**: arrows between files, the table of who changes what, and the evidence of every "should change" are compared with the code.
 - **Stack**: a logo and a working link for each item, a trace in the code, no imported library forgotten, standards and approaches named.
 - **Colours**: all from the palette, also in the illustrations, nothing chosen by hand.
+- **Example**: no person before the introduction, on a general page or in a title.
+- **Voice**: no program with a will, no "we", no fragments, no riddles, and every text read by somebody else.
+- **Logic**: see [Logic](#logic).
 - **Consistency**: icons from the fixed set, one icon and colour for each part, ready pages for the usual topics.
 - **Text**: the language, secrets, real email addresses, unfinished marks, emoji, the contrast of the colours.
-- **Layout**: grid, rhythm, overflow, half-empty panels, arrows through blocks, torn names, screenshots cut through text, too many tables or pages without a picture.
+- **Layout**: nothing covers or touches anything else (frames and icons keep 6 px, texts keep off texts, icons and arrows), grid, rhythm, overflow, half-empty panels, arrows through blocks, torn names, screenshots cut through text, too many tables or pages without a picture.
 - **Navigation**: links, bookmarks, contents, embedded fonts, text that can be copied.
 
 Checks of two kinds. **Truth, reading and completeness** have no exception: fix the content. **Form** has a way out with a reason, because a page can be better another way: `ownDesign` for a ready page, `style` for a title that names a topic or a sentence with many names from the code, `leaveOut` for what the reader does not need. A reason is a sentence about this page, not "it is fine".

@@ -9,12 +9,14 @@ import {checkSurvey, survey} from '../../scripts/pdf/survey.mjs'
 import {checkFonts, typograph} from '../../scripts/pdf/typography.mjs'
 import {palette} from '../../scripts/pdf/colors.mjs'
 import {checkPalette} from '../../scripts/pdf/rules.mjs'
+import {crossings} from '../../scripts/pdf/logic.mjs'
+import {takeAnswers, unread, writeList} from '../../scripts/pdf/voice.mjs'
 import {inspect, next} from '../../scripts/pdf/kt.mjs'
 
 const work = path.resolve(process.argv[2])
 const [part_, parts] = (process.argv[3] ?? '1/1').split('/').map(Number)
 const files = Object.fromEntries(['pages.mjs', 'short.mjs', 'project.json', 'theme.css', 'art/shop.svg', 'proofs/tests.json'].map((f) => [f, fs.readFileSync(path.join(work, f), 'utf8')]))
-const tile = "title: 'Order', text: 'A paid cart. It never changes again. Table `orders`'"
+const tile = "title: 'Order', text: 'A paid cart that never changes again. Table `orders`'"
 const text = (words) => [tile, `title: 'Order', text: '${words}'`]
 const LAYOUT = true
 
@@ -23,19 +25,19 @@ const cases = [
   ['a page without a block', 'size', 'allowed', 'pages.mjs', "[4, 2, stat('files'", "[6, 2, stat('files'"],
   ['HTML in a text', 'html', 'HTML', 'pages.mjs', ...text('A <br> cart')],
   ['raw HTML instead of a block', 'block', 'must go through a block', 'pages.mjs', "[12, 1, note(", "[12, 1, '<div>x</div>'], [12, 1, note("],
-  ['an unknown icon', 'icon', 'Close: receipt', 'pages.mjs', "icon: 'receipt', title: 'Order'", "icon: 'receit', title: 'Order'"],
-  ['an unknown tone', 'tone', 'no tone "blue"', 'pages.mjs', "tone: 'b', title: 'Payment'", "tone: 'blue', title: 'Payment'"],
-  ['an icon outside the set', 'icon', 'is not in the set', 'pages.mjs', "icon: 'receipt', title: 'Order'", "icon: 'airplane', title: 'Order'"],
+  ['an unknown icon', 'icon', 'Close: receipt', 'pages.mjs', "icon: 'receipt', tone: 'none', title: 'Order'", "icon: 'receit', tone: 'none', title: 'Order'"],
+  ['an unknown tone', 'tone', 'no tone "blue"', 'pages.mjs', "tone: 'a', title: 'Payment'", "tone: 'blue', title: 'Payment'"],
+  ['an icon outside the set', 'icon', 'is not in the set', 'pages.mjs', "icon: 'receipt', tone: 'none', title: 'Order'", "icon: 'airplane', tone: 'none', title: 'Order'"],
   ['an icon of the project nobody uses', 'settings', 'icon "airplane" is not used', 'project.json', '"icons": {', '"icons": {"airplane": "a delivery by air", '],
   ['another icon for a part', 'parts', 'gives this part credit-card', 'pages.mjs', "icon: 'credit-card', tone: 'a', title: 'Payments'", "icon: 'receipt', tone: 'a', title: 'Payments'"],
   ['two parts of one colour', 'settings', 'have the same tone', 'project.json', '"browser", "tone": "c"', '"browser", "tone": "b"'],
   ['a ready page without its data', 'options', '"threat" is missing', 'pages.mjs', "threat: 'If", "treat: 'If"],
   ['a ready page never used', 'ready', 'made with legend', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
-  ['a mistyped option', 'options', 'no option "colour"', 'pages.mjs', "tone: 'b', title: 'Payment'", "colour: 'b', title: 'Payment'"],
+  ['a mistyped option', 'options', 'no option "colour"', 'pages.mjs', "tone: 'a', title: 'Payment'", "colour: 'b', title: 'Payment'"],
   ['an unknown block', 'content', 'tiles is not defined', 'pages.mjs', "tile({icon: 'receipt'", "tiles({icon: 'receipt'"],
   ['an import', 'import', 'node:fs', 'pages.mjs', '// SAMPLE', "import fs from 'node:fs'\n// SAMPLE"],
   ['an unknown logo', 'logo', 'Payhub', 'pages.mjs', "icon: 'logo:Stripe', title: 'Stripe'", "icon: 'logo:Payhub', title: 'Stripe'"],
-  ['an arrow to nowhere', 'map', 'no such node', 'pages.mjs', "{from: 'anna', to: 'web'}", "{from: 'anna', to: 'wbe'}"],
+  ['an arrow to nowhere', 'map', 'no such node', 'pages.mjs', "{from: 'buyer', to: 'web'}", "{from: 'buyer', to: 'wbe'}"],
   ['a node outside the block', 'map', 'does not fit', 'pages.mjs', "id: 'stripe', at: [9, 2]", "id: 'stripe', at: [10, 2]"],
   ['a class that does not exist', 'name', 'OrderServise', 'pages.mjs', ...text('See `OrderServise`')],
   ['a class in ordinary text', 'name', 'PaymentRouter', 'pages.mjs', ...text('The PaymentRouter decides')],
@@ -46,9 +48,9 @@ const cases = [
   ['a note without its line', 'lines', 'line 40 has a note', 'pages.mjs', '[15, 16, 18]', '[15, 16, 40]'],
   ['broken JSON', 'example', 'JSON is broken', 'pages.mjs', '"cart": 77\\n}', '"cart" 77\\n}'],
   ['a field that does not exist', 'name', 'basket', 'pages.mjs', '"cart": 77', '"basket": 77'],
-  ['a number typed into a counter', 'counted', 'typed by hand', 'pages.mjs', "'{files}'", "'14'"],
+  ['a number typed into a counter', 'counted', 'typed by hand', 'pages.mjs', "'{source_files}'", "'14'"],
   ['a number typed into a text', 'counted', 'number 61', 'pages.mjs', ...text('It has 61 tests')],
-  ['a fact that does not exist', 'fact', '{filez}', 'pages.mjs', "'{files}'", "'{filez}'"],
+  ['a fact that does not exist', 'fact', '{source_filez}', 'pages.mjs', "'{source_files}'", "'{source_filez}'"],
   ['a fact that only prints', 'counted', 'only prints', 'project.json', 'find src -type f | wc -l', 'echo 14'],
   ['a fact that does not count', 'counted', 'not a number', 'project.json', 'find src -type f | wc -l', 'ls src'],
   ['a claim without a run', 'proof', 'names no proof', 'pages.mjs', "from: ['run'], proof: 'tests'", "from: ['run']"],
@@ -61,16 +63,16 @@ const cases = [
   ['a real address', 'secret', 'may be real', 'pages.mjs', ...text('Write to anna@bookshop.com')],
   ['an unfinished text', 'unfinished', 'TODO', 'pages.mjs', ...text('TODO describe')],
   ['an emoji', 'icon', 'Use an icon', 'pages.mjs', ...text('A paid cart \u{1F4DA}')],
-  ['English words in a Russian PDF', 'language', 'still in English', 'project.json', '"language": "en"', '"language": "ru"'],
+  ['a language without its words', 'settings', 'words.contents is missing', 'project.json', '"language": "en"', '"language": "fr"'],
   ['a setting with a typo', 'settings', 'Close: scope', 'project.json', '"scope":', '"scop":'],
   ['an exception without a reason', 'settings', 'needs a reason', 'project.json', '"notInCode": {}', '"notInCode": {"Foo": ""}'],
   ['a scope that does not exist', 'settings', 'no such folder', 'project.json', '["src", "db"]', '["src", "sql"]'],
   ['an arrow the code does not have', 'claim', 'never calls giveBack', 'pages.mjs', "'`charge` the card'", "'`giveBack` the money'"],
   ['an arrow without a file', 'claim', 'in which file', 'pages.mjs', "'a', 'OrderService.js']", "'a']"],
-  ['an arrow between strangers', 'claim', 'never mentions Stock', 'pages.mjs', "title: 'Payments', text: 'our module'", "file: 'RefundService.js', title: 'Payments', text: 'our module'"],
+  ['an arrow between strangers', 'claim', 'never mentions Stock', 'pages.mjs', "title: 'Payments', text: 'this module'", "file: 'RefundService.js', title: 'Payments', text: 'this module'"],
   ['a table marked too little', 'claim', 'does "write"', 'pages.mjs', "'a'], 'write', 'write', 'write', 'call'", "'a'], 'write', '', 'write', 'call'"],
-  ['a table marked too much', 'claim', 'only does "write"', 'pages.mjs', "'d'], '', 'write', 'read'", "'d'], '', 'remove', 'read'"],
-  ['a table the code never touches', 'claim', 'never touches it', 'pages.mjs', "'d'], '', 'write', 'read'", "'d'], 'read', 'write', 'read'"],
+  ['a table marked too much', 'claim', 'only does "write"', 'pages.mjs', "'none'], '', 'write', 'read'", "'none'], '', 'remove', 'read'"],
+  ['a table the code never touches', 'claim', 'never touches it', 'pages.mjs', "'none'], '', 'write', 'read'", "'none'], 'read', 'write', 'read'"],
   ['a function that does not exist', 'claim', 'no function repay', 'pages.mjs', "'RefundService.js#refund', '", "'RefundService.js#repay', '"],
   ['a weak spot without evidence', 'claim', 'shows no evidence', 'pages.mjs', ", at: 'StripeClient.js#charge'", ''],
   ['a weak spot in a whole file', 'claim', 'is a whole file', 'pages.mjs', "at: 'StripeClient.js#charge'", "at: 'StripeClient.js'"],
@@ -84,7 +86,7 @@ const cases = [
   ['a link that says nothing', 'link', 'does not say where', 'pages.mjs', ...text('Read [here](#pay)')],
   ['two links with the same words', 'link', 'elsewhere the same words', 'pages.mjs', ...text('See [the page](#pay) and [the page](#ch2)')],
   ['brand colours that look the same', 'colors', 'too alike', 'project.json', '"brand": "#2456c9",', '"brand": "#2456c9", "also": ["#0f766e", "#0f7a6e", "#2a5ac4"],'],
-  ['blocks read in another order', 'layout', 'is read after it', 'pages.mjs', "  [4, 2, stat('files', '{files}', 'files of working code')],\n", "  [8, 2, tile({icon: 'files', title: 'Files', text: 'The code', wide: true})],\n  [6, 2, tile({icon: 'files', title: 'Files', text: 'The code', wide: true})],\n", LAYOUT],
+  ['blocks read in another order', 'layout', 'is read after it', 'pages.mjs', "  [4, 2, stat('files', '{source_files}', 'source files', 'none')],\n", "  [8, 2, tile({icon: 'files', title: 'Files', text: 'The code', wide: true})],\n  [6, 2, tile({icon: 'files', title: 'Files', text: 'The code', wide: true})],\n", LAYOUT],
   ['a technology without a logo', 'logo', 'has no logo', 'pages.mjs', "name: 'Stripe', kind", "name: 'Payhub', kind"],
   ['a logo file that is missing', 'logo', 'no file logos/node.svg', 'project.json', '"nodedotjs"', '"logos/node.svg"'],
   ['a technology the module does not use', 'claim', 'the module has no "kafka', 'pages.mjs', "seen: '/v1/charges'", "seen: 'kafka.send'"],
@@ -114,19 +116,40 @@ const cases = [
   ['a missing shape', 'theme', '--radius is missing', 'theme.css', '--radius: 12px;', ''],
   ['too much text', 'layout', 'too full', 'pages.mjs', ...text('Anna pays for the cart and waits. '.repeat(9)), LAYOUT],
   ['a name torn in the middle', 'layout', 'torn in the middle', 'pages.mjs', ...text('See `' + 'abcdefghij'.repeat(5) + '`'), LAYOUT],
-  ['an empty module', 'layout', 'modules are empty', 'pages.mjs', "  [4, 2, stat('database', '{tables}', 'tables', 'b')],\n", '', LAYOUT],
+  ['an empty module', 'layout', 'modules are empty', 'pages.mjs', "  [4, 2, stat('database', '{tables}', 'tables', 'none')],\n", '', LAYOUT],
   ['a title of two lines', 'layout', 'does not fit on one line', 'pages.mjs', "'Who changes which table'", "'Who changes which table " + 'and why it matters so much '.repeat(3) + "'", LAYOUT],
   ['only one chapter of seven', 'chapters', 'seven are needed', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
   ['a sample left inside', 'unfinished', 'text of the sample', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
   ['a short PDF without the main path', 'short', 'the main path in order', 'short.mjs', "reuse('path')", '', false, 'build'],
-  ['a short PDF that is too short', 'short', 'has 9 pages', 'short.mjs', "reuse('map')\nreuse('words')\nreuse('stack')\n", '', false, 'build'],
-  ['a short PDF without the main thing first', 'short', 'must be essentials', 'short.mjs', "essentials('Paying in six sentences', {from: ['read']}, [", "reuse('map')\nessentials('Paying in six sentences', {from: ['read']}, [", false, 'build'],
+  ['a short PDF that is too short', 'short', 'has 9 pages', 'short.mjs', "reuse('map')\nreuse('words')\nreuse('stack')\nreuse('path')\n", '', false, 'build'],
+  ['a short PDF without the main thing first', 'short', 'must be essentials', 'short.mjs', "essentials(null, {from: ['read']}, {", "reuse('map')\nessentials(null, {from: ['read']}, {", false, 'build'],
   ['a page twice in the short PDF', 'short', 'two pages have the title', 'short.mjs', "reuse('words')", "reuse('words')\nreuse('words')", false, 'build'],
   ['a sample left in the short PDF', 'unfinished', 'still in short.mjs', 'short.mjs', '// SAMPLE', '// sample', false, 'build'],
   ['a page the full PDF does not have', 'short', 'no page with this id', 'short.mjs', "reuse('path')", "reuse('road')"],
   ['a chapter in the short PDF', 'short', 'has no chapters', 'short.mjs', 'export default ({cover, essentials, questions, reuse}) => {', "export default (k) => {\nconst {cover, essentials, questions} = k, reuse = (id) => id === 'map' ? k.chapter({title: 'One', idea: 'One thing.', icon: 'compass', art: 'art/shop.svg', goals: ['a', 'b', 'c']}) : k.reuse(id)"],
   ['a word the short PDF does not explain', 'terms', 'Refund', 'short.mjs', "reuse('words')\n", ''],
-  ['five thoughts instead of six', 'count', 'thoughts', 'short.mjs', "  {icon: 'path', title: 'How it goes', text: 'Lock the cart, set the book aside, charge the card, save the order.'},\n", ''],
+  ['five thoughts instead of six', 'options', '"sure" is missing', 'short.mjs', "sure: '", "shure: '"],
+  ['a person nobody introduced', 'example', 'made-up person nobody introduced', 'pages.mjs', ...text('The cart that Maria has paid for')],
+  ['a person before the introduction', 'example', 'appears before', 'pages.mjs', "'chooses a book'", "'Anna chooses a book'"],
+  ['a person in a title', 'example', 'the title names "Anna"', 'pages.mjs', "page('A second click no longer", "page('Anna and a second click no longer"],
+  ['an example without the example', 'example', 'shows nothing of the example', 'pages.mjs', "{id: 'words', from: ['read'],", "{id: 'words', example: true, from: ['read'],"],
+  ['a title for a page that has one', 'style', 'the usual title is "Technologies"', 'pages.mjs', 'stack(null', "stack('What the shop stands on'"],
+  ['a line under the title of the cover', 'style', 'leave text out', 'pages.mjs', "cover({title: 'Order payment'", "cover({text: 'Ten minutes for people new here', title: 'Order payment'"],
+  ['a will in a program', 'style', 'silent', 'pages.mjs', ...text('A paid cart that is silent about its errors')],
+  ['chopped sentences', 'style', 'chopped sentences', 'pages.mjs', ...text('A cart. Paid once. Never changes. In a table.')],
+  ['a colour without its part', 'logic', 'the colour of no part', 'project.json', ', "tone": "d"}', ', "tone": "good"}'],
+  ['the icon of a part for something else', 'logic', 'belongs to the part "Payments"', 'pages.mjs', "icon: 'receipt', tone: 'none', title: 'Order'", "icon: 'credit-card', tone: 'none', title: 'Order'"],
+  ['two things with one icon', 'logic', 'have the same icon', 'pages.mjs', "icon: 'receipt', tone: 'none', title: 'Order'", "icon: 'shopping-cart', tone: 'none', title: 'Order'"],
+  ['a map without a part', 'logic', 'leaves out "Stock"', 'pages.mjs', "icon: 'books', tone: 'b', title: 'Stock', text", "icon: 'archive', tone: 'none', title: 'Shelf', text"],
+  ['an answer to somebody who did not ask', 'logic', 'never asked', 'pages.mjs', "['pay', 'web', 'order 1042', 'back', 'c']", "['db', 'web', 'order 1042', 'back', 'c']"],
+  ['bars that do not add up', 'logic', 'add up to', 'pages.mjs', "'Lines of code in the largest files'", "'Where the {lines} lines are'"],
+  ['a share the bars do not show', 'logic', 'the shares are', 'pages.mjs', "'Most of the code is in three files'", "'More than half of the code is in one file'"],
+  ['one name for two numbers', 'logic', 'counts 6, the survey counts 7', 'project.json', '"source_files": "find src', '"files": "find src -type f | wc -l", "source_files": "find src'],
+  ['a failure where nothing fails', 'logic', 'nothing fails', 'pages.mjs', /icon: 'cloud-slash', tone: 'bad', when(.*)\n(.*)tone: 'warn', when/, "icon: 'cloud-slash', tone: 'none', when$1\n$2tone: 'none', when"],
+  ['a failure that goes back in time', 'logic', 'go back', 'pages.mjs', "when: '14:01:00'", "when: '13:01:00'"],
+  ['icons glued together', 'layout', 'look glued together', 'pages.mjs', "    ['arrow-u-up-left', '`RefundService`: refunds', '{refund_lines}', 'a', '{refund_lines} lines'],\n", ['one', 'two', 'three', 'four', 'five'].map((n) => `    ['number-circle-${n}', 'Refunds ${n}', '{refund_lines}', 'a', '{refund_lines} lines'],\n`).join(''), LAYOUT],
+  ['words over an arrow', 'layout', 'cover an arrow', 'pages.mjs', "tone: 'a', back: true, shift: 10}", "tone: 'a', back: true, shift: 10, text: 'paid'}", LAYOUT],
+  ['texts nobody else has read', 'read', 'second pair of eyes', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
   ['an unknown version', 'settings', 'versions is', 'project.json', '["full", "short"]', '["full", "brief"]'],
   ['a version nobody asked for', 'settings', 'has no "short"', 'project.json', '["full", "short"]', '["full"]', false, 'check', true],
   ['a file nobody mentions', 'coverage', 'never mentions db/schema.sql', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
@@ -147,12 +170,12 @@ try {
   const alone = await inspect(work, 'check', {browser: false})
   if (alone.problems.length) fail('only the full PDF', '', alone.problems)
   restore()
-  put('pages.mjs', ['The lock is held until', 'See [the size](#size). The lock is held until'], ["page('The module is small", "page('The module is small"])
+  put('pages.mjs', ['The lock is held until', 'See [the pay page](#pay). The lock is held until'])
   const far = await inspect(work, 'check', {browser: false, short: true})
   if (!fs.existsSync(path.join(work, 'short.mjs')) || far.problems.some((x) => x.id === 'link')) fail('a link to a page of the full PDF', '', far.problems)
   restore()
   for (const [name, id, part, file, old, fresh, browser = false, mode = 'check', short = file === 'short.mjs'] of cases.filter((_, i) => i % parts === part_ - 1)) {
-    const body = files[file].replace(old, () => fresh)
+    const body = files[file].replace(old, old instanceof RegExp ? fresh : () => fresh)
     if (body === files[file]) { fail(name, `the sample has no "${old}" any more`); continue }
     fs.writeFileSync(path.join(work, file), body)
     const {problems} = await inspect(work, mode, {browser, short})
@@ -163,7 +186,7 @@ try {
   // The survey reads the usual ways to write an endpoint and a table, on a made-up project.
   if (part_ === 1) {
     const made = {
-      'api/A.java': '@RestController\n@RequestMapping("${api.prefix:/api}/v1/orders")\npublic class A {\n  @GetMapping("/{id}") void a() {}\n  @PostMapping void b() {}\n  void q() { dsl.selectFrom(ORDERS_).fetch(); }\n}',
+      'api/A.java': '@RestController\n@RequestMapping("${api.prefix:/api}/v1/orders")\npublic class A {\n  @GetMapping("/{id:" + ID + "}") void a() {}\n  @PostMapping void b() {}\n  void q() { dsl.selectFrom(ORDERS_).fetch(); }\n}',
       'api/b.controller.ts': "@Controller('carts')\nexport class B {\n  @Get(':id') a() {}\n  @Delete() b() {}\n}", 'api/c.js': "router.put('/books/:id', save)\nconst t = {'PATCH /books': fix}",
       'api/d.py': '@app.get("/health")\ndef a(): pass\n__tablename__ = "letters"', 'api/e.go': 'r.POST("/pay", pay)\nmux.HandleFunc("GET /paid", paid)', 'api/a.test.js': "it('works', () => {})\nit('fails', () => {})",
       'db/1.sql': 'CREATE TABLE shop.orders (id int);\ncreate table if not exists "ghosts" (id int);',
@@ -190,7 +213,7 @@ try {
     // The guide names the step from what the folder holds.
     const start = await next(work)
     if (start.step !== 2) fail('the guide on an untouched folder', start.text)
-    fs.writeFileSync(path.join(work, 'pages.mjs'), files['pages.mjs'].replace("'`OrderService`: the main path'", "'`OrderServise`: the main path'"))
+    fs.writeFileSync(path.join(work, 'pages.mjs'), files['pages.mjs'].replace("'`OrderService`: payment of an order'", "'`OrderServise`: payment of an order'"))
     const wrong = await next(work)
     // The placeholder look comes first, the wrong name is counted for the step after it.
     if (wrong.step !== 1 || !wrong.text.includes('make it true (1)')) fail('the guide after a wrong name', wrong.text)
@@ -200,6 +223,22 @@ try {
     await next(work)
     if (!fs.existsSync(kept)) fail('the guide must not remove a finished PDF', '')
     fs.rmSync(kept, {force: true})
+  }
+
+  // Reading: every text needs an answer, a new wording goes into the pages, and what was read stays read.
+  if (part_ === 2) {
+    const seen = await inspect(work, 'check', {browser: false}), first = writeList({work, pages: seen.pages}), list = JSON.parse(fs.readFileSync(path.join(work, 'out/read-list.json'), 'utf8'))
+    const ok = Object.fromEntries(list.map((_, i) => [i + 1, 'ok'])), at = list.findIndex((x) => x.startsWith('A paid cart that'))
+    if (!takeAnswers({work, answers: {1: 'ok'}}).problems[0]?.includes('no answer for')) fail('texts without an answer', '')
+    if (!takeAnswers({work, answers: ok}).problems[0]?.includes('five weakest')) fail('a reader who likes everything', '')
+    const done = takeAnswers({work, answers: {...ok, [at + 1]: "It's a paid cart. Table `orders`"}})
+    const after = await inspect(work, 'check', {browser: false})
+    if (done.changed !== 1 || !after.pages || unread(work, after.pages).length) fail('answers of the reader', JSON.stringify(done), after.problems)
+    if (first.count < 40) fail('the list of texts', String(first.count))
+    fs.rmSync(path.join(work, 'read.json'), {force: true})
+    restore()
+    const lines = [{from: 'a', to: 'b', points: [[0, 5], [10, 5]]}, {from: 'c', to: 'd', points: [[5, 0], [5, 10]]}, {from: 'a', to: 'e', points: [[0, 5], [5, 5], [5, 20]]}]
+    if (crossings(lines).length !== 2) fail('arrows that cross', JSON.stringify(crossings(lines)))
   }
 
   // The palette keeps its promises for any brand colour, on light and dark pages.
@@ -225,5 +264,5 @@ try {
   await checkLinks(new Map([['https://no-such-site.invalid/', 'Nothing']]), (id, text) => gone.push({id, text}))
   if (!gone.length) fail('a link to a site that does not exist', '')
 } finally { restore() }
-console.log(`Part ${part_} of ${parts}, ${cases.length + 10} planted mistakes in all, ${wrong} not caught`)
+console.log(`Part ${part_} of ${parts}, ${cases.length + 14} planted mistakes in all, ${wrong} not caught`)
 process.exit(wrong ? 1 : 0)

@@ -24,7 +24,7 @@ Explain one module, pull request or task to a developer who has never seen the c
 
 | Format | Read before starting | Result |
 |---|---|---|
-| PDF | [references/pdf.md](references/pdf.md), [references/design.md](references/design.md) | Two PDFs: the full one with seven chapters, the short one of 10–20 pages |
+| PDF | [references/pdf.md](references/pdf.md), [references/design.md](references/design.md), [references/voice.md](references/voice.md) | Two PDFs: the full one with seven chapters, the short one of 10–20 pages |
 | Video | [references/video.md](references/video.md), [references/design.md](references/design.md) | One mp4 with voice and subtitles |
 
 If the user asks for both, do the research once and make the PDF first. The video then uses the same example, words, colours and illustrations, and sends the viewer to the PDF for tables and reference lists.
@@ -65,7 +65,7 @@ A short PDF or video covers skill 1, the start of 2 and the idea behind 3. Say s
 - Study the code, tests, migrations, configuration, git history, documents and audits. For a pull request also read its description, review comments and the task behind it.
 - Determine the target's type and size, then [adapt](#adapting) the structure.
 - List what it is built with: tools, libraries, and also the standards and approaches behind them, such as OAuth 2.0 or idempotent requests.
-- Pick one running example, a person and their data, and use it from start to finish.
+- Pick one running example, a made-up person and their data. It serves the pages that follow a scenario, not the description of the module.
 - Pick one word for each concept that has several names in the project. Show once that they mean the same thing.
 - Ask the owner up to 7 questions: why it is built this way, what hurts, what is planned. If there is no answer, keep going and show the questions as open.
 
@@ -104,14 +104,16 @@ Do not create empty sections. If something important does not exist, say so in o
 
 ## Writing
 
-Write the way an experienced colleague explains things out loud.
+Write like good product documentation: neutral, plain, in full sentences about what the module does. Read [references/voice.md](references/voice.md) first. The main rules:
 
-- First what happens to the person or the data, then the term.
-- Full, natural sentences with a verb. No telegraphic style, officialese, word-for-word translation, slogans or metaphors.
+- The subject is the module, the service, the user or a table. Not "we" and not a person with a name.
+- A program has no will: it does not know, believe, stay silent or make mistakes. It stores, returns, checks, shows.
+- Full sentences with a verb. No fragments, officialese, word-for-word translation, slogans, images or jokes.
 - Explain a new term when it first appears. Call one thing by one word everywhere.
-- Bad: "Payment failures are handled, refund failures are not."
-  Good: "If the payment service goes down, Anna just presses the button again. But nobody will notice a lost refund."
-- When everything is written, read each text apart from the layout. If a person would not say it to a colleague, rewrite it.
+- A made-up person is introduced first, as made up, and appears only on pages that follow the example. Never in a title.
+- Bad: "Payment goes down, and Anna is none the wiser."
+  Good: "If the payment service is unavailable, the buyer sees an error and can try again."
+- When everything is written, somebody else reads each text apart from the layout.
 
 ## Hand over
 
