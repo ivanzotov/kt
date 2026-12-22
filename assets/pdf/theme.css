@@ -1,35 +1,9 @@
-/* The project's look: the only file with colours, fonts and shapes. All values here are placeholders. */
+/* The project's fonts and corners. The colours are worked out from colors in project.json. All values here are placeholders. */
 @import url('./node_modules/@fontsource-variable/inter/index.css');
 @import url('./node_modules/@fontsource-variable/jetbrains-mono/index.css');
 
 :root {
   --font: 'Inter Variable', sans-serif;
   --mono: 'JetBrains Mono Variable', monospace;
-  --page: #f6f7f9;
-  --panel: #ffffff;
-  --line: #dfe3ea;
-  --ink: #171b24;
-  --text: #3f4757;
-  --mute: #626b7d;
   --radius: 12px;
-
-  --accent: #2456c9;
-  --good: #147a3a;
-  --warn: #92400e;
-  --bad: #b91c1c;
-  --none: #565f70;
-  /* One colour per part of the module, the same on every page. */
-  --a: #2456c9;
-  --b: #0f766e;
-  --c: #7c3aed;
-  --d: #b93d0b;
-
-  --code-page: #ffffff;
-  --code-text: #24292f;
-  --code-mute: #626978;
-  --code-key: #a31545;
-  --code-type: #7c4a03;
-  --code-call: #2456c9;
-  --code-string: #15703a;
-  --code-number: #7c3aed;
 }

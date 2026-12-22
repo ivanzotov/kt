@@ -4,11 +4,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {checkLinks, checkStack} from '../../scripts/pdf/claims.mjs'
+import {palette} from '../../scripts/pdf/colors.mjs'
+import {checkPalette} from '../../scripts/pdf/rules.mjs'
 import {inspect} from '../../scripts/pdf/kt.mjs'
 
 const work = path.resolve(process.argv[2])
 const [part_, parts] = (process.argv[3] ?? '1/1').split('/').map(Number)
-const files = Object.fromEntries(['pages.mjs', 'short.mjs', 'project.json', 'theme.css', 'proofs/tests.json'].map((f) => [f, fs.readFileSync(path.join(work, f), 'utf8')]))
+const files = Object.fromEntries(['pages.mjs', 'short.mjs', 'project.json', 'theme.css', 'art/shop.svg', 'proofs/tests.json'].map((f) => [f, fs.readFileSync(path.join(work, f), 'utf8')]))
 const tile = "title: 'Order', text: 'A paid cart. It never changes again. Table `orders`'"
 const text = (words) => [tile, `title: 'Order', text: '${words}'`]
 const LAYOUT = true
@@ -78,7 +80,7 @@ const cases = [
   ['a call without words', 'access', 'has no words', 'pages.mjs', "'paid', 'back'", "'', 'back'"],
   ['a link that says nothing', 'link', 'does not say where', 'pages.mjs', ...text('Read [here](#pay)')],
   ['two links with the same words', 'link', 'elsewhere the same words', 'pages.mjs', ...text('See [the page](#pay) and [the page](#ch2)')],
-  ['parts that look the same', 'access', 'look the same', 'theme.css', '--b: #0f766e', '--b: #2a5ac4'],
+  ['brand colours that look the same', 'colors', 'too alike', 'project.json', '"brand": "#2456c9",', '"brand": "#2456c9", "also": ["#0f766e", "#0f7a6e", "#2a5ac4"],'],
   ['blocks read in another order', 'layout', 'is read after it', 'pages.mjs', "  [4, 2, stat('files', '{files}', 'files of working code')],\n", "  [8, 2, tile({icon: 'files', title: 'Files', text: 'The code', wide: true})],\n  [6, 2, tile({icon: 'files', title: 'Files', text: 'The code', wide: true})],\n", LAYOUT],
   ['a technology without a logo', 'logo', 'has no logo', 'pages.mjs', "name: 'Stripe', kind", "name: 'Payhub', kind"],
   ['a logo file that is missing', 'logo', 'no file logos/node.svg', 'project.json', '"nodedotjs"', '"logos/node.svg"'],
@@ -89,9 +91,16 @@ const cases = [
   ['a stack without ideas', 'stack', 'only tools and libraries', 'pages.mjs', "kind: 'approach', icon", "kind: 'tool', icon"],
   ['a technology named twice', 'stack', 'twice', 'pages.mjs', "name: 'PostgreSQL', kind", "name: 'Stripe', kind"],
   ['a stack of five', 'count', 'allowed 3, 4, 6, 8 or 9', 'pages.mjs', "  {name: 'Node.js',", "  {name: 'PostgreSQL', kind: 'tool', what: 'A database.', here: 'Keeps all the orders.', url: 'https://www.postgresql.org/', seen: 'CREATE TABLE'},\n  {name: 'Node.js',"],
-  ['a pale colour', 'contrast', '--mute on --page', 'theme.css', '--mute: #626b7d', '--mute: #a6adba'],
+  ['a colour chosen by hand', 'theme', 'remove the colour --mute', 'theme.css', '--radius', '--mute: #a6adba; --radius'],
+  ['a brand that is not a colour', 'colors', 'must be a colour', 'project.json', '"#2456c9"', '"blue"'],
+  ['a colour with an invented role', 'colors', 'has "button"', 'project.json', '"brand": "#2456c9",', '"brand": "#2456c9", "button": "#ff0000",'],
+  ['a loud background', 'colors', 'too colourful', 'project.json', '"brand": "#2456c9",', '"brand": "#2456c9", "page": "#ffe08a",'],
+  ['a brand colour from nowhere', 'colors', 'where the brand colour was found', 'project.json', '"a placeholder of the sample"', '""'],
+  ['an illustration with its own colours', 'color', 'has its own colours: #ff8800', 'art/shop.svg', 'var(--a)', '#ff8800'],
+  ['an illustration with a named colour', 'color', 'has its own colours: tomato', 'art/shop.svg', 'stroke="var(--a)"', 'stroke="tomato"'],
+  ['an illustration with a colour that does not exist', 'color', 'there is no colour --a9', 'art/shop.svg', 'var(--a)', 'var(--a9)'],
   ['a layout rule in the theme', 'theme', 'may hold only', 'theme.css', ':root {', '.panel { padding: 3px }\n:root {'],
-  ['a missing colour', 'theme', '--warn is missing', 'theme.css', '--warn: #92400e;', ''],
+  ['a missing shape', 'theme', '--radius is missing', 'theme.css', '--radius: 12px;', ''],
   ['too much text', 'layout', 'too full', 'pages.mjs', ...text('Anna pays for the cart and waits. '.repeat(9)), LAYOUT],
   ['a name torn in the middle', 'layout', 'torn in the middle', 'pages.mjs', ...text('See `' + 'abcdefghij'.repeat(5) + '`'), LAYOUT],
   ['an empty module', 'layout', 'modules are empty', 'pages.mjs', "  [4, 2, stat('database', '{tables}', 'tables', 'b')],\n", '', LAYOUT],
@@ -138,6 +147,15 @@ try {
     const {problems} = await inspect(work, mode, {browser, short})
     if (!problems.some((p) => p.id === id && p.text.includes(part))) fail(name, `expected [${id}] with "${part}"`, problems)
     restore()
+  }
+
+  // The palette keeps its promises for any brand colour, on light and dark pages.
+  if (part_ === 1) for (const page of [undefined, '#faf8f3', '#0f1115']) for (let h = 0; h < 216; h++) {
+    const brand = '#' + [h % 6, Math.floor(h / 6) % 6, Math.floor(h / 36)].map((v) => (v * 51).toString(16).padStart(2, '0')).join(''), found = []
+    const p = palette({brand, page}, (text) => found.push({id: 'colors', text}))
+    checkPalette(p, ['a', 'b', 'c', 'd'], (id, text) => found.push({id, text}))
+    if (JSON.stringify(p) !== JSON.stringify(palette({brand, page}))) found.push({id: 'colors', text: 'another palette the second time'})
+    if (found.length) fail(`the palette of ${brand} on ${page ?? 'its own page'}`, '', found)
   }
 
   // Imports of every language, on a made-up project.

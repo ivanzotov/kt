@@ -71,9 +71,10 @@ A short PDF or video covers skill 1, the start of 2 and the idea behind 3. Say s
 **The look belongs to the project, never to this skill or to another project.** Colours, fonts, logo, corner shapes, light or dark background and glossary are found again for every project.
 
 1. Look for a design system: a design document, tokens, CSS variables, a Tailwind theme, a component library, the live site. Then for finished material: earlier KT, decks, videos.
-2. Write down what you found and where: background, surface, text, accent, good / warning / bad colours, text and code fonts, logo file, corner radius, one colour per part of the module.
-3. Nothing found? Propose one palette and one pair of fonts, and show them in the sample.
-4. Fonts must support the language, for example Cyrillic. Text contrast is at least 4.5:1.
+2. Write down what you found and where: the brand colour, the background, text and code fonts, logo file, corner radius.
+3. **Never pick the other colours yourself.** A script works out the whole palette from the brand colour: `kt.mjs colors '#2456c9'`. The same colour always gives the same palette, readable and calm. See [the colours](references/design.md#colours).
+4. Nothing found? Propose one brand colour and one pair of fonts, and show them in the sample.
+5. Fonts must support the language, for example Cyrillic.
 
 What stays the same in every project: the goal, the order of the story, the accuracy and writing rules, the layout grid and the checks.
 

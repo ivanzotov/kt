@@ -1,5 +1,6 @@
 // The blocks a page is built from. pages.mjs gets them as arguments and cannot put anything else on a page.
 // Nothing here throws on a mistake in the content: every mistake is collected and reported with its page.
+import {COLORS, contrast, rgb} from './colors.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import {createRequire} from 'node:module'
@@ -37,7 +38,7 @@ class Block {
 }
 
 /** work: the folder with the content. source: what the project's code really has, see facts.mjs. */
-export function makeKit({work, project, source}) {
+export function makeKit({work, project, source, colors}) {
   const require = createRequire(path.join(work, 'package.json'))
   const {words, logos} = project
   const pages = [], questions = [], used = {icons: new Set(), arts: [], facts: new Set(), proofs: new Set(), lines: new Set(), web: new Map(), stack: null}
@@ -61,7 +62,8 @@ export function makeKit({work, project, source}) {
         name = 'logo:'
       }
       const brand = logos[name.slice(5)] && require('simple-icons')['si' + logos[name.slice(5)].replace(/^./, (c) => c.toUpperCase())]
-      if (brand) return `<svg class="i" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24"><path fill="#${brand.hex}" d="${brand.path}"/></svg>`
+      // A mark that would vanish on this background is drawn in the colour of the text.
+      if (brand) return `<svg class="i" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24"><path fill="${contrast(rgb(brand.hex.length === 6 ? '#' + brand.hex : '#000000'), rgb(colors.panel)) < 1.8 ? 'var(--ink)' : '#' + brand.hex}" d="${brand.path}"/></svg>`
       problem('logo', `no logo "${name.slice(5)}". Add "${name.slice(5)}": "<its name in simple-icons, or an official file like logos/name.svg>" to logos in project.json, or use an icon`)
       name = 'question'
     }
@@ -145,6 +147,11 @@ export function makeKit({work, project, source}) {
     used.arts.push({file, chapter: chapterNow})
     const svg = fs.readFileSync(full, 'utf8')
     if (/<script|<foreignObject|<image|href="(?!#)/i.test(svg)) problem('art', `${file}: only vector shapes and text are allowed, no scripts, pictures or outside links`)
+    // A logo inside the picture keeps the colours of its brand: <g data-logo="Stripe">...</g>.
+    for (const [, name] of svg.matchAll(/data-logo="([^"]*)"/g)) if (!(name in logos)) problem('art', `${file}: data-logo="${name}" is not in logos of project.json`)
+    const typed = [...new Set(svg.replace(/<g\b[^>]*data-logo="[^"]*"[^>]*>[\s\S]*?<\/g>/g, '').match(/#[\da-f]{6}\b|(?<=["':\s])#[\da-f]{3}(?=["';\s])|\b(?:rgba?|hsla?|oklch|oklab)\(|(?<=(?:fill|stroke|stop-color)(?:="|:\s*))(?!none|var|url|color-mix|context-|currentColor|inherit|transparent)[a-z]+/gi) ?? [])]
+    if (typed.length) problem('color', `${file} has its own colours: ${typed.slice(0, 5).join(', ')}. Use the palette, like var(--a) and var(--a1), or run: kt.mjs recolor ${file}`)
+    for (const [, name] of svg.matchAll(/var\(--([\w-]+)/g)) if (!COLORS.includes(name) && !['font', 'mono'].includes(name)) problem('color', `${file}: there is no colour --${name}. Close: ${nearest(name, COLORS)}`)
     // The block around it says what it shows, or hides it as decoration.
     return svg.slice(svg.indexOf('<svg')).replace(/\s(role|aria-[\w-]+)="[^"]*"/g, '')
   }

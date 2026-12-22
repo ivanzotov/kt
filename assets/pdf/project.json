@@ -6,6 +6,7 @@
   "versions": ["full", "short"],
   "repo": "../shop",
   "scope": ["src", "db"],
+  "colors": {"brand": "#2456c9", "from": "a placeholder of the sample"},
   "logos": {"Stripe": "stripe", "PostgreSQL": "postgresql", "Node.js": "nodedotjs"},
   "parts": {
     "Payments": {"icon": "credit-card", "tone": "a"},

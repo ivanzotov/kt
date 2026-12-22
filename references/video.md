@@ -63,7 +63,7 @@ The template has eight kinds. Choose by meaning:
 ## Steps
 
 1. **Copy the template** to a new folder: `cp -R <skill>/assets/video <output>/<name>-video`. Put it where the project keeps such output, or in a git-ignored folder. Never build inside the skill. Run `npm install` there.
-2. **Set the project's style** in `src/theme.ts`, the only file with colours, fonts and shapes. Install the project's fonts (`@fontsource-variable/…`, or files in `public/`) and put the logo in `public/`. The values in the template are placeholders: change all of them. Set `logoColor` on a dark background.
+2. **Set the project's style** in `src/theme.ts`, the only file with colours, fonts and shapes. Install the project's fonts (`@fontsource-variable/…`, or files in `public/`) and put the logo in `public/`. The values in the template are placeholders: change all of them. Do not choose colours by eye: `node <skill>/scripts/pdf/kt.mjs colors '<brand>' --page '<background>'` prints the palette, the same one as in the PDF. `page` is `bg`, `panel` is `surface`, `good` is `ok`, `a` to `d` are the parts in `module`. For dark code run it with the dark background and take the `code-` colours. Set `logoColor` on a dark background.
 3. **Set `project.json`**: footer, language, the word for "part", `repo` (path to the repository, used to compare the code on screen), voice.
 4. **Write `script.md`** and agree on it. Show the user the list of scene titles and the text of the first part, and **wait for the answer**.
 5. **Say it right**: `npm run text` lists the words the voice may misread. Put them in `say.json` as they should sound. The screen and the subtitles keep the written form.

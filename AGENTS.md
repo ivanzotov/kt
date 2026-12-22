@@ -6,7 +6,7 @@ This repository is one agent skill. The root is the skill folder: whoever instal
 |---|---|
 | `SKILL.md` | The entry point. Loaded whenever the skill runs, so only what both formats need |
 | `references/` | Read only for the format that was asked for |
-| `scripts/pdf/` | The PDF engine, run from the skill folder and never copied: `kt.mjs` the commands, `kit.mjs` the blocks, `patterns.mjs` the ready pages, `icons.json` the icons, `facts.mjs` code, numbers and proofs, `claims.mjs` arrows, tables and evidence, `wording.json` officialese, `rules.mjs` text and completeness, `audit.js` layout, `finish_pdf.py` navigation |
+| `scripts/pdf/` | The PDF engine, run from the skill folder and never copied: `kt.mjs` the commands, `kit.mjs` the blocks, `patterns.mjs` the ready pages, `icons.json` the icons, `colors.mjs` the palette, `facts.mjs` code, numbers and proofs, `claims.mjs` arrows, tables and evidence, `wording.json` officialese, `rules.mjs` text and completeness, `audit.js` layout, `finish_pdf.py` navigation |
 | `assets/pdf/` | What `kt.mjs new` copies into a work folder: sample pages, colours, words, pictures |
 | `assets/video/` | The Remotion template, copied into every new video |
 | `.claude-plugin/` | The plugin manifest and the marketplace entry |
@@ -16,7 +16,7 @@ This repository is one agent skill. The root is the skill folder: whoever instal
 
 - **No project data.** The repository is public. No names, code, colours or retold designs from real projects. Examples come from the made-up book shop in `.github/sample/shop` and `assets/video/script.md`.
 - **Changing the look?** Follow [references/improving.md](references/improving.md): compare a whole PDF before and after.
-- **Style belongs to the project** the skill runs in. The templates keep placeholder values, and only in `assets/pdf/theme.css` and `assets/video/src/theme.ts`.
+- **Style belongs to the project** the skill runs in. The templates keep placeholder values, and only in `assets/pdf/theme.css`, `colors` of `assets/pdf/project.json` and `assets/video/src/theme.ts`.
 - **A rule that a script can check gets a check**, and `test_pdf.mjs` gets a planted mistake that proves the check works.
 - **One rule, one place.** What both formats need goes to `SKILL.md`; the rest goes to one file in `references/`.
 - **Version.** Keep it equal in `.claude-plugin/plugin.json` and at the top of `CHANGELOG.md`. Raise it when the behaviour changes: installed plugins update only on a new version.

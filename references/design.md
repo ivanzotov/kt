@@ -134,13 +134,41 @@ The check names the page and the block that break a rule. The options of every b
 - Standards have logos too: OAuth, OpenID, JSON Web Tokens, OpenAPI, GraphQL.
 - Never draw or distort a logo, and never put the logo of one product on another. If there really is none, use an icon and give the reason in `noLogo`.
 
+## Colours
+
+Nobody picks colours by eye. `colors` in `project.json` gives what belongs to the project, and `colors.mjs` works out the rest:
+
+```json
+"colors": {"brand": "#2456c9", "page": "#faf8f3", "from": "tailwind.config.ts, primary"}
+```
+
+| Setting | What to put there |
+|---|---|
+| `brand` | The main colour of the project: buttons, links, the logo. A grey brand is fine |
+| `page` | The background, light or dark. Leave it out if the project has none, or it is plain white |
+| `also` | Up to three more colours of the brand, only if the project really uses them side by side |
+| `from` | Where you found the brand colour, or that you propose it |
+
+What the formula keeps, for every brand colour:
+
+- **Harmony**: the parts of the module have nearly the same lightness and strength, and their hues stand far apart on the circle. A muted brand gives a muted palette.
+- **Meaning**: green, amber and red are only for good, warning and bad. No part of the module looks like them, unless the brand itself does.
+- **Reading**: text has contrast 4.5 or more on every surface where it is used.
+- **Everybody**: people with red or green blindness can tell the parts apart.
+- **Calm**: greys carry a trace of the background, and code uses the same few colours.
+
+If the brand colour is too pale for text, such as yellow, it is made darker and keeps its hue. Do not repair a palette by hand. If it looks wrong, check whether `brand` is really the main colour of the project, and tell the user.
+
+Names: `--accent` for highlights, `--a` to `--d` for the parts, `--good`, `--warn`, `--bad`, and for text `--ink`, `--text`, `--mute`.
+
 ## Illustrations
 
 - The cover and every chapter opener have a vector isometric illustration (SVG, no perspective) made with isometric-drawing.
 - Show the chapter's idea through familiar objects: a cabinet with sections, a safe, a conveyor with letters, a card index, a laptop. Each object stands for a real part of the system, connected the way the code connects them.
-- Light background, thin grey lines of one weight, light grey faces. Only the module's parts have colour, the same as in the rest of the PDF.
+- The background of the page, thin grey lines of one weight, light grey faces. Only the module's parts have colour, the same as in the rest of the PDF.
+- Write colours as names of [the palette](#colours): `var(--a)` for the lines of a part, `var(--a1)` to `var(--a3)` for its faces, `var(--g1)` to `var(--g5)` for grey faces and lines. A logo inside a picture stands in `<g data-logo="Stripe">` and keeps its own colours.
 - Give objects the details of real things: handles, hinges, buttons, slots, screws. The main object is the most detailed.
 - An object means the same thing in every chapter. Angle, line weight and scale stay the same too.
 - Write the names of module parts on plates on the objects themselves. Label external systems beside them, with a logo. Labels cover nothing.
 - Embed as vector, not as an image. Check each one at high zoom.
-- No 3D renders, dark backgrounds, stock pictures or robots.
+- No 3D renders, stock pictures or robots.

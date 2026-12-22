@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0
+
+- Colours are worked out, not chosen: from one brand colour comes the whole palette, always the same one. It keeps the hues apart and equally strong, the text readable, and the parts different for colour-blind people. Light and dark backgrounds both work.
+- Illustrations use the palette by name, so they change with it. `kt.mjs recolor` converts an old one.
+- `kt.mjs colors` prints a palette, also for the video.
+- Logos that would vanish on the background are drawn in the colour of the text.
+- Older work folders: remove the colours from `theme.css`, add `colors` to `project.json`, recolor the illustrations.
+
 ## 0.7.0
 
 - By default two PDFs: the full one and a short one of 10 to 20 pages with the fifth that gives most of the understanding. Ask for only one and only that one is made.

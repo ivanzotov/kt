@@ -12,8 +12,8 @@ Contents: [Steps](#steps) · [Evidence](#evidence) · [Stack](#stack) · [Struct
    node <skill>/scripts/pdf/kt.mjs new <work folder> --repo <project>
    ```
    It holds only content. The blocks, the grid and the checks stay in the skill, so a page cannot be repaired by weakening a check.
-   - `theme.css`: the project's colours, fonts and shapes. The only file with style.
-   - `project.json`: title, author, language, logos, the fixed words in the language of the PDF, the `parts` of the module with their icon and colour, the `terms` with the names not to use for them, the `scope` (every file the PDF must explain) and the `facts`.
+   - `theme.css`: the project's fonts and corner radius. No colours.
+   - `project.json`: title, author, language, the brand `colors` ([how to choose](design.md#colours)), logos, the fixed words in the language of the PDF, the `parts` of the module with their icon and colour, the `terms` with the names not to use for them, the `scope` (every file the PDF must explain) and the `facts`.
    - `versions` in `project.json`: `["full", "short"]`, or only one of them if the user wants one.
    - `short.mjs`: the pages of the short PDF, see [The short version](#the-short-version).
    - `pages.mjs`: the pages. The sample in it shows the blocks in use; replace all of it. A long PDF can have one file per chapter, imported here.
@@ -36,6 +36,7 @@ Contents: [Steps](#steps) · [Evidence](#evidence) · [Stack](#stack) · [Struct
 | `kt.mjs build` | The strict check, then every version named in `versions` |
 | `--short` after `check`, `look`, `sample`, `compare` or `grid` | The same for the short PDF |
 | `kt.mjs compare <old.pdf>` | Which pages look different from an earlier PDF, side by side in `out/compare` |
+| `kt.mjs recolor <art/file.svg>` | Replaces the typed colours of an illustration with the nearest ones of the palette |
 | `kt.mjs grid` | Draws the grid over the pages. Look at it once after changing the font |
 
 ## Evidence
@@ -132,6 +133,7 @@ The full PDF: up to 15 files, 30–40 pages; around 40 files, 70–85 pages; sca
 - **Wording**: at most 20 words in a sentence, no officialese (`wording.json`, English and Russian). One name for one thing, and no word before its explanation.
 - **Claims**: arrows between files, the table of who changes what, and the evidence of every "should change" are compared with the code.
 - **Stack**: a logo and a working link for each item, a trace in the code, no imported library forgotten, standards and approaches named.
+- **Colours**: all from the palette, also in the illustrations, nothing chosen by hand.
 - **Consistency**: icons from the fixed set, one icon and colour for each part, ready pages for the usual topics.
 - **Text**: the language, secrets, real email addresses, unfinished marks, emoji, the contrast of the colours.
 - **Layout**: grid, rhythm, overflow, half-empty panels, arrows through blocks, torn names, screenshots cut through text, too many tables or pages without a picture.

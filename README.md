@@ -74,7 +74,7 @@ Afterwards the developer can explain why the module exists, find the right place
 ## How it works
 
 1. **Reads** the code, tests, migrations, git history and documents, and asks the owner up to seven questions.
-2. **Finds the project's style**: colours, fonts and logo come from your project, not from this skill.
+2. **Finds the project's style**: brand colour, fonts and logo come from your project, not from this skill. A formula works out all other colours, so every palette is readable, calm and safe for colour-blind people.
 3. **Shows a sample** and waits for your answer.
 4. **Builds** everything around one example, a person and their data.
 5. **Checks.** A PDF is not made while a script finds a mistake: code lines, names and numbers must match the commit, "confirmed by running" needs a recorded run, every file must be explained, every page must stand on the grid. In a video it compares the text with the code and the recorded voice with the script.

@@ -7,6 +7,8 @@
 //   node kt.mjs sample [folder]                 out/sample.pdf, stamped on every page, before the whole PDF is ready
 //   node kt.mjs build [folder]                  the finished PDF, only when there is not a single problem
 //   node kt.mjs compare <old.pdf> [folder]     after a change in the skill: which pages look different, side by side in out/compare
+//   node kt.mjs colors <#brand> [--page #hex]    prints the palette of a brand colour, for a video
+//   node kt.mjs recolor <file.svg> [folder]     puts the palette into an illustration instead of typed colours
 //   node kt.mjs grid [folder]                   out/grid.pdf with the grid drawn over every page
 //   build makes the versions that project.json asks for: result.pdf and result-short.pdf. The others take --short for the short one.
 import {execFileSync, spawnSync} from 'node:child_process'
@@ -15,6 +17,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import {repoFolder, prove, readSource} from './facts.mjs'
+import {nearestColor, palette, projectPalette} from './colors.mjs'
 import {checkLinks, checkStack} from './claims.mjs'
 import {esc, makeKit} from './kit.mjs'
 import {checkComplete, checkSettings, checkShort, checkTerms, checkTexts, checkTheme} from './rules.mjs'
@@ -40,7 +43,7 @@ const pack = (items, height, limit = 552) => {
 const threeColumns = (columns, name, draw) => Array.from({length: 3}, (_, i) =>
   `<div class="block" data-size="4x6" style="grid-area:span 6/span 4"><div class="${name}">${(columns[i] ?? []).map(draw).join('')}</div></div>`).join('')
 
-function compose({project, kit, stamp, grid, work, short}) {
+function compose({project, kit, stamp, grid, work, short, colors}) {
   const {pages, icon, origin, withLogos, arrowHeads} = kit, {words} = project, problems = []
   const entries = pages.slice(1).map((p) => ({page: p, head: p.kind === 'opener', title: plain(p.title)}))
   const last = {page: {id: 'index', title: words.index}, title: words.index}
@@ -103,7 +106,7 @@ function compose({project, kit, stamp, grid, work, short}) {
   }
 
   const css = (file) => `<link rel="stylesheet" href="${pathToFileURL(file)}">`, js = (file) => `<script src="${pathToFileURL(path.join(HERE, file))}"></script>`
-  const html = `<!doctype html><html lang="${esc(project.language)}"><meta charset="utf-8"><title>${esc(project.title)}</title>${css(path.join(work, 'theme.css'))}${css(path.join(HERE, 'layout.css'))}<body class="${grid ? 'show-grid' : ''}">${arrowHeads()}${sections}${js('rhythm.js')}${js('audit.js')}</body></html>`
+  const html = `<!doctype html><html lang="${esc(project.language)}"><meta charset="utf-8"><title>${esc(project.title)}</title>${css(path.join(work, 'theme.css'))}<style>:root{${Object.entries(colors).map(([k, v]) => `--${k}:${v}`).join(';')}}</style>${css(path.join(HERE, 'layout.css'))}<body class="${grid ? 'show-grid' : ''}">${arrowHeads()}${sections}${js('rhythm.js')}${js('audit.js')}</body></html>`
 
   const outline = []
   for (const p of pages.slice(1)) {
@@ -161,11 +164,13 @@ export async function inspect(folder, mode = 'check', {browser = true, short = f
   if (!problems.length && !versions.includes(short ? 'short' : 'full')) say('settings', `versions of project.json has no "${short ? 'short' : 'full'}"${short ? '' : ', so add --short'}`)
   if (versions.includes('short') && !fs.existsSync(path.join(work, 'short.mjs'))) say('folder', `${work} has no short.mjs. Write the short version, or take "short" out of versions in project.json`)
   if (problems.length) return {problems}
-  const fonts = checkTheme({work, project, say, template: TEMPLATE, mode, untouched: untouched(work)})
+  const colors = projectPalette(project.colors, (text) => say('colors', text))
+  if (!colors) return {problems}
+  const fonts = checkTheme({colors, work, project, say, template: TEMPLATE, mode, untouched: untouched(work)})
   const source = readSource({work, project, problem: say})
   if (!source.commit) return {problems}
 
-  const kit = makeKit({work, project, source})
+  const kit = makeKit({work, project, source, colors})
   for (const f of fs.readdirSync(work, {recursive: true}).filter((x) => /\.m?js$/.test(x) && !/^(node_modules|out)[\\/]/.test(x)))
     for (const [, goal] of fs.readFileSync(path.join(work, f), 'utf8').matchAll(/(?:\bfrom|\bimport)\s*\(?\s*['"]([^'"]+)['"]/g)) if (!/^\.\.?\//.test(goal)) say('import', `${f} imports "${goal}". Pages use only the blocks they are given and files of this folder`)
   if (problems.some((p) => p.id === 'import')) return {problems}
@@ -182,7 +187,7 @@ export async function inspect(folder, mode = 'check', {browser = true, short = f
   else if (mode === 'build') checkComplete({kit, project, work, source, say, template: TEMPLATE})
   kit.answerPages()
 
-  const done = compose({project, kit, work, short, grid: mode === 'grid', stamp: {look: 'DRAFT', grid: 'GRID', sample: 'SAMPLE'}[mode]})
+  const done = compose({project, kit, work, short, colors, grid: mode === 'grid', stamp: {look: 'DRAFT', grid: 'GRID', sample: 'SAMPLE'}[mode]})
   for (const p of kit.pages) {
     const where = `page ${p.number} (${plain(p.title).slice(0, 40)})`
     for (const x of p.problems) say(x.id, `${where}: ${x.text}`)
@@ -196,7 +201,7 @@ export async function inspect(folder, mode = 'check', {browser = true, short = f
   // What neither version uses is a leftover. A mistake in short.mjs is reported by its own check.
   let all = kit
   if (both && !short) {
-    all = makeKit({work, project, source})
+    all = makeKit({work, project, source, colors})
     try { await write(all, work, ['pages.mjs', 'short.mjs']) } catch { all = null }
   }
   if (all && !(both && short)) {
@@ -223,6 +228,9 @@ export async function inspect(folder, mode = 'check', {browser = true, short = f
 }
 const untouched = (work) => ['pages.mjs', 'theme.css'].every((f) => fs.existsSync(path.join(work, f)) && fs.readFileSync(path.join(work, f), 'utf8') === fs.readFileSync(path.join(TEMPLATE, f), 'utf8'))
 
+/** Colours typed in an SVG. */
+const TYPED = /#[\da-f]{6}\b|(?<=["':\s])#[\da-f]{3}(?=["';\s])/gi
+
 // ---- the command line
 
 async function main([mode, ...rest]) {
@@ -236,7 +244,23 @@ async function main([mode, ...rest]) {
     const file = path.join(folder, 'project.json')
     fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/"repo": "[^"]*"/, `"repo": ${JSON.stringify(path.resolve(repo))}`))
     execFileSync('npm', ['install', '--no-audit', '--no-fund', '--loglevel=error'], {cwd: folder, stdio: 'inherit'})
-    console.log(`${path.resolve(folder)} is ready. Fill in project.json and theme.css, then replace the sample in pages.mjs and art/`)
+    console.log(`${path.resolve(folder)} is ready. Fill in project.json, also the brand colour, and the fonts in theme.css, then replace the sample in pages.mjs and art/`)
+    return 0
+  }
+  if (mode === 'colors') {
+    const page = option('--page')
+    if (!/^#([\da-f]{3}|[\da-f]{6})$/i.test(rest[0] ?? '')) throw new Error("kt.mjs colors '#2456c9' [--page '#0f1115']")
+    console.log(JSON.stringify(palette({brand: rest[0], also: rest.slice(1), page}, (text) => { throw new Error(text) }), null, 1))
+    return 0
+  }
+  if (mode === 'recolor') {
+    const [file, work = '.'] = rest, mistakes = []
+    const colors = projectPalette(JSON.parse(fs.readFileSync(path.join(work, 'project.json'), 'utf8')).colors, (text) => mistakes.push(text))
+    if (!colors) throw new Error(mistakes.join('\n'))
+    const seen = {}
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(TYPED, (x) => { seen[x] = nearestColor(x, colors); return `var(--${seen[x]})` }))
+    for (const [x, name] of Object.entries(seen)) console.log(`${x} -> --${name} ${colors[name]}`)
+    console.log(`${Object.keys(seen).length} colours of ${file} are taken from the palette now. Look at the picture: each part must have its own colour`)
     return 0
   }
   if (mode === 'prove') {
@@ -252,7 +276,7 @@ async function main([mode, ...rest]) {
   // The old PDF may be the result in this folder, which the next lines replace.
   const kept = old && path.join(os.tmpdir(), `kt-${process.pid}.pdf`)
   if (kept) fs.copyFileSync(old, kept)
-  if (!['check', 'look', 'compare', 'grid', 'sample', 'build'].includes(mode)) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 11).map((l) => l.slice(3)).join('\n')); return 2 }
+  if (!['check', 'look', 'compare', 'grid', 'sample', 'build'].includes(mode)) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 13).map((l) => l.slice(3)).join('\n')); return 2 }
 
   const short = rest.includes('--short')
   if (short) rest.splice(rest.indexOf('--short'), 1)

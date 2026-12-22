@@ -1,6 +1,7 @@
 // Rules for the settings, the look, the texts and the completeness of a PDF. Every rule names the way out.
 import fs from 'node:fs'
 import path from 'node:path'
+import {COLORS, SIGHT, apart, contrast, mix, rgb} from './colors.mjs'
 import {ICONS, TONES, nearest} from './kit.mjs'
 import {EXPECTED, SHORT} from './patterns.mjs'
 
@@ -42,42 +43,11 @@ export function checkSettings({project, say, template, work}) {
 
 // ---- the look
 
-const rgb = (hex) => { const h = hex.length === 4 ? hex.slice(1).replace(/./g, '$&$&') : hex.slice(1); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) }
-const light = (c) => c.map((v) => v / 255).map((v) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0)
-const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + .05) / (y + .05) }
-const mix = (a, b, part) => a.map((v, i) => v * part + b[i] * (1 - part))
-
-// How the eye without one kind of colour cell sees a colour (Machado, Oliveira and Fernandes, 2009), and the distance in OKLab.
-const SIGHT = {
-  'to everybody': [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
-  'to people with red blindness': [[.152286, 1.052583, -.204868], [.114503, .786281, .099216], [-.003882, -.048116, 1.051998]],
-  'to people with green blindness': [[.367322, .860646, -.227968], [.280085, .672501, .047413], [-.01182, .04294, .968881]],
-}
-const lab = (c, m) => {
-  const linear = c.map((v) => v / 255).map((v) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
-  const [r, g, b] = m.map((row) => Math.max(0, row.reduce((s, x, i) => s + x * linear[i], 0)))
-  const [l, a, s] = [.4122214708 * r + .5363325363 * g + .0514459929 * b, .2119034982 * r + .6806995451 * g + .1073969566 * b, .0883024619 * r + .2817188376 * g + .6299787005 * b].map(Math.cbrt)
-  return [.2104542553 * l + .793617785 * a - .0040720468 * s, 1.9779984951 * l - 2.428592205 * a + .4505937099 * s, .0259040371 * l + .7827717662 * a - .808675766 * s]
-}
-export const apart = (a, b, m) => Math.hypot(...lab(a, m).map((v, i) => v - lab(b, m)[i]))
-
-/** theme.css may only import fonts and set the known variables. Returns the two font families. */
-export function checkTheme({work, project, say, template, mode, untouched}) {
-  const read = (folder) => fs.readFileSync(path.join(folder, 'theme.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-  const css = read(work), values = (text) => Object.fromEntries([...text.matchAll(/--([\w-]+)\s*:\s*([^;}]+)/g)].map((m) => [m[1], m[2].trim()]))
-  const model = values(read(template)), mine = values(css)
-  const rest = css.replace(/@import\s+url\([^)]*\)\s*;/g, '').replace(/@font-face\s*\{[^}]*\}/g, '').replace(/:root\s*\{[^}]*\}/, '').trim()
-  if (rest) say('theme', `theme.css may hold only @import, @font-face and one :root with variables. Remove: ${rest.slice(0, 60)}`)
-  for (const [, url] of css.matchAll(/url\(\s*['"]?([^'")]+)/g)) if (!fs.existsSync(path.join(work, url))) say('theme', `theme.css: no file ${url}`)
-  for (const k of Object.keys(mine)) if (!(k in model)) say('theme', `theme.css: there is no variable --${k}. Close: ${nearest(k, Object.keys(model))}`)
-  for (const k of Object.keys(model)) {
-    if (!mine[k]) say('theme', `theme.css: --${k} is missing`)
-    else if (!['font', 'mono', 'radius'].includes(k) && !/^#([\da-f]{3}|[\da-f]{6})$/i.test(mine[k])) say('theme', `theme.css: --${k} must be a colour like #1f2937`)
-  }
-  if (!untouched && ['build', 'sample'].includes(mode) && same(path.join(work, 'theme.css'), path.join(template, 'theme.css'))) say('theme', 'theme.css still has the placeholder look. Take colours and fonts from the project')
-  const color = (k) => /^#/.test(mine[k] ?? '') ? rgb(mine[k]) : null
+/** Measures a palette, whoever made it. tones: the colours of the parts in use. */
+export function checkPalette(colors, tones, say) {
+  const color = (k) => colors[k] ? rgb(colors[k]) : null
   const need = (front, back, name, behind) => {
-    if (front && back && contrast(front, back) < 4.5) say('contrast', `theme.css: --${name} on ${behind} has contrast ${contrast(front, back).toFixed(1)}, at least 4.5 is needed`)
+    if (front && back && contrast(front, back) < 4.5) say('contrast', `colours: --${name} on ${behind} has contrast ${contrast(front, back).toFixed(1)}, at least 4.5 is needed`)
   }
   for (const k of ['ink', 'text', 'mute']) { need(color(k), color('page'), k, '--page'); need(color(k), color('panel'), k, '--panel') }
   for (const k of ['accent', 'good', 'warn', 'bad', 'none', 'a', 'b', 'c', 'd']) if (color(k) && color('panel')) {
@@ -85,18 +55,36 @@ export function checkTheme({work, project, say, template, mode, untouched}) {
     need(color('panel'), color(k), 'panel', `--${k}`)
   }
   // Arrows and icons stand on the page itself, and the parts must differ for people who see colours differently.
-  for (const k of TONES) if (color(k) && color('page') && contrast(color(k), color('page')) < 3) say('contrast', `theme.css: arrows in --${k} on --page have contrast ${contrast(color(k), color('page')).toFixed(1)}, at least 3 is needed`)
-  const tones = [...new Set(Object.values(project.parts ?? {}).map((x) => x.tone))].filter(color)
+  for (const k of TONES) if (color(k) && color('page') && contrast(color(k), color('page')) < 3) say('contrast', `colours: arrows in --${k} on --page have contrast ${contrast(color(k), color('page')).toFixed(1)}, at least 3 is needed`)
   tones.forEach((a, i) => tones.slice(i + 1).forEach((b) => {
     for (const [name, matrix] of Object.entries(SIGHT)) {
       const far = apart(color(a), color(b), matrix)
-      if (far < .045) say('access', `theme.css: the parts --${a} and --${b} look the same ${name} (difference ${far.toFixed(3)}, at least 0.045 is needed). Make one lighter or darker`)
+      if (far < .045) say('access', `colours: the parts --${a} and --${b} look the same ${name} (difference ${far.toFixed(3)}, at least 0.045 is needed). Make one lighter or darker`)
     }
   }))
-  for (const k of Object.keys(model).filter((x) => /^code-(?!page)/.test(x))) if (color('code-page') && color('accent') && color('panel')) {
+  for (const k of COLORS.filter((x) => /^code-(?!page)/.test(x))) if (color('code-page') && color('accent') && color('panel')) {
     need(color(k), color('code-page'), k, '--code-page')
     need(color(k), mix(color('accent'), color('panel'), .1), k, 'a marked line')
   }
+}
+
+/** theme.css may only import fonts and set the fonts and the corners. The palette is measured once more. Returns the two font families. */
+export function checkTheme({work, project, say, template, mode, untouched, colors}) {
+  const read = (folder) => fs.readFileSync(path.join(folder, 'theme.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const css = read(work), values = (text) => Object.fromEntries([...text.matchAll(/--([\w-]+)\s*:\s*([^;}]+)/g)].map((m) => [m[1], m[2].trim()]))
+  const model = values(read(template)), mine = values(css)
+  const rest = css.replace(/@import\s+url\([^)]*\)\s*;/g, '').replace(/@font-face\s*\{[^}]*\}/g, '').replace(/:root\s*\{[^}]*\}/, '').trim()
+  if (rest) say('theme', `theme.css may hold only @import, @font-face and one :root with variables. Remove: ${rest.slice(0, 60)}`)
+  for (const [, url] of css.matchAll(/url\(\s*['"]?([^'")]+)/g)) if (!fs.existsSync(path.join(work, url))) say('theme', `theme.css: no file ${url}`)
+  for (const k of Object.keys(mine)) if (COLORS.includes(k)) say('theme', `theme.css: remove the colour --${k}. All colours are worked out from colors in project.json`)
+  else if (!(k in model)) say('theme', `theme.css: there is no variable --${k}. Close: ${nearest(k, Object.keys(model))}`)
+  for (const k of Object.keys(model)) {
+    if (!mine[k]) say('theme', `theme.css: --${k} is missing`)
+  }
+  if (!untouched && ['build', 'sample'].includes(mode) && same(path.join(work, 'theme.css'), path.join(template, 'theme.css'))) say('theme', 'theme.css still has the placeholder look. Take the fonts from the project')
+  const model_ = JSON.parse(fs.readFileSync(path.join(template, 'project.json'), 'utf8')).colors
+  if (!untouched && ['build', 'sample'].includes(mode) && project.colors?.from === model_.from) say('theme', 'project.json: colors still has the placeholder of the sample. Take the brand colour from the project and say in from where it was found')
+  checkPalette(colors, [...new Set(Object.values(project.parts ?? {}).map((x) => x.tone))], say)
   return ['font', 'mono'].map((k) => (mine[k] ?? '').split(',')[0].replace(/['"]/g, '').trim())
 }
 
