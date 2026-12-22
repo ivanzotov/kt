@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0
+
+- The PDF has clickable contents, bookmarks, links between pages, an index of names from the code, and document details with the date and commit.
+- `scripts/finish_pdf.py` adds the bookmarks and details, and checks the navigation.
+
 ## 0.1.0
 
 - Makes a designed PDF or a narrated video about a module, pull request or task, whichever is asked for.

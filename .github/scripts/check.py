@@ -36,6 +36,7 @@ if len(skill.splitlines()) > 500:
 pages = [*ROOT.glob('*.md'), *ROOT.glob('references/*.md')]
 for page in pages:
     text = re.sub(r'```.*?```', '', page.read_text(), flags=re.S)
+    text = re.sub(r'`[^`\n]*`(?!\])', '', text)
     links = re.findall(r'\]\(([^)\s]+)\)', text) + re.findall(r'(?:src|href)="([^"]+)"', text)
     for link in links:
         if re.match(r'[a-z]+:', link):

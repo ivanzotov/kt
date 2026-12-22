@@ -11,7 +11,7 @@ Contents: [Basics](#basics) · [Skills](#skills) · [Icons](#icons) · [Grid and
 - Each part of the module has its own colour, the same throughout the PDF.
 - Prefer infographics to lists: system map, sequence, states, table relations, timeline, matrix, bars drawn to scale.
 - Screenshots are real and use demo data. Crop only along the edge of a row or block, never through text or a button.
-- The footer shows the chapter, the progress and the page number.
+- The footer shows the chapter, the progress, a link to the contents and the page number.
 
 ## Skills
 
@@ -57,8 +57,10 @@ Each skill has its own job:
 - Block edges sit exactly on column lines. Blocks with the same meaning have the same size and equal gaps. In a chain of blocks the outer ones sit on the grid and the rest follow at an equal step.
 - A note sits at the same height as what it explains.
 - No small labels above titles, no cards inside cards.
-- Build the PDF only from ready templates: chapter opener, table, diagram, sequence, screenshots with notes, endpoints, code walkthrough, failure, assessment, questions.
+- Build the PDF only from ready templates: cover, contents, chapter opener, table, diagram, sequence, screenshots with notes, endpoints, code walkthrough, failure, assessment, questions, index.
 - Lists and assessments are rows with thin lines, not cards. Only diagram blocks get a frame, only an important remark gets a filled box.
+- The contents and the index are plain rows in three columns, at least 14 px, the number at the right edge of the column. Chapters are bold with a line below. A chapter name never stays alone at the bottom of a column.
+- Links in running text are underlined. In the footer, contents and index the place itself shows that they are links.
 - Pages are filled with purpose: no empty bottom third, no stretched empty cards. If there is little content, enlarge it or merge pages.
 - Body text is at least 16 px, captions and code at least 14 px. Text contrast is at least 4.5:1.
 

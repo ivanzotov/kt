@@ -6,6 +6,7 @@ This repository is one agent skill. The root is the skill folder: whoever instal
 |---|---|
 | `SKILL.md` | The entry point. Loaded whenever the skill runs, so only what both formats need |
 | `references/` | Read only for the format that was asked for |
+| `scripts/` | Scripts the agent runs from the skill folder |
 | `assets/video/` | The Remotion template, copied into every new video |
 | `.claude-plugin/` | The plugin manifest and the marketplace entry |
 | `.github/` | Checks and the pictures for the README. The skill never reads it |

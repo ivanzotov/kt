@@ -60,7 +60,7 @@ Or just ask: "make a knowledge transfer about the billing module".
 | | PDF | Video |
 |---|---|---|
 | **For** | Reading, searching, coming back to | Understanding the idea from start to finish |
-| **Contains** | Seven chapters, from the purpose of the module to exercises | Idea, code, failures, practice |
+| **Contains** | Seven chapters, from the purpose of the module to exercises, with clickable contents, bookmarks and an index | Idea, code, failures, practice |
 | **Size** | 30–40 pages for a small module, 70–85 for about 40 files | 3–5 or 20–30 minutes, 1080p, with subtitles |
 
 Afterwards the developer can explain why the module exists, find the right place from a user complaint, predict what a failure does, change something small, and name the weak spots.
@@ -79,7 +79,7 @@ It never changes the code it explains.
 
 ## Requirements
 
-- **PDF:** Chrome or another Chromium browser, to turn the pages into a PDF.
+- **PDF:** Chrome or another Chromium browser, and [uv](https://docs.astral.sh/uv/).
 - **Video:** a Mac with Apple silicon and macOS 26 or newer, Node.js, Python 3, [uv](https://docs.astral.sh/uv/), ffmpeg and the Xcode command line tools.
 
 The voice is [Caramel-2](https://cloudy.so/caramel). It is free and runs on your Mac, so the script is not sent to a voice service. The skill downloads it once, about 2.4 GB, which takes about 4 GB on disk.
@@ -91,6 +91,7 @@ SKILL.md              goal, workflow, research, style, accuracy and writing rule
 references/pdf.md     chapters, length and checks of the PDF
 references/video.md   story, narration, scenes, voice and checks of the video
 references/design.md  grid, diagrams, icons, code, logos, illustrations
+scripts/              adds bookmarks to the PDF and checks its links
 assets/video/         the Remotion template with the sample
 ```
 

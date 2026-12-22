@@ -2,7 +2,7 @@
 name: kt
 description: Builds knowledge transfer material that takes a developer from never having seen a module, pull request or task to working with it alone, as a designed PDF or a narrated video with subtitles, whichever the user asks for, checked against the code and drawn in the project's own style. Use when someone asks for a knowledge transfer, KT, onboarding material, an explainer or training video about code, a walkthrough of a module or pull request, a handover, or says a developer needs to understand a module, service, package, library or change.
 license: MIT
-compatibility: Written for Claude Code. The video needs a Mac with Apple silicon and macOS 26 or newer, Node.js, Python 3, uv, ffmpeg and the Xcode command line tools.
+compatibility: Written for Claude Code. The PDF needs Chrome and uv. The video needs a Mac with Apple silicon and macOS 26 or newer, Node.js, Python 3, uv, ffmpeg and the Xcode command line tools.
 ---
 
 # Knowledge transfer
