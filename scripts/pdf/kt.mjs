@@ -14,6 +14,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import {repoFolder, prove, readSource} from './facts.mjs'
+import {checkLinks, checkStack} from './claims.mjs'
 import {esc, makeKit} from './kit.mjs'
 import {checkComplete, checkSettings, checkTerms, checkTexts, checkTheme} from './rules.mjs'
 
@@ -169,6 +170,8 @@ export async function inspect(folder, mode = 'check', {browser = true} = {}) {
   }
   done.problems.forEach((text) => say('link', text))
   checkTerms({pages: kit.pages, project, say, plain})
+  checkStack({source, project, used: kit.used, say})
+  const remarks = ['sample', 'build'].includes(mode) ? await checkLinks(kit.used.web, say) : []
   for (const k of kit.claims.unused()) say('settings', `project.json: indirect["${k}"] is not needed, the code shows it or no arrow says it`)
   for (const name of Object.keys(project.icons ?? {})) if (!kit.used.icons.has(name)) say('settings', `project.json: the icon "${name}" is not used on any page`)
   for (const name of Object.keys(project.facts ?? {})) if (!kit.used.facts.has(name)) say('settings', `project.json: the fact "${name}" is not used on any page`)
@@ -187,7 +190,7 @@ export async function inspect(folder, mode = 'check', {browser = true} = {}) {
   const info = {title: project.title, author: project.author, subject: `${project.footer}. ${source.asOf}`, language: project.language, keywords: project.keywords ?? [], fonts, pictures: done.html.match(/role="img"|<img (?![^>]*alt="")/g)?.length ?? 0, ...done.info}
   fs.writeFileSync(path.join(out, 'info.json'), JSON.stringify(info, null, 1))
   const unique = problems.filter((p, i) => problems.findIndex((q) => q.text === p.text) === i)
-  return {problems: unique, pages: kit.pages, summary, out, source, project}
+  return {problems: unique, pages: kit.pages, summary, out, source, project, remarks}
 }
 const untouched = (work) => ['pages.mjs', 'theme.css'].every((f) => fs.readFileSync(path.join(work, f), 'utf8') === fs.readFileSync(path.join(TEMPLATE, f), 'utf8'))
 
@@ -222,10 +225,11 @@ async function main([mode, ...rest]) {
   if (kept) fs.copyFileSync(old, kept)
   if (!['check', 'look', 'compare', 'grid', 'sample', 'build'].includes(mode)) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 10).map((l) => l.slice(3)).join('\n')); return 2 }
 
-  const {problems, pages, summary, out, project} = await inspect(rest[0] ?? '.', mode)
+  const {problems, pages, summary, out, project, remarks} = await inspect(rest[0] ?? '.', mode)
   problems.forEach((p) => console.log(`[${p.id}] ${p.text}`))
   if (pages) console.log(`${pages.length} pages. ${summary}. Problems: ${problems.length}`)
   if (!pages) return 1
+  for (const r of remarks) console.log(`Link: ${r}`)
   if (mode === 'check' || (problems.length && (mode === 'sample' || mode === 'build'))) {
     if (mode !== 'check') console.log('No PDF was made. Fix every problem above, in the content and not in the skill')
     return problems.length ? 1 : 0

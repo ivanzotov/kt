@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+
+- A ready page for the stack: tools, libraries, standards and approaches, each with its logo, what it is, what this code does with it and a link. What a pull request adds is marked.
+- Every item needs a trace in the code, every imported library is shown or explained, and the build opens every link.
+- Logos may also be files of the work folder, for technologies that simple-icons does not have.
+- Older work folders need five new `words` and a `stack` page, or a reason in `ownDesign`.
+
 ## 0.5.0
 
 - Accessibility checks based on WCAG 2.2: every picture, diagram and table mark has words that reach the PDF, arrows are visible, colours of the parts differ for colour-blind people, blocks are read in the order they are seen, links say where they lead.

@@ -28,6 +28,63 @@ export function bodyOf(lines, name) {
   return found
 }
 
+const JAVA = /^(java|javax|jdk|sun|kotlin|scala)\./
+/** The packages of other people that the module imports: {package: a file that imports it}. Java, Kotlin, Scala, JavaScript, TypeScript, Python, Go. */
+export function libraries(source) {
+  const found = {}, manifests = source.files.filter((f) => /(^|\/)(package\.json|pyproject\.toml|requirements[\w.-]*\.txt|setup\.(py|cfg)|Pipfile)$/.test(f)).map((f) => (source.text(f) ?? '').toLowerCase()).join('\n')
+  const add = (name, file) => { found[name] ??= file }
+  for (const f of source.scope) {
+    const text = source.text(f) ?? ''
+    if (/\.(java|kt|kts|scala)$/.test(f)) for (const [, name] of text.matchAll(/^import\s+(?:static\s+)?([a-z][\w]*(?:\.\w+)+)/gm)) {
+      const start = name.split('.').slice(0, 3).join('/') + '/'
+      if (!JAVA.test(name) && !source.files.some((x) => x.includes('/' + start))) add(name, f)
+    }
+    if (/\.([mc]?[jt]sx?|vue|svelte)$/.test(f)) for (const [, name] of text.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*)['"]([^'"\n]+)['"]/g)) {
+      const pack = name.split('/').slice(0, name[0] === '@' ? 2 : 1).join('/')
+      if (manifests.includes(`"${pack.toLowerCase()}"`)) add(pack, f)
+    }
+    if (/\.py$/.test(f)) for (const [, name] of text.matchAll(/^\s*(?:from|import)\s+([a-zA-Z_]\w*)/gm))
+      if (new RegExp(`(^|[^\\w-])${name.toLowerCase().replace(/_/g, '[_-]')}([^\\w-]|$)`, 'm').test(manifests)) add(name, f)
+    if (/\.go$/.test(f)) for (const [, name] of text.matchAll(/^\s*(?:import\s+)?(?:[\w.]+\s+)?"([\w-]+\.[\w.-]+\/[^"]+)"/gm))
+      if (!source.files.some((x) => /(^|\/)go\.mod$/.test(x) && name.startsWith((source.text(x) ?? '').match(/^module\s+(\S+)/m)?.[1] ?? '\0'))) add(name, f)
+  }
+  return found
+}
+
+/** Libraries the module imports and the page about the stack does not name. */
+export function checkStack({source, project, used, say}) {
+  if (!used.stack) return
+  const shown = used.stack.flatMap((x) => [].concat(x?.seen ?? [])).map((x) => String(x).replace(/^[^\s>]+ > /, ''))
+  const left = Object.keys(project.notInStack ?? {}), needed = new Set(), lost = {}
+  for (const [name, file] of Object.entries(libraries(source))) {
+    if (shown.some((s) => name.startsWith(s))) continue
+    const why = left.find((k) => name === k || name.startsWith(k + '.') || name.startsWith(k + '/'))
+    if (why) needed.add(why)
+    else (lost[/^\w+(\.\w+){2}/.test(name) && !name.includes('/') ? name.split('.').slice(0, 3).join('.') : name] ??= file)
+  }
+  for (const [name, file] of Object.entries(lost)) say('stack', `${file.split('/').pop()} imports ${name}, and the stack does not show it. Add it, put "${name}" into seen of the item it belongs to, or explain in notInStack of project.json why the reader does not need it`)
+  for (const k of left) if (!needed.has(k)) say('settings', `project.json: notInStack["${k}"] is not needed`)
+  const names = used.stack.map((x) => x?.name)
+  for (const n of new Set(names.filter((x, i) => names.indexOf(x) !== i))) say('stack', `"${n}" is in the stack twice`)
+  if (!used.stack.some((x) => ['standard', 'approach'].includes(x?.kind))) say('stack', 'the stack has only tools and libraries. Name the standards and the approaches too, such as OAuth 2.0, REST, idempotent requests or a row lock')
+}
+
+/** Opens every link of the stack. A page that is gone is a mistake, a silent network is only a remark. */
+export async function checkLinks(web, say) {
+  const remarks = []
+  await Promise.all([...web].map(async ([url, name]) => {
+    try {
+      const {status} = await fetch(url, {redirect: 'follow', signal: AbortSignal.timeout(15000), headers: {'user-agent': 'Mozilla/5.0'}})
+      if (status === 404 || status === 410) say('link', `tech "${name}": ${url} answers ${status}, there is no such page`)
+      else if (status >= 400) remarks.push(`${url} answers ${status}, open it yourself`)
+    } catch (e) {
+      if (e.cause?.code === 'ENOTFOUND') say('link', `tech "${name}": there is no site ${new URL(url).host}, or this computer is offline`)
+      else remarks.push(`${url} did not answer, open it yourself`)
+    }
+  }))
+  return remarks
+}
+
 export function makeClaims({project, source, problem}) {
   const used = new Set()
   const files = (name) => source.files.filter((f) => f === name || f.endsWith('/' + name))
@@ -127,7 +184,16 @@ export function makeClaims({project, source, problem}) {
     const x = place(at, what)
     if (x && !x.exact) problem('claim', `${what}: "${at}" is a whole file. Name the function or the line: File.java#method, File.java:31`)
   }
+  /** A technology leaves a trace in the code. seen: 'a piece of text' in the module, or 'pom.xml > a piece of text' elsewhere; a list if it has several. */
+  const seen = (given, what) => {
+    for (const one of [].concat(given ?? [])) {
+      const [, file, text] = String(one).match(/^([^\s>]+) > (.+)$/) ?? [null, null, String(one)]
+      if (text.trim().length < 4) { problem('claim', `${what}: seen "${text}" is too short to prove anything`); continue }
+      if (file) { const x = place(file, what); if (x && !x.text.includes(text)) problem('claim', `${what}: ${file} has no "${text}"`) }
+      else if (!source.scope.some((f) => source.text(f)?.includes(text))) problem('claim', `${what}: the module has no "${text}". Name something its code really contains, or another file: 'package.json > ${text}'`)
+    }
+  }
   const unused = () => Object.keys(project.indirect ?? {}).filter((k) => !used.has(k))
   const isFile = (name) => source.files.some((f) => path.basename(f).replace(/\.[^.]+$/, '') === name)
-  return {call, operations, evidence, unused, isFile, fileOf: (name) => source.files.filter((f) => path.basename(f).replace(/\.[^.]+$/, '') === name).map((f) => f)[0]}
+  return {call, operations, evidence, seen, unused, isFile, fileOf: (name) => source.files.filter((f) => path.basename(f).replace(/\.[^.]+$/, '') === name).map((f) => f)[0]}
 }

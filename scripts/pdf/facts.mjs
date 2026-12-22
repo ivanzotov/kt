@@ -12,7 +12,7 @@ const IDENT = /[A-Za-z_$][\w$]*/g
 
 export function readSource({work, project, problem}) {
   const repo = repoFolder(work, project)
-  const source = {facts: {}, proofs: {}, files: [], commit: '', asOf: '', read: () => null, text: () => null, checkExample() {}, checkName() {}, checkText() {}, words: new Set(), scope: [], numbers: new Set()}
+  const source = {facts: {}, proofs: {}, files: [], commit: '', asOf: '', read: () => null, text: () => null, has: () => false, checkExample() {}, checkName() {}, checkText() {}, words: new Set(), scope: [], numbers: new Set()}
   try {
     source.commit = git(repo, 'rev-parse', 'HEAD')
   } catch {
@@ -44,6 +44,7 @@ export function readSource({work, project, problem}) {
     byFile[file] = text
     for (const w of text.match(IDENT) ?? []) source.words.add(w)
   }
+  source.has = (part) => texts.some((t) => t.includes(part))
   source.text = (file) => byFile[file] ?? null
   const has = (part) => texts.some((t) => t.includes(part))
   source.read = (file) => source.files.includes(file) ? fs.readFileSync(path.join(copy, file), 'utf8').split('\n') : null

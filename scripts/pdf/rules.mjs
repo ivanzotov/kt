@@ -8,12 +8,12 @@ const same = (a, b) => fs.existsSync(a) && fs.existsSync(b) && fs.readFileSync(a
 
 export function checkSettings({project, say, template, work}) {
   const model = JSON.parse(fs.readFileSync(path.join(template, 'project.json'), 'utf8'))
-  const optional = ['web', 'keywords', 'numbers', 'notInCode', 'notInIndex', 'leaveOut', 'facts', 'icons', 'ownDesign', 'indirect']
+  const optional = ['web', 'keywords', 'numbers', 'notInCode', 'notInIndex', 'leaveOut', 'facts', 'icons', 'ownDesign', 'indirect', 'notInStack', 'noLogo']
   for (const k of Object.keys(project)) if (!(k in model) && !optional.includes(k)) say('settings', `project.json: there is no setting "${k}". Close: ${nearest(k, [...Object.keys(model), ...optional])}`)
   for (const k of Object.keys(model)) if (!optional.includes(k) && (project[k] === undefined || project[k] === '')) say('settings', `project.json: "${k}" is missing`)
   for (const k of Object.keys(model.words)) if (!project.words?.[k]) say('settings', `project.json: words.${k} is missing`)
   if (!Array.isArray(project.scope) || !project.scope.length) say('settings', 'project.json: scope is a list of folders or files the PDF explains')
-  for (const k of ['notInCode', 'numbers', 'leaveOut', 'icons', 'ownDesign', 'indirect']) for (const [name, why] of Object.entries(project[k] ?? {})) if (typeof why !== 'string' || why.trim().length < 8) say('settings', `project.json: ${k}["${name}"] needs a reason in words`)
+  for (const k of ['notInCode', 'numbers', 'leaveOut', 'icons', 'ownDesign', 'indirect', 'notInStack', 'noLogo']) for (const [name, why] of Object.entries(project[k] ?? {})) if (typeof why !== 'string' || why.trim().length < 8) say('settings', `project.json: ${k}["${name}"] needs a reason in words`)
   for (const k of Object.keys(project.icons ?? {})) if (k in ICONS) say('settings', `project.json: the icon "${k}" is in the set already and means "${ICONS[k]}". Remove it from icons`)
   for (const k of Object.keys(project.ownDesign ?? {})) if (!EXPECTED.includes(k)) say('settings', `project.json: ownDesign["${k}"]: there is no such ready page. Close: ${nearest(k, EXPECTED)}`)
   for (const [word, x] of Object.entries(project.terms ?? {})) {

@@ -2,7 +2,7 @@
 
 The result is **one PDF** with seven chapters.
 
-Contents: [Steps](#steps) · [Evidence](#evidence) · [Structure](#structure) · [Navigation](#navigation) · [Length](#length) · [Check](#check)
+Contents: [Steps](#steps) · [Evidence](#evidence) · [Stack](#stack) · [Structure](#structure) · [Navigation](#navigation) · [Length](#length) · [Check](#check)
 
 ## Steps
 
@@ -52,11 +52,22 @@ The PDF is made for one commit, and the checks compare it with that commit.
 
 A reason is read by people. Do not use these lists to silence a mistake.
 
+## Stack
+
+A page in the first chapter, made with `stack`, right after the glossary. A newcomer sees what they have to know and where to read about it. More than nine items make two pages: standards, approaches and tools first, libraries after.
+
+- **Name four kinds**: tools and services (Stripe, Redis), libraries (React, Hibernate), standards and protocols (OAuth 2.0, OpenAPI, WebSocket) and approaches (idempotent requests, event sourcing, a row lock). Libraries are found in the imports, standards in addresses, parameters and settings, approaches only by reading the code.
+- **Two sentences each**: `what` it is, for somebody who hears the name for the first time, and `here`, what this code does with it. "Used for the database" says nothing.
+- **One link** to its own site, or to the text of the standard. The build opens every link.
+- **`seen`** is a piece of the code that proves it, for example `code_challenge` for OAuth 2.0. Outside the module write `package.json > "react"`.
+- Every library the module imports (Java, Kotlin, Scala, JavaScript, TypeScript, Python and Go are read; check others yourself) is on the page or in `notInStack` with the reason. Leave out what the reader does not need to know, such as a logger.
+- **For a pull request** show what the change touches, and mark with `added: true` what it brings into the project.
+
 ## Structure
 
 The cover, the contents, seven chapters, the answers to all questions, the index.
 
-1. **Purpose and size.** What the module does, its place in the system, what it does NOT do, a glossary, the numbers (files, lines, tests, tables, endpoints, integrations) and at most 10 files to start with.
+1. **Purpose and size.** What the module does, its place in the system, what it does NOT do, a glossary, the [stack](#stack), the numbers (files, lines, tests, tables, endpoints, integrations) and at most 10 files to start with.
 2. **User scenarios.** Real screenshots: where the module comes into play and what the person sees when it fails.
 3. **Black box.** Endpoints and when they are called, contracts and errors, events, background jobs, tables and what one row means, an "operation × table" matrix.
 4. **Internals.** A class map, the main classes and methods, the path of a request and of an event, who calls the module from outside, recurring patterns, a reference list of the remaining files.
@@ -103,6 +114,7 @@ Up to 15 files, 30–40 pages; around 40 files, 70–85 pages; scale in proporti
 - **Access** (from WCAG 2.2, as far as a script can see): text has contrast 4.5 and arrows 3. Every picture, diagram and mark has words. Colour is never the only sign, and the colours of the parts differ for colour-blind people. Blocks are read in the order they are seen. A link says where it leads.
 - **Wording**: at most 20 words in a sentence, no officialese (`wording.json`, English and Russian). One name for one thing, and no word before its explanation.
 - **Claims**: arrows between files, the table of who changes what, and the evidence of every "should change" are compared with the code.
+- **Stack**: a logo and a working link for each item, a trace in the code, no imported library forgotten, standards and approaches named.
 - **Consistency**: icons from the fixed set, one icon and colour for each part, ready pages for the usual topics.
 - **Text**: the language, secrets, real email addresses, unfinished marks, emoji, the contrast of the colours.
 - **Layout**: grid, rhythm, overflow, half-empty panels, arrows through blocks, torn names, screenshots cut through text, too many tables or pages without a picture.

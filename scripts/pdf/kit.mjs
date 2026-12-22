@@ -40,7 +40,7 @@ class Block {
 export function makeKit({work, project, source}) {
   const require = createRequire(path.join(work, 'package.json'))
   const {words, logos} = project
-  const pages = [], questions = [], used = {icons: new Set(), arts: [], facts: new Set(), proofs: new Set(), lines: new Set()}
+  const pages = [], questions = [], used = {icons: new Set(), arts: [], facts: new Set(), proofs: new Set(), lines: new Set(), web: new Map(), stack: null}
   let pending = [], texts = [], chapterNow = 0
   const problem = (id, text) => { pending.push({id, text}) }
   const claims = makeClaims({project, source, problem})
@@ -53,9 +53,15 @@ export function makeKit({work, project, source}) {
   const icon = (name, size = 24) => {
     if (typeof name !== 'string') { problem('icon', `an icon is missing (got ${JSON.stringify(name)})`); name = 'question' }
     if (name.startsWith('logo:')) {
+      const file = String(logos[name.slice(5)] ?? '')
+      if (/\.(svg|png|jpe?g|webp)$/i.test(file)) {
+        if (fs.existsSync(path.join(work, file))) return `<svg class="i" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24"><image href="../${attr(file)}" width="24" height="24"/></svg>`
+        problem('logo', `logos: there is no file ${file}`)
+        name = 'logo:'
+      }
       const brand = logos[name.slice(5)] && require('simple-icons')['si' + logos[name.slice(5)].replace(/^./, (c) => c.toUpperCase())]
       if (brand) return `<svg class="i" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24"><path fill="#${brand.hex}" d="${brand.path}"/></svg>`
-      problem('logo', `no logo "${name.slice(5)}". Add "${name.slice(5)}": "<its name in simple-icons>" to logos in project.json, or use an icon`)
+      problem('logo', `no logo "${name.slice(5)}". Add "${name.slice(5)}": "<its name in simple-icons, or an official file like logos/name.svg>" to logos in project.json, or use an icon`)
       name = 'question'
     }
     if (!iconNames.includes(name)) { problem('icon', `there is no icon "${name}". Close: ${nearest(name, iconNames)}`); name = 'question' }
@@ -468,6 +474,32 @@ export function makeKit({work, project, source}) {
     })
   }
 
+  // ---- technologies
+
+  const KINDS = ['tool', 'library', 'standard', 'approach']
+  /** One technology with its logo and a link, 3-6 x 2-3 or 12 x 2. kind: tool, library, standard, approach.
+      The name must be in logos of project.json. Only an approach takes an icon, or a name explained in noLogo.
+      what: what it is. here: what this code does with it. seen: a piece of the code that shows it, see claims.mjs.
+      version: as the build file writes it. added: true if the pull request brought it. */
+  const tech = (options) => {
+    const o = take('tech', options, ['name', 'kind', 'what', 'here', 'url', 'seen'], ['icon', 'version', 'added'])
+    if (!KINDS.includes(o.kind)) problem('options', `tech "${o.name}": there is no kind "${o.kind}". Use: ${KINDS.join(', ')}`)
+    if (!/^https:\/\/[^\s/]+\.[^\s/]+/.test(String(o.url))) problem('link', `tech "${o.name}": url must be the https:// address of its own site or of the standard`)
+    else used.web.set(o.url, o.name)
+    const branded = o.name in logos, excuse = project.noLogo?.[o.name]
+    if (branded && o.icon) problem('logo', `tech "${o.name}" has a logo in project.json, remove its icon`)
+    if (!branded && o.kind !== 'approach' && !excuse) problem('logo', `tech "${o.name}" has no logo. Add it to logos in project.json: its name in simple-icons, or an official file like logos/name.svg. If it has none at all, give the reason in noLogo and an icon`)
+    if (branded && excuse) problem('logo', `project.json: noLogo["${o.name}"] is not needed, it has a logo`)
+    if (o.version && !source.has(String(o.version))) problem('claim', `tech "${o.name}": the version ${o.version} is nowhere in the project`)
+    claims.seen(o.seen, `tech "${o.name}"`)
+    const short = String(o.here ?? '').trim().split(/\s+/).length
+    if (short < 3) problem('text', `tech "${o.name}": say in here what this code does with it, in a sentence`)
+    return new Block('tech', [[3, 12], [2, 3]], (w, h) => {
+      const name = branded ? 'logo:' + o.name : o.icon
+      return `<div class="panel tech ${h > 2 ? 'tall' : w > 6 ? 'line' : ''} t-none">${chip(name, 'none', h < 3 && w < 7)}<div class="in"><header><h2><a href="${attr(o.url)}">${esc(o.name)}</a></h2>${o.version ? `<small>${esc(o.version)}</small>` : ''}<span class="from ${o.added ? 'fresh' : ''}">${esc(o.added ? words.added : words[o.kind] ?? '')}</span></header>${p(o.what)}<p class="here">${rich(o.here ?? '')}</p></div></div>`
+    })
+  }
+
   // ---- assessment and questions
 
   const grades = {good: ['check-circle', 'good'], better: ['wrench', 'warn'], change: ['warning', 'bad']}
@@ -510,9 +542,9 @@ export function makeKit({work, project, source}) {
     }
   }
 
-  const blocks = {cover, chapter, page, tile, list, panel, text, note, table, matrix, key, stat, bars, steps, map, sequence, drawing, code, example, notes, endpoint, shot, judge, ask}
+  const blocks = {cover, chapter, page, tile, list, panel, text, note, table, matrix, key, stat, bars, steps, map, sequence, drawing, code, example, notes, endpoint, shot, tech, judge, ask}
   return {
-    blocks: {...blocks, ...makePatterns({blocks, words, project, take, count, problem, pages, claims})},
+    blocks: {...blocks, ...makePatterns({blocks, words, project, take, count, problem, pages, claims, used})},
     pages, questions, used, icon, origin, withLogos, arrowHeads, answerPages, claims, left: () => pending,
   }
 }

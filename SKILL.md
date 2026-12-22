@@ -60,6 +60,7 @@ A short video covers skill 1 and the idea behind 3. Say so when handing it over.
 
 - Study the code, tests, migrations, configuration, git history, documents and audits. For a pull request also read its description, review comments and the task behind it.
 - Determine the target's type and size, then [adapt](#adapting) the structure.
+- List what it is built with: tools, libraries, and also the standards and approaches behind them, such as OAuth 2.0 or idempotent requests.
 - Pick one running example, a person and their data, and use it from start to finish.
 - Pick one word for each concept that has several names in the project. Show once that they mean the same thing.
 - Ask the owner up to 7 questions: why it is built this way, what hurts, what is planned. If there is no answer, keep going and show the questions as open.

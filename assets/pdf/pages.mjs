@@ -1,7 +1,7 @@
 // SAMPLE: a made-up book shop. It shows one page of every kind. Replace all of it.
 // Pages are made only of the blocks this function receives. A long PDF may keep each chapter in its own file.
 // Ready pages (scripts/pdf/patterns.mjs) for the usual topics, blocks (scripts/pdf/kit.mjs) for everything else.
-export default ({assessment, bars, chapter, complaints, cover, failure, list, map, note, page, panel, questions, request, operations, sequence, stat, tile, walkthrough}) => {
+export default ({assessment, bars, chapter, complaints, cover, failure, list, map, note, page, panel, questions, request, operations, sequence, stack, stat, tile, walkthrough}) => {
 
 cover({title: 'How an order is paid', text: 'For a developer who has never seen the payment code of the book shop.', art: 'art/shop.svg'})
 
@@ -38,6 +38,13 @@ page('Six words that mean exactly one thing', {from: ['read'], explains: ['Cart'
   [4, 3, tile({icon: 'lock', tone: 'c', title: 'Cart lock', text: 'Makes a second click wait until the first one is done'})],
   [4, 3, tile({icon: 'books', tone: 'b', title: 'Set aside', text: 'The book is kept for Anna for 15 minutes, nobody else can buy it'})],
   [4, 3, tile({icon: 'arrow-u-up-left', tone: 'd', title: 'Refund', text: 'Money goes back to the card. Today a person does it by hand'})])
+
+stack('Three tools and one idea carry the module', {from: ['read']}, [
+  {name: 'Stripe', kind: 'tool', what: 'A service that charges bank cards and keeps their numbers.', here: 'Charges the card and gives the money back.', url: 'https://docs.stripe.com/payments', seen: '/v1/charges'},
+  {name: 'PostgreSQL', kind: 'tool', what: 'A database: tables, queries and locks.', here: 'Keeps the carts, the payments and the orders.', url: 'https://www.postgresql.org/about/', seen: 'CREATE TABLE'},
+  {name: 'Row lock', kind: 'approach', icon: 'lock', what: 'Whoever takes a row first makes the others wait.', here: 'A second click waits until the first one is done.', url: 'https://www.postgresql.org/docs/current/explicit-locking.html', seen: 'lockById'},
+  {name: 'Node.js', kind: 'tool', what: 'Runs a program on a server, outside the browser.', here: 'Runs the module and its tests, without any library.', url: 'https://nodejs.org/en/about', seen: 'package.json > node --test'},
+])
 
 page('The module is small: start with three files', {from: ['run'], proof: 'tests'},
   [4, 2, stat('files', '{files}', 'files of working code')],

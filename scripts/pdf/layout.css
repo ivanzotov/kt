@@ -86,6 +86,18 @@ td:first-child { color: var(--ink); font-weight: 600 }
 .bars i { display: block; height: 24px; border-radius: 4px; background: var(--tone) }
 .bars .with { color: var(--ink); font-weight: 600 }
 
+.tech { flex-direction: row; gap: 16px; padding-top: 15px; padding-bottom: 15px }
+.tech .in { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px }
+.tech header { display: flex; align-items: baseline; gap: 12px }
+.tech h2 { font-size: 22px; line-height: 28px; white-space: nowrap }
+.tech header small { font-size: 17px; line-height: 28px; color: var(--mute) }
+.tech .from { margin-left: auto; line-height: 28px }
+.tech p { font-size: 18px; line-height: 24px; color: var(--mute) }
+.tech p.here { color: var(--ink) }
+.tech .from.fresh { color: var(--accent); font-weight: 600 }
+.tech.tall { flex-direction: column; gap: 12px; padding: 23px }
+.tech.line { align-items: center; gap: 24px }
+.tech.tall p, .tech.line p { font-size: 20px; line-height: 28px }
 .judge { gap: 8px }
 .judge header { justify-content: space-between; margin-bottom: 8px }
 .judge .do { margin-top: auto; border-top: 1px solid var(--line); padding-top: 15px; display: grid; grid-template-columns: 28px 1fr; gap: 12px }

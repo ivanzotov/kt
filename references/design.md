@@ -67,6 +67,7 @@ Every PDF is built on one grid, from ready blocks. HTML is not accepted, and a b
 |---|---|
 | What the colours and marks mean | `legend` |
 | Words with one meaning | `glossary` |
+| What it is built with: tools, libraries, standards, approaches | `stack` |
 | How big it is | `size` |
 | Where to start reading | `firstFiles` |
 | One endpoint | `request` |
@@ -128,7 +129,9 @@ The check names the page and the block that break a rule. The options of every b
 ## Logos
 
 - Put the official logo next to every product or company that has one (PostgreSQL, Redis, Docker, GitHub): at every mention in diagrams, tables and titles, and at the first mention on the page in running text.
-- Take logos from the brand's site or simple-icons. Never draw or distort one. If you cannot find it, use the name alone.
+- Look for a logo in this order: simple-icons, another open set (devicon, gilbarbara logos), the project's own site or its organization on GitHub. A file goes to `logos/` in the work folder, SVG if there is one, and into `logos` of `project.json` as `"OAuth 2.0": "logos/oauth.svg"`. Ask the user before downloading a file, unless they already asked for logos.
+- Standards have logos too: OAuth, OpenID, JSON Web Tokens, OpenAPI, GraphQL.
+- Never draw or distort a logo, and never put the logo of one product on another. If there really is none, use an icon and give the reason in `noLogo`.
 
 ## Illustrations
 

@@ -2,6 +2,7 @@
 //   node .github/scripts/test_pdf.mjs <folder made by sample.sh>/pdf
 import fs from 'node:fs'
 import path from 'node:path'
+import {checkLinks, checkStack} from '../../scripts/pdf/claims.mjs'
 import {inspect} from '../../scripts/pdf/kt.mjs'
 
 const work = path.resolve(process.argv[2])
@@ -77,6 +78,15 @@ const cases = [
   ['two links with the same words', 'link', 'elsewhere the same words', 'pages.mjs', ...text('See [the page](#pay) and [the page](#ch2)')],
   ['parts that look the same', 'access', 'look the same', 'theme.css', '--b: #0f766e', '--b: #2a5ac4'],
   ['blocks read in another order', 'layout', 'is read after it', 'pages.mjs', "  [4, 2, stat('files', '{files}', 'files of working code')],\n", "  [8, 2, tile({icon: 'files', title: 'Files', text: 'The code', wide: true})],\n  [6, 2, tile({icon: 'files', title: 'Files', text: 'The code', wide: true})],\n", LAYOUT],
+  ['a technology without a logo', 'logo', 'has no logo', 'pages.mjs', "name: 'Stripe', kind", "name: 'Payhub', kind"],
+  ['a logo file that is missing', 'logo', 'no file logos/node.svg', 'project.json', '"nodedotjs"', '"logos/node.svg"'],
+  ['a technology the module does not use', 'claim', 'the module has no "kafka', 'pages.mjs', "seen: '/v1/charges'", "seen: 'kafka.send'"],
+  ['a technology another file does not name', 'claim', 'package.json has no', 'pages.mjs', 'package.json > node --test', 'package.json > express'],
+  ['a technology without a link', 'link', 'must be the https', 'pages.mjs', "url: 'https://docs.stripe.com/payments'", "url: 'docs.stripe.com'"],
+  ['an invented version', 'claim', 'version 99.1', 'pages.mjs', "name: 'Node.js',", "name: 'Node.js', version: '99.1',"],
+  ['a stack without ideas', 'stack', 'only tools and libraries', 'pages.mjs', "kind: 'approach', icon", "kind: 'tool', icon"],
+  ['a technology named twice', 'stack', 'twice', 'pages.mjs', "name: 'PostgreSQL', kind", "name: 'Stripe', kind"],
+  ['a stack of five', 'count', 'allowed 3, 4, 6, 8 or 9', 'pages.mjs', "  {name: 'Node.js',", "  {name: 'PostgreSQL', kind: 'tool', what: 'A database.', here: 'Keeps all the orders.', url: 'https://www.postgresql.org/', seen: 'CREATE TABLE'},\n  {name: 'Node.js',"],
   ['a pale colour', 'contrast', '--mute on --page', 'theme.css', '--mute: #626b7d', '--mute: #a6adba'],
   ['a layout rule in the theme', 'theme', 'may hold only', 'theme.css', ':root {', '.panel { padding: 3px }\n:root {'],
   ['a missing colour', 'theme', '--warn is missing', 'theme.css', '--warn: #92400e;', ''],
@@ -103,6 +113,20 @@ try {
     if (!problems.some((p) => p.id === id && p.text.includes(part))) fail(name, `expected [${id}] with "${part}"`, problems)
     restore()
   }
+
+  // Imports of every language, on a made-up project.
+  const code = {
+    'src/shop/A.java': 'import org.fast.db.Query;\nimport java.util.List;\nimport com.shop.pay.Card;\nimport static org.other.tool.Do.it;', 'src/com/shop/pay/Card.java': '',
+    'web/a.ts': "import x from 'left-lib/deep'\nimport y from './mine'\nimport fs from 'node:fs'\nimport z from '@team/kit/a'", 'web/package.json': '{"dependencies": {"left-lib": "1", "@team/kit": "2"}}',
+    'job/a.py': 'import os\nfrom web_kit import run\n', 'job/requirements.txt': 'web-kit==1.0', 'go.mod': 'module shop.dev/app', 'cmd/a.go': 'import (\n  "fmt"\n  "example.com/fast/log"\n  "shop.dev/app/pay"\n)',
+  }
+  const source = {files: Object.keys(code), scope: Object.keys(code), text: (f) => code[f]}, said = []
+  checkStack({source, project: {notInStack: {'org.other.tool': 'only for tests'}}, used: {stack: [{name: 'Idea', kind: 'approach', seen: 'x > nothing'}]}, say: (id, text) => said.push({id, text})})
+  const got = said.map((x) => x.text.match(/imports (\S+),/)?.[1] ?? x.text).sort().join(' '), want = '@team/kit example.com/fast/log left-lib org.fast.db web_kit'
+  if (got !== want) fail('a library the stack does not show', `expected ${want}, got ${got}`)
+  const gone = []
+  await checkLinks(new Map([['https://no-such-site.invalid/', 'Nothing']]), (id, text) => gone.push({id, text}))
+  if (!gone.length) fail('a link to a site that does not exist', '')
 } finally { restore() }
-console.log(`${cases.length} planted mistakes, ${wrong} not caught`)
+console.log(`${cases.length + 2} planted mistakes, ${wrong} not caught`)
 process.exit(wrong ? 1 : 0)

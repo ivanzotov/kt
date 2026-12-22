@@ -3,12 +3,12 @@
 // Every ready page is called as: name('Title', {from, proof, id, sub}, {its data}).
 
 /** Topics the strict check wants to see made by a ready page, or explained in ownDesign of project.json. */
-export const EXPECTED = ['legend', 'glossary', 'size', 'firstFiles', 'assessment', 'questions', 'request', 'operations', 'whatIf', 'failure', 'complaints', 'walkthrough', 'priorities']
+export const EXPECTED = ['legend', 'glossary', 'stack', 'size', 'firstFiles', 'assessment', 'questions', 'request', 'operations', 'whatIf', 'failure', 'complaints', 'walkthrough', 'priorities']
 
 const NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'].map((n) => 'number-circle-' + n)
 
-export function makePatterns({blocks, words, project, take, count, problem, pages, claims}) {
-  const {page, tile, list, panel, note, table, matrix, key, stat, bars, steps, code, example, notes, endpoint, judge, ask} = blocks
+export function makePatterns({blocks, words, project, take, count, problem, pages, claims, used}) {
+  const {page, tile, list, panel, note, table, matrix, key, stat, bars, steps, tech, code, example, notes, endpoint, judge, ask} = blocks
   const parts = project.parts ?? {}
   const remark = (n) => n ? [[12, 1, note(...[].concat(n))]] : []
   /** [[icon, title, text, tone], ...] */
@@ -32,6 +32,15 @@ export function makePatterns({blocks, words, project, take, count, problem, page
 
     /** Words with one meaning. head: [word, meaning], words: [[icon, word, meaning], ...] 5-8 */
     glossary: ready('glossary', ['head', 'words'], [], (d) => [[12, 6, table(d.head, count('glossary', d.words, 5, 8, 'words').map(([icon, word, meaning]) => [[icon, word], meaning]), [22, 78])]]),
+
+    /** What it is built with: tools, libraries, and also the standards and approaches. 3, 4, 6, 8 or 9 items as in tech().
+        More of them make a second page, for example standards and tools first, libraries after. */
+    stack: ready('stack', null, [], (d) => {
+      const size = {3: [12, 2], 4: [6, 3], 6: [4, 3], 8: [3, 3], 9: [4, 2]}[d?.length]
+      if (!size) problem('count', `stack: ${d?.length ?? 0} items, allowed 3, 4, 6, 8 or 9`)
+      used.stack = [...(used.stack ?? []), ...(Array.isArray(d) ? d : [])]
+      return (Array.isArray(d) ? d : []).map((x) => [...(size ?? [4, 3]), tech(x)])
+    }),
 
     /** How big it is. stats: four [icon, '{fact}', text, tone]; bars: {title, items} as in bars(); note: [icon, text] */
     size: ready('size', ['stats', 'bars', 'note'], [], (d) => [
