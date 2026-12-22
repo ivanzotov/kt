@@ -1,8 +1,8 @@
-// Ready pages for the topics that every PDF has. The arrangement, the icons and the headings are fixed here,
+// Ready pages for the topics that every document has. The arrangement, the icons and the headings are fixed here,
 // the content comes from pages.mjs. Everything else is built freely from the blocks of kit.mjs.
 // Every ready page is called as: name('Title', {from, proof, id, sub}, {its data}).
 
-/** The short PDF: what it needs, as ready pages or kinds of blocks, and why. */
+/** The short document: what it needs, as ready pages or kinds of blocks, and why. */
 export const SHORT = [
   [['map'], 'who talks to whom'], [['tree'], 'where the files are'], [['sequence', 'steps'], 'the main path in order'], [['code'], 'the one function to know'],
   [['failure', 'complaints', 'whatIf'], 'what breaks and what to do'], [['ask'], 'three questions'],
@@ -21,7 +21,7 @@ export function makePatterns({blocks, words, project, take, count, problem, page
   const rows = (what, items, least, most, t) => list(count(what, items, least, most, 'items').map(([icon, title, text, own]) => [icon, {title, text}, own ?? t]), {tone: t, even: true})
   const ready = (name, needed, optional, build) => (title, options, data) => {
     const d = Array.isArray(needed) ? take(name, data, needed, optional) : data
-    // Reference pages have the same title in every PDF, so that the contents read like contents.
+    // Reference pages have the same title in every document, so that the contents read like contents.
     let usual = words.titles?.[name]
     const chapter = pages.filter((p) => p.kind === 'opener').length
     if (usual && chapter && ['questions', 'assessment'].includes(name)) usual += `. ${words.chapter} ${chapter}`
@@ -45,13 +45,13 @@ export function makePatterns({blocks, words, project, take, count, problem, page
       [4, d.note ? 5 : 6, panel({icon: 'fingerprint', tone: 'none', title: words.origins}, rows('legend origins', Object.entries(d.origins ?? {}).map(([name, text]) => [{run: 'flask', read: 'code', doc: 'file-text', plan: 'flag', idea: 'lightbulb'}[name] ?? name, (words[name] ?? name).replace(/^./u, (c) => c.toUpperCase()), text]), 3, 5, 'none'))],
       ...remark(d.note)]),
 
-    /** The whole module on one page, the first one of the short PDF. Six texts: purpose, flow (how it works), start (where to read first),
+    /** The whole module on one page, the first one of the short document. Six texts: purpose, flow (how it works), start (where to read first),
         sure (what is guaranteed), breaks (the known problem), before (what to know before a change). Titles and icons are fixed. */
     essentials: ready('essentials', ['purpose', 'flow', 'start', 'sure', 'breaks', 'before'], [], (d) => [['purpose', 'compass'], ['flow', 'path'], ['start', 'folder-open'], ['sure', 'shield-check', 'good'], ['breaks', 'warning', 'bad'], ['before', 'wrench', 'warn']]
       .map(([k, icon, tone = 'none']) => [4, 3, tile({icon, tone, title: words[k] ?? k, text: d[k], ...(k === 'start' && {small: `[${words.where}](#tree)`})})])),
 
     /** The made-up example, introduced before its first use. who: 2-4 {icon, title, text}, every name from example of project.json;
-        story: 3-5 steps, what happens to them in this PDF. */
+        story: 3-5 steps, what happens to them in this document. */
     meet: ready('meet', ['who', 'story'], [], (d) => { const who = count('meet', d.who, 2, 4, 'people and things'); return [...who.map((x) => [12 / Math.max(2, Math.min(4, who.length)), 3, tile({tone: 'none', ...x})]), [12, 3, steps(d.story)]] }),
 
     /** Words with one meaning. head: [word, meaning], words: [[icon, word, meaning], ...] 5-8 */

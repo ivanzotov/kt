@@ -83,7 +83,16 @@
   "where": "Where it is in the code",
   "startHere": "read first",
   "namedHere": "described in this document",
-  "moreFiles": "{n} more"
+  "moreFiles": "{n} more",
+  "next": "Next",
+  "back": "Previous",
+  "search": "Search all pages",
+  "noMatch": "Nothing found",
+  "show": "Show the answer",
+  "blocked": "This preview does not open other sites. Copy the address:",
+  "hide": "Back to the question",
+  "tabShort": "Short",
+  "tabFull": "Full"
  },
  "ru": {
   "contents": "Содержание",
@@ -169,6 +178,15 @@
   "where": "Где это в коде",
   "startHere": "читать в первую очередь",
   "namedHere": "описаны в этом документе",
-  "moreFiles": "ещё файлов: {n}"
+  "moreFiles": "ещё файлов: {n}",
+  "next": "Дальше",
+  "back": "Назад",
+  "search": "Поиск по всем страницам",
+  "noMatch": "Ничего не найдено",
+  "show": "Показать ответ",
+  "blocked": "Здесь ссылки на другие сайты не открываются. Скопируйте адрес:",
+  "hide": "Вернуться к вопросу",
+  "tabShort": "Кратко",
+  "tabFull": "Полностью"
  }
 }

@@ -1,6 +1,6 @@
 # Design reference
 
-Rules for the PDF. The video shares Basics, Skills, Icons, Diagrams, Logos and Illustrations; its sizes and layout are in [video.md](video.md).
+Rules for the HTML document and the PDF. The video shares Basics, Skills, Icons, Diagrams, Logos and Illustrations; its sizes and layout are in [video.md](video.md).
 
 Contents: [Basics](#basics) · [Skills](#skills) · [Icons](#icons) · [Grid and composition](#grid-and-composition) · [Diagrams](#diagrams) · [Code](#code) · [Endpoints](#endpoints) · [Logos](#logos) · [Illustrations](#illustrations)
 
@@ -8,7 +8,7 @@ Contents: [Basics](#basics) · [Skills](#skills) · [Icons](#icons) · [Grid and
 
 - Take the look from the project, as described under "The project's style" in [SKILL.md](../SKILL.md).
 - One page carries one idea, and the title states it.
-- Each part of the module has its own colour, the same throughout the PDF.
+- Each part of the module has its own colour, the same throughout the document.
 - Prefer infographics to lists: system map, sequence, states, table relations, timeline, matrix, bars drawn to scale.
 - Screenshots are real and use demo data. Crop only along the edge of a row or block, never through text or a button.
 - Links in running text are underlined. In the footer, contents and index the place itself shows that they are links.
@@ -33,9 +33,9 @@ Each skill has its own job:
 
 ## Icons
 
-- Use **Phosphor Icons** (phosphoricons.com, MIT licence) for the whole PDF or video, even if the project has no icons or uses another set. The only exception is a company design system that prescribes its own icon set.
+- Use **Phosphor Icons** (phosphoricons.com, MIT licence) for the whole document or video, even if the project has no icons or uses another set. The only exception is a company design system that prescribes its own icon set.
 - Weight: `regular` everywhere. `fill` only for the state of a step (done, failed), `bold` only for small check marks.
-- **The set is fixed**: `<skill>/scripts/pdf/icons.json` lists every allowed icon with its one meaning. Choose by meaning, also in a video. The PDF check refuses any other.
+- **The set is fixed**: `<skill>/scripts/pdf/icons.json` lists every allowed icon with its one meaning. Choose by meaning, also in a video. The check refuses any other.
 - **The icon follows the title**, not the text below: the reader sees the two together. Write `null` (or leave `icon` out), and the skill chooses: the icon of the part, the logo of a brand in the title, the icon of the first telling word, or for a class the icon of its ending (`...Repository` a database, `...Test` a test). Name an icon yourself only when you have a better one. The check then compares it with the title. If a title has no telling word, the title is usually the problem.
 - A thing that only this project has (a book, a parcel) goes to `icons` in `project.json` with its meaning.
 - **Each part of the module** gets its icon and colour once, in `parts` of `project.json`. The check refuses another one next to its name.
@@ -43,7 +43,7 @@ Each skill has its own job:
 
 ## Grid and composition
 
-Every PDF is built on one grid, from ready blocks. HTML is not accepted, and a block takes only the sizes it is made for.
+Every document is built on one grid, from ready blocks. HTML is not accepted, and a block takes only the sizes it is made for.
 
 **The grid.** The page is 1536×864 with margins of 72. The content area always starts at 168 and has **12 columns and 6 rows**, 72 modules, all gaps 24. A block takes whole modules, and the blocks of a page fill all 72:
 
@@ -62,12 +62,12 @@ Every PDF is built on one grid, from ready blocks. HTML is not accepted, and a b
 
 **Type**, size/line height, nothing in between: 104/104 cover, 56/60 chapter, 40/48 title and numbers, 24/32 heading, 20/28 text, 17/24 captions, 16/24 code.
 
-**Ready pages** come first. The topics that every PDF has are arranged once and for all in `<skill>/scripts/pdf/patterns.mjs`. You give the content, and the blocks, sizes, icons and headings are set:
+**Ready pages** come first. The topics that every document has are arranged once and for all in `<skill>/scripts/pdf/patterns.mjs`. You give the content, and the blocks, sizes, icons and headings are set:
 
 | Topic | Ready page |
 |---|---|
 | What the colours and marks mean | `legend` |
-| The whole module in six sentences, first page of the short PDF | `essentials` |
+| The whole module in six sentences, first page of the short version | `essentials` |
 | The made-up people and things, before their first use | `meet` |
 | The folders and files of the module, right after its size | `tree` |
 | Words with one meaning | `glossary` |
@@ -111,7 +111,7 @@ The check names the page and the block that break a rule. The options of every b
 ## Diagrams
 
 - For the order of actions between systems use a sequence diagram: time runs down, each system has its own vertical line.
-- In the PDF use `map` and `sequence`: their blocks stand on the page grid. For another type of diagram, draw an SVG with the `viewBox` of its block and show it with `drawing`.
+- In the document use `map` and `sequence`: their blocks stand on the page grid. For another type of diagram, draw an SVG with the `viewBox` of its block and show it with `drawing`.
 - Up to 9 blocks and 12 arrows. Beyond that, split into an overview and a detail diagram.
 - Arrows are straight or right-angled, each with its own point on the block's edge. The label sits beside the line, not on it. Lines do not pass behind blocks.
 - Calls are solid lines, responses and events are dashed. Only the main result gets a bright colour.
@@ -127,7 +127,7 @@ The check names the page and the block that break a rule. The options of every b
 
 ## Endpoints
 
-- One Swagger-like component for the whole PDF: a coloured method badge (GET blue, POST green, PUT and PATCH orange, DELETE red), a monospaced path, what it does and when it is called. Group by meaning.
+- One Swagger-like component for the whole document: a coloured method badge (GET blue, POST green, PUT and PATCH orange, DELETE red), a monospaced path, what it does and when it is called. Group by meaning.
 - Main endpoints get their own page: request, response, error codes explained in human words, who has access. If the response depends on the role, show what is missing from it and why.
 
 ## Logos
@@ -153,7 +153,7 @@ The sizes are fixed in the engine, and `theme.css` gives only the two fonts and 
 
 Three weights: 500 for code, 600 for labels, 650 for titles. Nothing is smaller than 16 px.
 
-**The fonts** come as files: a package like `@fontsource-variable/inter` imported in `theme.css`, or `@font-face` with a file of the work folder. A font of the computer is refused, because another computer would make another PDF. The text font needs a bold face (a variable font has one) and the letters of the PDF's language.
+**The fonts** come as files: a package like `@fontsource-variable/inter` imported in `theme.css`, or `@font-face` with a file of the work folder. A font of the computer is refused, because another computer would make another document. The text font needs a bold face (a variable font has one) and the letters of the document's language.
 
 **A script sets the small things**, so type plain characters:
 
@@ -202,7 +202,7 @@ Names: `--accent` for highlights, `--a` to `--d` for the parts, `--good`, `--war
 
 - The cover and every chapter opener have a vector isometric illustration (SVG, no perspective) made with isometric-drawing.
 - Show the chapter's idea through familiar objects: a cabinet with sections, a safe, a conveyor with letters, a card index, a laptop. Each object stands for a real part of the system, connected the way the code connects them.
-- The background of the page, thin grey lines of one weight, light grey faces. Only the module's parts have colour, the same as in the rest of the PDF.
+- The background of the page, thin grey lines of one weight, light grey faces. Only the module's parts have colour, the same as in the rest of the document.
 - Write colours as names of [the palette](#colours): `var(--a)` for the lines of a part, `var(--a1)` to `var(--a3)` for its faces, `var(--g1)` to `var(--g5)` for grey faces and lines. A logo inside a picture stands in `<g data-logo="Stripe">` and keeps its own colours.
 - Give objects the details of real things: handles, hinges, buttons, slots, screws. The main object is the most detailed.
 - An object means the same thing in every chapter. Angle, line weight and scale stay the same too.

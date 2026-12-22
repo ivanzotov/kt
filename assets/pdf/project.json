@@ -3,6 +3,7 @@
   "footer": "Sample book shop",
   "author": "Sample team",
   "language": "en",
+  "formats": ["html"],
   "versions": ["full", "short"],
   "repo": "../shop",
   "scope": ["src", "db"],

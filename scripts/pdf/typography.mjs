@@ -48,7 +48,7 @@ export function checkFonts({work, fonts, language, say}) {
   const all = faces(work)
   fonts.forEach((family, i) => {
     const name = i ? '--mono' : '--font', own = all.filter((f) => f.family.toLowerCase() === family.toLowerCase())
-    if (!own.length) return say('theme', `theme.css: ${name} names "${family}", but no @font-face gives it a file. A font of this computer makes another PDF on every computer: install the font package and import it, or add @font-face with the file`)
+    if (!own.length) return say('theme', `theme.css: ${name} names "${family}", but no @font-face gives it a file. A font of this computer makes another document on every computer: install the font package and import it, or add @font-face with the file`)
     const has = (weight) => own.some((f) => f.from <= weight && weight <= f.to)
     if (!has(400) && !has(500)) say('theme', `theme.css: "${family}" has no regular face (weight 400 or 500)`)
     if (!i && !has(600) && !has(650) && !has(700)) say('theme', `theme.css: "${family}" has no bold face, so the browser would fake the titles. Import weight 600 or 700 as well, or take the variable font`)

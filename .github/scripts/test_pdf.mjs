@@ -13,7 +13,8 @@ import {iconsFor} from '../../scripts/pdf/signs.mjs'
 import {columns, treeRows} from '../../scripts/pdf/tree.mjs'
 import {crossings} from '../../scripts/pdf/logic.mjs'
 import {takeAnswers, unread, writeList} from '../../scripts/pdf/voice.mjs'
-import {inspect, next} from '../../scripts/pdf/kt.mjs'
+import {makeReader} from '../../scripts/pdf/reader.mjs'
+import {inspect, next, python, tryHtml} from '../../scripts/pdf/kt.mjs'
 
 const work = path.resolve(process.argv[2])
 const [part_, parts] = (process.argv[3] ?? '1/1').split('/').map(Number)
@@ -21,6 +22,8 @@ const files = Object.fromEntries(['pages.mjs', 'short.mjs', 'project.json', 'the
 const tile = "title: 'Order', text: 'A paid cart that never changes again. Table `orders`'"
 const text = (words) => [tile, `title: 'Order', text: '${words}'`]
 const LAYOUT = true
+/** The larger checks are spread over the parts. */
+const turn = (n) => (n - 1) % parts === part_ - 1
 
 // [what is broken, id of the problem, part of its text, file, old, new, needs the browser, mode]
 const cases = [
@@ -122,14 +125,14 @@ const cases = [
   ['a title of two lines', 'layout', 'does not fit on one line', 'pages.mjs', "'Who changes which table'", "'Who changes which table " + 'and why it matters so much '.repeat(3) + "'", LAYOUT],
   ['only one chapter of seven', 'chapters', 'seven are needed', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
   ['a sample left inside', 'unfinished', 'text of the sample', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
-  ['a short PDF without the main path', 'short', 'the main path in order', 'short.mjs', "reuse('path')", '', false, 'build'],
-  ['a short PDF that is too short', 'short', 'has 9 pages', 'short.mjs', "reuse('map')\nreuse('words')\nreuse('stack')\nreuse('tree')\nreuse('path')\n", '', false, 'build'],
-  ['a short PDF without the main thing first', 'short', 'must be essentials', 'short.mjs', "essentials(null, {from: ['read']}, {", "reuse('map')\nessentials(null, {from: ['read']}, {", false, 'build'],
-  ['a page twice in the short PDF', 'short', 'two pages have the title', 'short.mjs', "reuse('words')", "reuse('words')\nreuse('words')", false, 'build'],
-  ['a sample left in the short PDF', 'unfinished', 'still in short.mjs', 'short.mjs', '// SAMPLE', '// sample', false, 'build'],
-  ['a page the full PDF does not have', 'short', 'no page with this id', 'short.mjs', "reuse('path')", "reuse('road')"],
-  ['a chapter in the short PDF', 'short', 'has no chapters', 'short.mjs', 'export default ({cover, essentials, questions, reuse}) => {', "export default (k) => {\nconst {cover, essentials, questions} = k, reuse = (id) => id === 'map' ? k.chapter({title: 'One', idea: 'One thing.', icon: 'compass', art: 'art/shop.svg', goals: ['a', 'b', 'c']}) : k.reuse(id)"],
-  ['a word the short PDF does not explain', 'terms', 'Refund', 'short.mjs', "reuse('words')\n", ''],
+  ['a short version without the main path', 'short', 'the main path in order', 'short.mjs', "reuse('path')", '', false, 'build'],
+  ['a short version that is too short', 'short', 'has 9 pages', 'short.mjs', "reuse('map')\nreuse('words')\nreuse('stack')\nreuse('tree')\nreuse('path')\n", '', false, 'build'],
+  ['a short version without the main thing first', 'short', 'must be essentials', 'short.mjs', "essentials(null, {from: ['read']}, {", "reuse('map')\nessentials(null, {from: ['read']}, {", false, 'build'],
+  ['a page twice in the short version', 'short', 'two pages have the title', 'short.mjs', "reuse('words')", "reuse('words')\nreuse('words')", false, 'build'],
+  ['a sample left in the short version', 'unfinished', 'still in short.mjs', 'short.mjs', '// SAMPLE', '// sample', false, 'build'],
+  ['a page the full version does not have', 'short', 'no page with this id', 'short.mjs', "reuse('path')", "reuse('road')"],
+  ['a chapter in the short version', 'short', 'has no chapters', 'short.mjs', 'export default ({cover, essentials, questions, reuse}) => {', "export default (k) => {\nconst {cover, essentials, questions} = k, reuse = (id) => id === 'map' ? k.chapter({title: 'One', idea: 'One thing.', icon: 'compass', art: 'art/shop.svg', goals: ['a', 'b', 'c']}) : k.reuse(id)"],
+  ['a word the short version does not explain', 'terms', 'Refund', 'short.mjs', "reuse('words')\n", ''],
   ['five thoughts instead of six', 'options', '"sure" is missing', 'short.mjs', "sure: '", "shure: '"],
   ['a person nobody introduced', 'example', 'made-up person nobody introduced', 'pages.mjs', ...text('The cart that Maria has paid for')],
   ['a person before the introduction', 'example', 'appears before', 'pages.mjs', "'chooses a book'", "'Anna chooses a book'"],
@@ -148,7 +151,7 @@ const cases = [
   ['a title no icon fits', 'icon', 'no icon fits the title', 'pages.mjs', "icon: 'receipt', tone: 'none', title: 'Order'", "tone: 'none', title: 'Umbrella'"],
   ['a folder nobody explains', 'tree', 'what the folder "db" holds', 'pages.mjs', ", db: 'the tables'", ''],
   ['a folder that does not exist', 'tree', 'there is no folder "sql"', 'pages.mjs', "db: 'the tables'", "db: 'the tables', sql: 'the tables'"],
-  ['a short PDF without the tree', 'short', 'where the files are', 'short.mjs', "reuse('tree')\n", '', false, 'build'],
+  ['a short version without the tree', 'short', 'where the files are', 'short.mjs', "reuse('tree')\n", '', false, 'build'],
   ['code before the tree', 'logic', 'where the files are before a file is named', 'short.mjs', "reuse('tree')\nreuse('path')\nreuse('code')", "reuse('path')\nreuse('code')\nreuse('tree')", false, 'build'],
   ['a map without a part', 'logic', 'leaves out "Stock"', 'pages.mjs', "icon: 'books', tone: 'b', title: 'Stock', text", "icon: 'archive', tone: 'none', title: 'Shelf', text"],
   ['an answer to somebody who did not ask', 'logic', 'never asked', 'pages.mjs', "['pay', 'web', 'order 1042', 'back', 'c']", "['db', 'web', 'order 1042', 'back', 'c']"],
@@ -160,6 +163,7 @@ const cases = [
   ['icons glued together', 'layout', 'look glued together', 'pages.mjs', "    [null, '`RefundService`: refunds', '{refund_lines}', 'a', '{refund_lines} lines'],\n", ['one', 'two', 'three', 'four', 'five'].map((n) => `    ['number-circle-${n}', 'Refunds ${n}', '{refund_lines}', 'a', '{refund_lines} lines'],\n`).join(''), LAYOUT],
   ['words over an arrow', 'layout', 'cover an arrow', 'pages.mjs', "tone: 'a', back: true, shift: 10}", "tone: 'a', back: true, shift: 10, text: 'paid'}", LAYOUT],
   ['texts nobody else has read', 'read', 'second pair of eyes', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
+  ['an unknown format', 'settings', 'formats is', 'project.json', '"formats": ["html"]', '"formats": ["web"]'],
   ['an unknown version', 'settings', 'versions is', 'project.json', '["full", "short"]', '["full", "brief"]'],
   ['a version nobody asked for', 'settings', 'has no "short"', 'project.json', '["full", "short"]', '["full"]', false, 'check', true],
   ['a file nobody mentions', 'coverage', 'never mentions db/schema.sql', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
@@ -173,16 +177,16 @@ try {
   if (clean.problems.length) fail('the untouched sample must be clean', '', clean.problems)
   const brief = await inspect(work, 'check', {short: true})
   if (brief.problems.length) fail('the untouched short sample must be clean', '', brief.problems)
-  // One version alone, and a link to a page that stayed in the full PDF.
+  // One version alone, and a link to a page that stayed in the full version.
   const put = (f, ...pairs) => fs.writeFileSync(path.join(work, f), pairs.reduce((s, [a, b]) => { if (!s.includes(a)) fail('the sample has changed', a); return s.replace(a, b) }, files[f]))
   put('project.json', ['["full", "short"]', '["full"]'])
   fs.rmSync(path.join(work, 'short.mjs'))
   const alone = await inspect(work, 'check', {browser: false})
-  if (alone.problems.length) fail('only the full PDF', '', alone.problems)
+  if (alone.problems.length) fail('only the full version', '', alone.problems)
   restore()
   put('pages.mjs', ['The lock is held until', 'See [the pay page](#pay). The lock is held until'])
   const far = await inspect(work, 'check', {browser: false, short: true})
-  if (!fs.existsSync(path.join(work, 'short.mjs')) || far.problems.some((x) => x.id === 'link')) fail('a link to a page of the full PDF', '', far.problems)
+  if (!fs.existsSync(path.join(work, 'short.mjs')) || far.problems.some((x) => x.id === 'link')) fail('a link to a page of the full version', '', far.problems)
   restore()
   for (const [name, id, part, file, old, fresh, browser = false, mode = 'check', short = file === 'short.mjs'] of cases.filter((_, i) => i % parts === part_ - 1)) {
     const body = files[file].replace(old, old instanceof RegExp ? fresh : () => fresh)
@@ -194,7 +198,7 @@ try {
   }
 
   // The survey reads the usual ways to write an endpoint and a table, on a made-up project.
-  if (part_ === 1) {
+  if (turn(1)) {
     const made = {
       'api/A.java': '@RestController\n@RequestMapping("${api.prefix:/api}/v1/orders")\npublic class A {\n  @GetMapping("/{id:" + ID + "}") void a() {}\n  @PostMapping void b() {}\n  void q() { dsl.selectFrom(ORDERS_).fetch(); }\n}',
       'api/b.controller.ts': "@Controller('carts')\nexport class B {\n  @Get(':id') a() {}\n  @Delete() b() {}\n}", 'api/c.js': "router.put('/books/:id', save)\nconst t = {'PATCH /books': fix}",
@@ -210,7 +214,7 @@ try {
     checkSurvey({found: got, project: {leaveOut: {'GET /health': 'only for the load balancer'}}, say: (id, text) => said.push({id, text}),
       shown: 'GET /v1/orders/{orderId} POST /api/v1/orders GET /carts/{id} DELETE  /carts PUT /books/{id} PATCH /books POST /paid orders letters'})
     const lost = said.map((x) => x.text.match(/endpoint (\S+ \S+)|but the code has (\S+ \S+)/)?.slice(1).find(Boolean)).sort().join(', ')
-    if (lost !== 'GET /paid, GET /paid, POST /pay') fail('endpoints the PDF forgot or changed', `got ${lost}`, said)
+    if (lost !== 'GET /paid, GET /paid, POST /pay') fail('endpoints the document forgot or changed', `got ${lost}`, said)
 
     // Typography: the quotes and the dash of the language, and a font that cannot write it.
     if (typograph('"x" - y...', 'ru') !== '«x»\u00a0— y…' || typograph("it's \"x\" - 5 files", 'en') !== 'it’s “x”\u00a0– 5\u00a0files') fail('typewriter quotes and dashes', typograph('"x" - y...', 'ru') + ' | ' + typograph("it's \"x\" - 5 files", 'en'))
@@ -228,15 +232,15 @@ try {
     // The placeholder look comes first, the wrong name is counted for the step after it.
     if (wrong.step !== 1 || !wrong.text.includes('make it true (1)')) fail('the guide after a wrong name', wrong.text)
     restore()
-    const kept = path.join(work, 'out/result.pdf')
+    const kept = path.join(work, 'out/result.html')
     fs.writeFileSync(kept, 'made before')
     await next(work)
-    if (!fs.existsSync(kept)) fail('the guide must not remove a finished PDF', '')
+    if (!fs.existsSync(kept)) fail('the guide must not remove a finished document', '')
     fs.rmSync(kept, {force: true})
   }
 
   // Reading: every text needs an answer, a new wording goes into the pages, and what was read stays read.
-  if (part_ === 2) {
+  if (turn(2)) {
     const seen = await inspect(work, 'check', {browser: false}), first = writeList({work, pages: seen.pages}), list = JSON.parse(fs.readFileSync(path.join(work, 'out/read-list.json'), 'utf8'))
     const ok = Object.fromEntries(list.map((_, i) => [i + 1, 'ok'])), at = list.findIndex((x) => x.startsWith('A paid cart that'))
     if (!takeAnswers({work, answers: {1: 'ok'}}).problems[0]?.includes('no answer for')) fail('texts without an answer', '')
@@ -251,8 +255,43 @@ try {
     if (crossings(lines).length !== 2) fail('arrows that cross', JSON.stringify(crossings(lines)))
   }
 
+  // The HTML document: the sample works everywhere, and every kind of damage is found.
+  if (turn(4)) {
+    const seen = [await inspect(work, 'check', {short: true, keep: true}), await inspect(work, 'check', {keep: true})], out = path.join(work, 'out')
+    const pack = (given) => {
+      const files = ['test-given.json', 'test-made.json'].map((x) => path.join(out, x))
+      fs.writeFileSync(files[0], JSON.stringify(given))
+      const done = python('pack.py', ...files)
+      if (!done.ok) throw new Error(done.text)
+      return JSON.parse(fs.readFileSync(files[1], 'utf8'))
+    }
+    const {project, colors} = seen[0], make = (change = (x) => x) => makeReader({versions: seen.map((x) => change(x.view)), project, colors, work, pack})
+    const made = make(), clean = [...made.problems, ...await tryHtml(out, made)]
+    if (clean.length) fail('the HTML of the sample must be clean', clean.join('\n  '))
+    if (/(?:src|href)="(?!#|https:|data:)/.test(made.html) || /url\((?!data:|#|&quot;#|"#)/.test(made.html)) fail('the HTML needs another file', made.html.match(/.{40}url\((?!data:|#|&quot;#|"#).{40}/)?.[0] ?? '')
+    if (!make((v) => ({...v, dom: v.dom.replace('</h1>', ' \u4e2d</h1>')})).problems[0]?.includes('no letters for: \u4e2d')) fail('a letter the font does not have', '')
+    // Each damage: what to change in the finished document, and what must be said about it.
+    const damage = [
+      ['a page without its address', 'leads nowhere', (s) => s.replace('id="map"', 'id="mop"')],
+      ['a picture from another site', 'the preview blocks', (s) => s.replace('</h1>', '<img alt="" src="https://example.com/a.png"></h1>')],
+      ['handlers that do not run', 'does not lead to it', (s) => s.replace('onclick="', 'data-off="').replace('onkeydown="', 'data-off2="')],
+      ['a broken script', 'a script fails', (s) => s.replace('onclick="', 'onclick="nothing_here(); ')],
+      ['a page wider than the window', 'stick out', (s) => s.replace('.fit { --w', '.fit { min-width: 1600px; --w')],
+      ['an answer without room', 'too long for its place', (s) => s.replace(/(<details class="told">[\s\S]*?<b>)/, '$1' + 'A very long answer. '.repeat(60))],
+      ['a search that finds nothing', 'the search does not', (s) => s.replace('oninput="', 'data-off3="')],
+      ['small letters from the bar', 'text of 15px', (s) => s.replace('.fit section { font: 20px/28px var(--font);', '.fit section {')],
+      ['two things with one name', 'the same id', (s) => s.replace('<div class="away"', '<i id="map"></i><div class="away"')],
+    ]
+    for (const [name, part, change] of damage) {
+      const bad = {html: change(made.html), inner: change(made.inner)}
+      if (bad.inner === made.inner) { fail(name, 'nothing was changed'); continue }
+      const said = await tryHtml(out, bad)
+      if (!said.some((x) => x.includes(part))) fail(`HTML: ${name}`, `expected "${part}", got ${said.slice(0, 3).join(' | ') || 'nothing'}`)
+    }
+  }
+
   // The tree: every folder stays, quiet files are counted when there is no room, and both columns fit.
-  if (part_ === 3) {
+  if (turn(3)) {
     const many = [...Array(40)].map((_, i) => `m/a/File${String(i).padStart(2, '0')}.java`).concat(['m/b/deep/Main.java', 'm/Top.java']), {root, rows} = treeRows({files: many, start: {Main: 'a'}, named: new Set(['File39'])})
     const cols = columns(rows), rest = rows.filter((x) => x.kind === 'rest').reduce((n, x) => n + x.count, 0), shown = rows.filter((x) => x.kind === 'file').length
     if (root !== 'm' || rest + shown !== many.length || cols.some((c) => c.length > 16) || rows.filter((x) => x.kind === 'folder').length !== 4 || !rows.some((x) => x.name === 'File39.java') || rows.find((x) => x.name === 'Main.java')?.tone !== 'a') fail('the tree of a big module', JSON.stringify({root, rest, shown, cols: cols.map((c) => c.length)}))
@@ -261,7 +300,7 @@ try {
   }
 
   // The palette keeps its promises for any brand colour, on light and dark pages.
-  if (part_ === 1) for (const page of [undefined, '#faf8f3', '#0f1115']) for (let h = 0; h < 216; h++) {
+  if (turn(1)) for (const page of [undefined, '#faf8f3', '#0f1115']) for (let h = 0; h < 216; h++) {
     const brand = '#' + [h % 6, Math.floor(h / 6) % 6, Math.floor(h / 36)].map((v) => (v * 51).toString(16).padStart(2, '0')).join(''), found = []
     const p = palette({brand, page}, (text) => found.push({id: 'colors', text}))
     checkPalette(p, ['a', 'b', 'c', 'd'], (id, text) => found.push({id, text}))
@@ -283,5 +322,5 @@ try {
   await checkLinks(new Map([['https://no-such-site.invalid/', 'Nothing']]), (id, text) => gone.push({id, text}))
   if (!gone.length) fail('a link to a site that does not exist', '')
 } finally { restore() }
-console.log(`Part ${part_} of ${parts}, ${cases.length + 16} planted mistakes in all, ${wrong} not caught`)
+console.log(`Part ${part_} of ${parts}, ${cases.length + 28} planted mistakes in all, ${wrong} not caught`)
 process.exit(wrong ? 1 : 0)

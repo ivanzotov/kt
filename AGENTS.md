@@ -6,7 +6,7 @@ This repository is one agent skill. The root is the skill folder: whoever instal
 |---|---|
 | `SKILL.md` | The entry point. Loaded whenever the skill runs, so only what both formats need |
 | `references/` | Read only for the format that was asked for |
-| `scripts/pdf/` | The PDF engine, run from the skill folder and never copied: `kt.mjs` the commands, `kit.mjs` the blocks, `patterns.mjs` the ready pages, `icons.json` the icons, `colors.mjs` the palette, `typography.mjs` the scale, the fonts and the small typography, `survey.mjs` what a script finds in the code, `logic.mjs` what can be proved about a page, `signs.mjs` which icon fits a title, `tree.mjs` the files of the module, `voice.mjs` the example and the reading, `words.json` the fixed words and titles, `facts.mjs` code, numbers and proofs, `claims.mjs` arrows, tables and evidence, `wording.json` officialese, `rules.mjs` text and completeness, `audit.js` layout, `finish_pdf.py` navigation |
+| `scripts/pdf/` | The engine of the HTML document and the PDF, run from the skill folder and never copied: `kt.mjs` the commands, `kit.mjs` the blocks, `patterns.mjs` the ready pages, `icons.json` the icons, `colors.mjs` the palette, `typography.mjs` the scale, the fonts and the small typography, `survey.mjs` what a script finds in the code, `logic.mjs` what can be proved about a page, `signs.mjs` which icon fits a title, `tree.mjs` the files of the module, `voice.mjs` the example and the reading, `words.json` the fixed words and titles, `facts.mjs` code, numbers and proofs, `claims.mjs` arrows, tables and evidence, `wording.json` officialese, `rules.mjs` text and completeness, `audit.js` layout, `finish_pdf.py` navigation of a PDF, `reader.mjs` the HTML document with `reader.css`, `reader.js` (what it does by itself), `reader-check.js` (tries it out) and `pack.py` (fonts and pictures) |
 | `assets/pdf/` | What `kt.mjs new` copies into a work folder: sample pages, colours, words, pictures |
 | `assets/video/` | The Remotion template, copied into every new video |
 | `.claude-plugin/` | The plugin manifest and the marketplace entry |
@@ -17,9 +17,10 @@ This repository is one agent skill. The root is the skill folder: whoever instal
 - **No project data.** The repository is public. No names, code, colours or retold designs from real projects. Examples come from the made-up book shop in `.github/sample/shop` and `assets/video/script.md`.
 - **Changing the look?** Follow [references/improving.md](references/improving.md): compare a whole PDF before and after.
 - **Style belongs to the project** the skill runs in. The templates keep placeholder values, and only in `assets/pdf/theme.css`, `colors` of `assets/pdf/project.json` and `assets/video/src/theme.ts`.
-- **A floor and a default, never a ceiling.** Truth, reading and completeness are checked without exception: no PDF gets better by breaking them. Everything about form (ready pages, titles, how many names in a sentence) is a default with a way out by a reason in `project.json`, so a strong model can do better and a weak one still does well. Do not add modes for strong and weak models.
+- **A floor and a default, never a ceiling.** Truth, reading and completeness are checked without exception: no document gets better by breaking them. Everything about form (ready pages, titles, how many names in a sentence) is a default with a way out by a reason in `project.json`, so a strong model can do better and a weak one still does well. Do not add modes for strong and weak models.
 - **A new check is first run on the best PDF you have.** If it complains about a good page, the check is wrong, not the page.
 - **A rule that a script can check gets a check**, and `test_pdf.mjs` gets a planted mistake that proves the check works.
+- **The HTML works without `<script>`.** GitHub's preview does not run it. A new feature works with links and CSS alone, or sits in the handlers of `reader.js` and is no loss without them. Never work around the preview's rules. Try a change in Safari and Firefox too, `build` only uses Chrome.
 - **One rule, one place.** What both formats need goes to `SKILL.md`; the rest goes to one file in `references/`.
 - **Version.** Keep it equal in `.claude-plugin/plugin.json` and at the top of `CHANGELOG.md`. Raise it when the behaviour changes: installed plugins update only on a new version.
 
@@ -32,7 +33,7 @@ python3 .github/scripts/check.py
 claude plugin validate .
 ```
 
-After a change in the PDF engine or its sample, plant every mistake and build the sample:
+After a change in the engine or its sample, plant every mistake and build the sample:
 
 ```bash
 sh .github/scripts/sample.sh /tmp/kt-pdf

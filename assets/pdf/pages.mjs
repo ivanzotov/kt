@@ -1,5 +1,5 @@
 // SAMPLE: a made-up book shop. It shows one page of every kind. Replace all of it.
-// Pages are made only of the blocks this function receives. A long PDF may keep each chapter in its own file.
+// Pages are made only of the blocks this function receives. A long document may keep each chapter in its own file.
 // Ready pages (scripts/pdf/patterns.mjs) for the usual topics, blocks (scripts/pdf/kit.mjs) for everything else.
 // null as a title takes the usual title of a ready page. A person of the example appears only after meet(...) and on pages with example: true.
 export default ({assessment, bars, chapter, complaints, cover, failure, list, map, meet, note, page, panel, questions, request, operations, sequence, stack, stat, tile, tree, walkthrough}) => {

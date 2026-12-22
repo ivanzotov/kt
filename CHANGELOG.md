@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.0
+
+- **HTML by default.** `/kt` makes one interactive file with the short and the full version. A PDF or a video is made only when the user asks for it.
+- One page at a time: arrows, keys, contents, a search through all pages, answers that open in place, notes that light up with their code. It works on a phone.
+- Made for the Artifacts tab of a GitHub pull request: one file, nothing from outside, and everything important works without `<script>`, which that preview does not run. `build` prints the command, the skill asks before it publishes.
+- `sample` and `build` open the document in a preview with GitHub's rules, on a phone and in a browser, and go through every page.
+- Fonts and screenshots are cut down to what is used. A letter the project's font does not have is an error.
+- `formats` in `project.json`: `["html"]`, `["pdf"]` or `["html", "pdf"]`. Older work folders make HTML now; add `"formats": ["pdf"]` for a PDF as before.
+- `references/pdf.md` is `references/document.md` now.
+
 ## 0.11.0
 
 - The icon follows the title: the skill chooses it from the words of the title or the ending of a class name, and refuses one that fits only the text below. A logo needs its brand in the title.

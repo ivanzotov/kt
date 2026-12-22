@@ -1,5 +1,5 @@
 // What a script can find in the module without understanding it: endpoints, tables, things that start by themselves, settings, tests.
-// The list is a floor, not a ceiling. The PDF must show every endpoint and table of it, and may show more.
+// The list is a floor, not a ceiling. The document must show every endpoint and table of it, and may show more.
 
 const METHODS = 'GET|POST|PUT|PATCH|DELETE'
 const join = (...parts) => ('/' + parts.map((p) => String(p ?? '').replace(/^\/+|\/+$/g, '')).filter(Boolean).join('/')).replace(/\/+/g, '/')
@@ -96,7 +96,7 @@ export function survey(source) {
   return {files: code.length, lines, endpoints, tables, starts, settings, tests}
 }
 
-/** What the PDF forgot. shown: the text of all pages. leaveOut: {name: reason} of project.json. */
+/** What the document forgot. shown: the text of all pages. leaveOut: {name: reason} of project.json. */
 export function checkSurvey({found, shown, project, say}) {
   const out = project.leaveOut ?? {}, flat = shown.replace(/\s+/g, ' '), same = sameRoute(flat)
   for (const e of found.endpoints) {
@@ -104,17 +104,17 @@ export function checkSurvey({found, shown, project, say}) {
     if (name in out) continue
     // A prefix that comes from a setting may be left out.
     const routes = [...new Set([e.route, e.bare])].map((x) => sameRoute(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
-    if (!new RegExp(`\\b${e.method}\\s+(?:${routes})(?![\\w/{-])`).test(same)) say('coverage', `the PDF never shows the endpoint ${name} (${e.file}:${e.line}). Show it as \`${name}\`, or explain in leaveOut of project.json why not`)
+    if (!new RegExp(`\\b${e.method}\\s+(?:${routes})(?![\\w/{-])`).test(same)) say('coverage', `the document never shows the endpoint ${name} (${e.file}:${e.line}). Show it as \`${name}\`, or explain in leaveOut of project.json why not`)
   }
-  for (const t of found.tables) if (!(t.name in out) && !new RegExp(`(?<![\\w])${t.name}(?![\\w])`, 'i').test(flat)) say('coverage', `the PDF never names the table ${t.name} (${t.file}:${t.line}). Say what one row of it means, or explain in leaveOut of project.json why not`)
+  for (const t of found.tables) if (!(t.name in out) && !new RegExp(`(?<![\\w])${t.name}(?![\\w])`, 'i').test(flat)) say('coverage', `the document never names the table ${t.name} (${t.file}:${t.line}). Say what one row of it means, or explain in leaveOut of project.json why not`)
   // An endpoint drawn with another method than the code has.
   for (const [, method, route] of flat.matchAll(new RegExp(`\\b(${METHODS})\\s+(\\/[\\w{}:./*-]*)`, 'g'))) {
     const twins = found.endpoints.filter((e) => [e.route, e.bare].some((x) => sameRoute(x) === sameRoute(route)))
-    if (twins.length && !twins.some((e) => e.method === method)) say('claim', `the PDF shows ${method} ${route}, but the code has ${twins.map((e) => `${e.method} ${e.route}`).join(' and ')} (${twins[0].file}:${twins[0].line})`)
+    if (twins.length && !twins.some((e) => e.method === method)) say('claim', `the document shows ${method} ${route}, but the code has ${twins.map((e) => `${e.method} ${e.route}`).join(' and ')} (${twins[0].file}:${twins[0].line})`)
   }
 }
 
-/** The survey as a text for the one who writes the PDF. */
+/** The survey as a text for the one who writes the document. */
 export function surveyText(found, libraries) {
   const list = (title, items, none) => [`${title}: ${items.length || none}`, ...items.map((x) => '  ' + x)]
   return [
@@ -126,7 +126,7 @@ export function surveyText(found, libraries) {
     ...list('Tests', found.tests.map((t) => `${t.file}   ${t.count} tests`), 'none found'),
     ...list('Libraries it imports', [...new Set(Object.keys(libraries).map((n) => /^\w+(\.\w+){2}/.test(n) && !n.includes('/') ? n.split('.').slice(0, 3).join('.') : n))].sort(), 'none found'),
     '',
-    'The PDF must show every endpoint and every table, or give the reason in leaveOut of project.json.',
-    'A script finds only what is written in a usual way. Read the code as well: what you find and the list does not have belongs in the PDF too.',
+    'The document must show every endpoint and every table, or give the reason in leaveOut of project.json.',
+    'A script finds only what is written in a usual way. Read the code as well: what you find and the list does not have belongs in the document too.',
   ].join('\n')
 }

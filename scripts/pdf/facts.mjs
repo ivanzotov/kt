@@ -1,4 +1,4 @@
-// What the project's code really has. Everything is read from a clean copy of the commit the PDF describes.
+// What the project's code really has. Everything is read from a clean copy of the commit the document describes.
 import {execFileSync, execSync} from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'

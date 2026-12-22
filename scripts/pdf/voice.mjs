@@ -1,10 +1,10 @@
-// The voice of the PDF: neutral, about the module, with a made-up person only on pages marked as an example.
+// The voice of the document: neutral, about the module, with a made-up person only on pages marked as an example.
 import {createHash} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
 export const WORDS = JSON.parse(fs.readFileSync(new URL('./words.json', import.meta.url), 'utf8'))
-/** The fixed words of the language of the PDF. project.json gives them only for a language that words.json does not have. */
+/** The fixed words of the language of the document. project.json gives them only for a language that words.json does not have. */
 export const withWords = (project) => ({...project, own: project.words ?? {}, words: {...(WORDS[String(project.language ?? '').slice(0, 2)] ?? {}), ...project.words}})
 
 const NAMES = 'Анна Мария Ольга Елена Наталья Екатерина Юлия Ирина Татьяна Светлана Иван Пётр Дмитрий Алексей Сергей Андрей Михаил Павел Николай Александр Александра Максим Кирилл Денис Виктор Олег Игорь Артём Антон Даша Маша Саша Петя Вася Anna Alice Bob John Mary Maria Jane Peter Emma Olivia Liam Noah James David Sarah Emily Michael Robert Linda Susan Tom Kate Lucy Jack Carol Dave Olga Ivan'.split(' ')

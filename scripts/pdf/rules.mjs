@@ -1,4 +1,4 @@
-// Rules for the settings, the look, the texts and the completeness of a PDF. Every rule names the way out.
+// Rules for the settings, the look, the texts and the completeness of a document. Every rule names the way out.
 import fs from 'node:fs'
 import path from 'node:path'
 import {WORDS} from './voice.mjs'
@@ -12,20 +12,20 @@ const same = (a, b) => fs.existsSync(a) && fs.existsSync(b) && fs.readFileSync(a
 
 export function checkSettings({project, say, template, work}) {
   const model = JSON.parse(fs.readFileSync(path.join(template, 'project.json'), 'utf8'))
-  const optional = ['web', 'keywords', 'numbers', 'notInCode', 'notInIndex', 'leaveOut', 'facts', 'icons', 'ownDesign', 'indirect', 'notInStack', 'noLogo', 'versions', 'style', 'words', 'own', 'example']
+  const optional = ['web', 'keywords', 'numbers', 'notInCode', 'notInIndex', 'leaveOut', 'facts', 'icons', 'ownDesign', 'indirect', 'notInStack', 'noLogo', 'versions', 'formats', 'style', 'words', 'own', 'example']
   for (const k of Object.keys(project)) if (!(k in model) && !optional.includes(k)) say('settings', `project.json: there is no setting "${k}". Close: ${nearest(k, [...Object.keys(model), ...optional])}`)
   for (const k of Object.keys(model)) if (!optional.includes(k) && (project[k] === undefined || project[k] === '')) say('settings', `project.json: "${k}" is missing`)
   for (const k of Object.keys(WORDS.en)) if (!project.words?.[k]) say('settings', `project.json: words.${k} is missing. For a language that has no words in scripts/pdf/words.json, translate all of "en" from there`)
   const usual = WORDS[project.language?.slice(0, 2)]
   for (const [k, v] of Object.entries(project.own ?? {})) if (!(k in WORDS.en)) say('settings', `project.json: words has "${k}", there is no such word`)
   else if (usual && JSON.stringify(v) !== JSON.stringify(usual[k]) && !(v in (project.style ?? {}))) say('style', `project.json: remove "${k}": "${v}" from words, the skill says "${usual[k]}". If yours is better, give the reason in style`)
-  if (!Array.isArray(project.scope) || !project.scope.length) say('settings', 'project.json: scope is a list of folders or files the PDF explains')
+  if (!Array.isArray(project.scope) || !project.scope.length) say('settings', 'project.json: scope is a list of folders or files the document explains')
   for (const k of ['notInCode', 'numbers', 'leaveOut', 'icons', 'ownDesign', 'indirect', 'notInStack', 'noLogo', 'style', 'example']) for (const [name, why] of Object.entries(project[k] ?? {})) if (typeof why !== 'string' || why.trim().length < 8) say('settings', `project.json: ${k}["${name}"] needs a reason in words`)
   for (const k of Object.keys(project.icons ?? {})) if (k in ICONS) say('settings', `project.json: the icon "${k}" is in the set already and means "${ICONS[k]}". Remove it from icons`)
   for (const k of Object.keys(project.ownDesign ?? {})) if (!EXPECTED.includes(k)) say('settings', `project.json: ownDesign["${k}"]: there is no such ready page. Close: ${nearest(k, EXPECTED)}`)
   for (const [word, x] of Object.entries(project.terms ?? {})) {
     for (const k of Object.keys(x ?? {})) if (!['instead', 'known'].includes(k)) say('settings', `project.json: terms["${word}"] has "${k}". Use instead: [other names not to write] and known: "why the reader understands it before it is explained"`)
-    if (!Array.isArray(x?.instead)) say('settings', `project.json: terms["${word}"] needs instead: the other names of this thing, which the PDF must not use. [] if there are none`)
+    if (!Array.isArray(x?.instead)) say('settings', `project.json: terms["${word}"] needs instead: the other names of this thing, which the document must not use. [] if there are none`)
     if (x?.known !== undefined && String(x.known).trim().length < 8) say('settings', `project.json: terms["${word}"].known needs a reason in words`)
   }
   const parts = Object.entries(project.parts ?? {})
@@ -40,6 +40,8 @@ export function checkSettings({project, say, template, work}) {
   }
   const versions = project.versions ?? ['full', 'short']
   if (!Array.isArray(versions) || !versions.length || versions.some((v) => !['full', 'short'].includes(v))) say('settings', 'project.json: versions is ["full", "short"], ["full"] or ["short"]')
+  const formats = project.formats ?? ['html']
+  if (!Array.isArray(formats) || !formats.length || formats.some((f) => !['html', 'pdf'].includes(f))) say('settings', 'project.json: formats is ["html"], ["pdf"] or ["html", "pdf"]')
   try { new Intl.DateTimeFormat(project.language) } catch { say('settings', `project.json: "${project.language}" is not a language code like en or pt-BR`) }
   if (project.language && !project.language.startsWith('en')) {
     const left = Object.keys(WORDS.en).filter((k) => JSON.stringify(project.words?.[k]) === JSON.stringify(WORDS.en[k]))
@@ -155,7 +157,7 @@ export function checkTexts({page, project, source, lines, say}) {
       short.add(abbr)
       say('terms', `the abbreviation "${abbr}" is not explained. Add it to terms in project.json and explain it on a page, or write it out in words`)
     }
-    if (letters && own.replace(/[^\p{L}]/gu, '').length > 24 && !letters.test(own)) say('language', `not in the language of the PDF: "${open.slice(0, 50)}"`)
+    if (letters && own.replace(/[^\p{L}]/gu, '').length > 24 && !letters.test(own)) say('language', `not in the language of the document: "${open.slice(0, 50)}"`)
     // Long sentences and officialese.
     for (const [bad, better] of Object.entries(WORDING.officialese[project.language?.slice(0, 2)] ?? {})) {
       const hit = own.match(new RegExp(`(?<!\\p{L})(?:${bad})(?!\\p{L})`, 'iu'))
@@ -210,7 +212,7 @@ export function checkTerms({pages, project, say, plain, short = false}) {
     const home = where[word]
     if (!home && short) {
       const p = pages.find((x) => x.texts?.some((t) => search(word).test(spoken(t))))
-      if (p && !known) say('terms', `page ${p.number} (${plain(p.title)}): "${word}" is used, but no page of the short PDF explains it. Take over the glossary, say it in other words, or explain it here (explains: ['${word}'])`)
+      if (p && !known) say('terms', `page ${p.number} (${plain(p.title)}): "${word}" is used, but no page of the short document explains it. Take over the glossary, say it in other words, or explain it here (explains: ['${word}'])`)
       continue
     }
     if (!home) { say('terms', `project.json: terms["${word}"]: no page explains it. Put it into the glossary, or name it in explains of its page`); continue }
@@ -220,7 +222,7 @@ export function checkTerms({pages, project, say, plain, short = false}) {
     for (const other of instead) for (const p of pages) {
       if (p.explains?.includes(word) || p === home) continue
       const t = p.texts?.find((x) => search(other).test(spoken(x)))
-      if (t) say('terms', `page ${p.number} (${plain(p.title)}): "${other}" is called "${word}" in this PDF: "${t.text.slice(0, 50)}"`)
+      if (t) say('terms', `page ${p.number} (${plain(p.title)}): "${other}" is called "${word}" in this document: "${t.text.slice(0, 50)}"`)
     }
   }
 }
@@ -231,12 +233,12 @@ export function checkShort({kit, project, say, template}) {
   const {pages} = kit, model = fs.readFileSync(path.join(template, 'short.mjs'), 'utf8')
   // The contents and the answers come by themselves.
   const total = pages.length + 2
-  if (total < 10 || total > 20) say('short', `the short PDF has ${total} pages, 10 to 20 are allowed. ${total > 20 ? 'Leave out what a newcomer can live without on the first day' : 'The main path or the main failure is probably missing'}`)
+  if (total < 10 || total > 20) say('short', `the short document has ${total} pages, 10 to 20 are allowed. ${total > 20 ? 'Leave out what a newcomer can live without on the first day' : 'The main path or the main failure is probably missing'}`)
   if (pages[1]?.pattern !== 'essentials') say('short', 'the page after the cover must be essentials(...): the whole module in six sentences')
   if (pages.at(-1)?.pattern !== 'questions' || pages.filter((p) => p.pattern === 'questions').length !== 1) say('short', 'the last page must be questions(...), once: three questions about the main thing')
-  for (const [kinds, why] of SHORT) if (!pages.some((p) => kinds.includes(p.pattern) || (!['failure', 'meet'].includes(p.pattern) && p.kinds?.some((k) => kinds.includes(k))))) say('short', `the short PDF has no ${kinds.join(' or ')}: ${why}`)
+  for (const [kinds, why] of SHORT) if (!pages.some((p) => kinds.includes(p.pattern) || (!['failure', 'meet'].includes(p.pattern) && p.kinds?.some((k) => kinds.includes(k))))) say('short', `the short document has no ${kinds.join(' or ')}: ${why}`)
   const judged = pages.filter((p) => p.pattern === 'assessment').length
-  if (judged > 1) say('short', `${judged} assessments are too many for a short PDF. Take the one list of priorities instead`)
+  if (judged > 1) say('short', `${judged} assessments are too many for a short document. Take the one list of priorities instead`)
   const titles = pages.map((p) => p.title)
   for (const t of new Set(titles.filter((x, i) => titles.indexOf(x) !== i))) say('short', `two pages have the title "${t}"`)
   const texts = new Set([...model.matchAll(/'((?:[^'\\]|\\.){24,})'/g)].map((m) => m[1]))
@@ -251,7 +253,7 @@ export function checkShort({kit, project, say, template}) {
 export function checkComplete({kit, project, work, source, say, template, found}) {
   const {pages, used} = kit
   const chapters = pages.filter((p) => p.kind === 'opener').map((o) => ({opener: o, pages: pages.filter((p) => p.chapter === o.chapter && p !== o)}))
-  if (chapters.length !== 7) say('chapters', `the PDF has ${chapters.length} chapters, seven are needed: purpose and size, user scenarios, black box, internals, rules and failures, reading the code, practice`)
+  if (chapters.length !== 7) say('chapters', `the document has ${chapters.length} chapters, seven are needed: purpose and size, user scenarios, black box, internals, rules and failures, reading the code, practice`)
   for (const {opener, pages: own} of chapters) {
     const name = `chapter ${opener.chapter}`, count = (p, kind) => p?.kinds.filter((k) => k === kind).length ?? 0
     if (own.length < 4) say('chapters', `${name} has only ${own.length} pages after its opener`)
@@ -260,14 +262,14 @@ export function checkComplete({kit, project, work, source, say, template, found}
     if (count(own.at(-2), 'judge') === 6 && !/t-warn|t-bad/.test(own.at(-2).html.replace(/<span class="from">[\s\S]*?<\/span>/g, ''))) say('chapters', `${name}: the assessment only praises. Name what could be better`)
   }
   const has = (kind) => pages.some((p) => p.kinds?.includes(kind))
-  for (const [kind, why] of [['map', 'who talks to whom'], ['sequence', 'the order of calls'], ['steps', 'a failure in time'], ['matrix', 'who does what to what'], ['stat', 'the size of the module']]) if (!has(kind)) say('chapters', `there is no ${kind} in the whole PDF: ${why}`)
+  for (const [kind, why] of [['map', 'who talks to whom'], ['sequence', 'the order of calls'], ['steps', 'a failure in time'], ['matrix', 'who does what to what'], ['stat', 'the size of the module']]) if (!has(kind)) say('chapters', `there is no ${kind} in the whole document: ${why}`)
   const codePages = pages.filter((p) => p.kinds?.includes('code')).length
   if (codePages < 5) say('chapters', `${codePages} pages explain code, at least five are needed`)
 
   // The usual topics use the ready pages, or say why not.
   for (const name of EXPECTED) {
     const ready = pages.some((p) => p.pattern === name), own = name in (project.ownDesign ?? {})
-    if (!ready && !own) say('ready', `no page is made with ${name}(...). Use it, or explain in ownDesign of project.json why this PDF needs another page or none`)
+    if (!ready && !own) say('ready', `no page is made with ${name}(...). Use it, or explain in ownDesign of project.json why this document needs another page or none`)
     if (ready && own) say('ready', `project.json: ownDesign["${name}"] is not needed, ${name}(...) is in use`)
   }
 
@@ -284,10 +286,10 @@ export function checkComplete({kit, project, work, source, say, template, found}
 
   // Every file of the module is named somewhere.
   const files = source.scope.filter((f) => !(f in (project.leaveOut ?? {})))
-  if (source.scope.length > 100) say('coverage', `the module has ${source.scope.length} files. Over 100, split it into several PDFs`)
+  if (source.scope.length > 100) say('coverage', `the module has ${source.scope.length} files. Over 100, split it into several documents`)
   const everything = pages.map((p) => strip(p.html)).join(' ')
   const lost = files.filter((f) => !new RegExp(`(?<![\\w])${path.basename(f).replace(/\.[^.]+$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w])`).test(everything))
-  for (const f of lost) say('coverage', `the PDF never mentions ${f}. Name it, or explain in leaveOut of project.json why not`)
+  for (const f of lost) say('coverage', `the document never mentions ${f}. Name it, or explain in leaveOut of project.json why not`)
   // Nor an endpoint or a table that a script can find.
   if (found) checkSurvey({found, shown: everything, project, say})
   const least = Math.round(Math.min(68, files.length <= 15 ? 28 : 28 + (files.length - 15) * 1.3))

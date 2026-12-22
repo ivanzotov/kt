@@ -1,4 +1,4 @@
-// The colours of a PDF, worked out from the project's brand colour. The same input always gives the same palette.
+// The colours of a document, worked out from the project's brand colour. The same input always gives the same palette.
 // Everything happens in OKLCH: L is how light a colour looks, C how strong it is, H its hue in degrees.
 
 const M1 = [[.4122214708, .5363325363, .0514459929], [.2119034982, .6806995451, .1073969566], [.0883024619, .2817188376, .6299787005]]

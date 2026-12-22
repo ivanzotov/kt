@@ -1,6 +1,6 @@
 {
   "name": "kt",
-  "description": "Knowledge transfer material for code, as a designed PDF or a narrated video.",
+  "description": "Knowledge transfer material for code, as an interactive HTML document, a PDF or a narrated video.",
   "owner": {
     "name": "Ivan Zotov",
     "url": "https://github.com/ivanzotov"
@@ -9,7 +9,7 @@
     {
       "name": "kt",
       "source": "./",
-      "description": "Explains a module, pull request or task to a developer who has never seen the code, as a designed PDF or a narrated video."
+      "description": "Explains a module, pull request or task to a developer who has never seen the code, as an interactive HTML document, a PDF or a narrated video."
     }
   ]
 }

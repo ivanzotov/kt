@@ -1,6 +1,6 @@
 # Voice
 
-How the texts of a PDF sound. Read it before writing, and give it to whoever reads the texts afterwards.
+How the texts of a document sound. Read it before writing, and give it to whoever reads the texts afterwards.
 
 The reader is a new developer. They want to know what the module does. Write like good product documentation: neutral, plain and complete. Not like a talk, a story or an advertisement.
 

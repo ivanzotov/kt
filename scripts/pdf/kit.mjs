@@ -34,7 +34,7 @@ export function nearest(word, list) {
   return [...new Set([...near.sort((a, b) => a.length - b.length).slice(0, 3), ...[...list].map((x) => [distance(word, x), x]).sort((a, b) => a[0] - b[0]).slice(0, 3).map((x) => x[1])])].slice(0, 4).join(', ')
 }
 
-/** The fixed set: one meaning, one icon, the same in every PDF. */
+/** The fixed set: one meaning, one icon, the same in every document. */
 export const ICONS = Object.assign({}, ...Object.values(JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'icons.json'), 'utf8'))))
 
 const repoName = (project) => String(project.repo ?? '').replace(/\/+$/, '')
@@ -135,6 +135,8 @@ export function makeKit({work, project, source, colors}) {
           return `<a href="${goal}">${label}</a>`
         })).join('')
   }
+  /** Draws a text once more without counting it: the page with the answers has it already. */
+  const quiet = (draw) => { const kept = [texts, pending]; texts = []; pending = []; const html = draw(); [texts, pending] = kept; return html }
   /** A title next to an icon that already is a logo. */
   const bare = (name, title) => String(name).startsWith('logo:') ? (rich(title), esc(title)) : rich(title)
   const withLogos = (html) => {
@@ -183,7 +185,7 @@ export function makeKit({work, project, source, colors}) {
     const o = take('cover', options, ['title', 'art'], ['logo', 'text'])
     if (pages.length) problem('order', 'the cover must be the first page')
     if (o.logo && !fs.existsSync(path.join(work, o.logo))) problem('art', `no logo file ${o.logo}`)
-    // The line under the title says the same in every PDF: for whom it is and how long it takes.
+    // The line under the title says the same in every document: for whom it is and how long it takes.
     if (o.text && !(o.text in (project.style ?? {}))) problem('style', `cover: leave text out, the skill writes this line: "${words[full ? 'coverShort' : 'coverFull']}". If yours is better, give the reason in style of project.json`)
     add({kind: 'cover', title: o.title, html: `<div class="words">${o.logo ? `<img class="logo" src="../${esc(o.logo)}" alt="">` : ''}<h1>${rich(o.title)}</h1><p>${o.text ? rich(o.text) : esc(words[full ? 'coverShort' : 'coverFull'] ?? '')}</p><small>${rich(project.footer)}. ${esc(source.asOf)}${full ? `<br>${esc(words.short)}${versions.includes('full') ? `. ${esc(words.more)}` : ''}` : ''}</small></div><div class="art" aria-hidden="true">${art(o.art)}</div>`})
   }
@@ -191,7 +193,7 @@ export function makeKit({work, project, source, colors}) {
   /** goals: [[icon, text], ...], three of them. Chapters get their numbers by themselves. */
   const chapter = (title, options) => {
     const o = take(`chapter "${title}"`, options, ['icon', 'text', 'goals', 'art'])
-    if (full) problem('short', 'the short PDF has no chapters, only pages')
+    if (full) problem('short', 'the short document has no chapters, only pages')
     chapterNow++
     const goals = count('chapter', o.goals, 3, 3, 'goals')
     add({kind: 'opener', id: 'ch' + chapterNow, title, icon: (icon(o.icon), iconNames.includes(o.icon) ? o.icon : 'question'), html: `<div class="words"><h1>${rich(title)}</h1>${p(o.text)}<h2>${esc(words.goals)}</h2>${list(goals).render()}</div><div class="art" aria-hidden="true">${art(o.art)}</div>`})
@@ -228,7 +230,7 @@ export function makeKit({work, project, source, colors}) {
   }
   // ---- the short version
 
-  /** From here on the pages belong to the short PDF. The pages made so far can be taken over with reuse. */
+  /** From here on the pages belong to the short document. The pages made so far can be taken over with reuse. */
   const startShort = () => {
     full = pages.splice(0)
     questions.length = 0
@@ -237,12 +239,12 @@ export function makeKit({work, project, source, colors}) {
     chapterNow = 0
     pending = []; texts = []; data = []
   }
-  /** A page of the full PDF, as it is. */
+  /** A page of the full document, as it is. */
   const reuse = (id) => {
     const from = full?.find((x) => x.id === id)
     if (!full) problem('short', 'reuse is only for short.mjs')
     else if (!from) problem('short', `reuse('${id}'): pages.mjs has no page with this id${versions.includes('full') ? `. Ids: ${full.map((x) => x.id).filter(Boolean).join(', ') || 'none, give the page an id'}` : ', because versions of project.json has no full'}`)
-    else if (from.kind === 'opener' || from.kinds?.some((k) => k === 'ask')) problem('short', `reuse('${id}'): openers and questions belong to their chapter. Write three questions for the short PDF`)
+    else if (from.kind === 'opener' || from.kinds?.some((k) => k === 'ask')) problem('short', `reuse('${id}'): openers and questions belong to their chapter. Write three questions for the short document`)
     else pages.push({...from, chapter: 0, number: undefined, problems: [...from.problems], reused: true})
   }
 
@@ -255,7 +257,7 @@ export function makeKit({work, project, source, colors}) {
       used.proofs.add(name)
       if (!run) problem('proof', `there is no recorded run "${name}". Recorded: ${Object.keys(source.proofs).join(', ') || 'none'}`)
       else if (run.exit !== 0) problem('proof', `the run "${name}" failed with code ${run.exit}`)
-      else if (run.commit !== source.commit) problem('proof', `the run "${name}" was made on commit ${run.commit.slice(0, 8)}, the PDF describes ${source.commit.slice(0, 8)}. Run it again`)
+      else if (run.commit !== source.commit) problem('proof', `the run "${name}" was made on commit ${run.commit.slice(0, 8)}, the document describes ${source.commit.slice(0, 8)}. Run it again`)
     }
   }
 
@@ -448,7 +450,7 @@ export function makeKit({work, project, source, colors}) {
     for (const dir of Object.keys(notes ?? {})) if (!(dir in all)) problem('tree', `tree: there is no folder "${dir}" in the module. Folders: ${Object.keys(all).map((d) => `'${d}'`).join(', ')}`)
     return `<div class="panel tree t-none" data-visual>\u0005${JSON.stringify(Object.fromEntries(Object.entries(notes ?? {}).filter(([d]) => d in all).map(([d, t]) => [d, rich(t)])))}\u0005</div>`
   })
-  /** Draws the trees when all pages are known: the files this PDF talks about are the ones it shows. */
+  /** Draws the trees when all pages are known: the files this document talks about are the ones it shows. */
   const growTrees = (found) => {
     const start = {}, named = new Set()
     for (const p of pages) {
@@ -624,7 +626,7 @@ export function makeKit({work, project, source, colors}) {
     if (!Array.isArray(o.answer) || o.answer.length !== 2) problem('options', 'ask: answer is [short answer, why]')
     return new Block('ask', [[12, 12], [2, 2]], () => {
       const number = `${chapterNow ? chapterNow + '.' : ''}${questions.filter((q) => q.chapter === chapterNow).length + 1}`
-      questions.push({chapter: chapterNow, number, icon: o.icon, answer: o.answer ?? ['', '']})
+      questions.push({chapter: chapterNow, number, icon: o.icon, answer: o.answer ?? ['', ''], html: quiet(() => withLogos(`<b>${rich(o.answer?.[0] ?? '')}</b><span>${rich(o.answer?.[1] ?? '')}</span>`))})
       return `<div class="panel ask t-accent">${chip(o.icon)}<strong>${number}</strong><p>${rich(o.question)}</p><div><small>${rich(o.hint)}</small><small><a href="#answers${chapterNow || ''}">${esc(words.answer)} ${number}</a></small></div></div>`
     })
   }

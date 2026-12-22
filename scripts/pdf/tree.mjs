@@ -19,7 +19,7 @@ export function folders(files) {
   return {root, all: Object.fromEntries(Object.entries(all).sort(([a], [b]) => a.localeCompare(b)))}
 }
 
-/** The rows of the tree. start: {file name: tone}, files to read first; named: files the PDF talks about.
+/** The rows of the tree. start: {file name: tone}, files to read first; named: files the document talks about.
     Every folder is shown. If not all files fit, the ones nobody talks about are counted instead. */
 export function treeRows({files, start, named}) {
   const {root, all} = folders(files), stem = (n) => n.replace(/\.[^.]+$/, '')
@@ -34,7 +34,7 @@ export function treeRows({files, start, named}) {
   })
   let rows = build(0, Infinity)
   const room = ROWS * 2 - 1, talked = Math.max(...Object.values(all).map((names) => names.filter(rank).length))
-  // First the quiet files give way, evenly in every folder, then the ones the PDF only mentions.
+  // First the quiet files give way, evenly in every folder, then the ones the document only mentions.
   for (let most = 30; rows.length > room && most >= Math.max(1, talked); most--) rows = build(0, most)
   for (let most = 30; rows.length > room && most >= 0; most--) rows = build(1, most)
   return {root, rows: rows.slice(0, ROWS * 2 - 1), lost: Math.max(0, rows.length - (ROWS * 2 - 1))}

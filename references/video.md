@@ -6,7 +6,7 @@ Contents: [Story](#story) · [Narration](#narration) · [Scenes](#scenes) · [St
 
 ## Story
 
-The viewer cannot flip back, so a video keeps one line of thought and leaves lists and tables to a PDF.
+The viewer cannot flip back, so a video keeps one line of thought and leaves lists and tables to a document.
 
 **Long, 20–30 minutes, about 50 scenes:**
 
