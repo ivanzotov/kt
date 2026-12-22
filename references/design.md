@@ -1,10 +1,12 @@
 # Design reference
 
+Rules for the PDF. The video shares Basics, Skills, Icons, Diagrams, Logos and Illustrations; its sizes and layout are in [video.md](video.md).
+
 Contents: [Basics](#basics) · [Skills](#skills) · [Icons](#icons) · [Grid and composition](#grid-and-composition) · [Diagrams](#diagrams) · [Code](#code) · [Endpoints](#endpoints) · [Logos](#logos) · [Illustrations](#illustrations)
 
 ## Basics
 
-- Use the company's design system if there is one. Otherwise pick one palette, one text font and one code font (both must support the PDF's language).
+- Take the look from the project, as described under "The project's style" in [SKILL.md](../SKILL.md).
 - One page carries one idea, and the title states it.
 - Each part of the module has its own colour, the same throughout the PDF.
 - Prefer infographics to lists: system map, sequence, states, table relations, timeline, matrix, bars drawn to scale.
@@ -31,7 +33,7 @@ Each skill has its own job:
 
 ## Icons
 
-- Use **Phosphor Icons** (phosphoricons.com, MIT licence) for the whole PDF, even if the project has no icons or uses another set. The only exception is a company design system that prescribes its own icon set.
+- Use **Phosphor Icons** (phosphoricons.com, MIT licence) for the whole PDF or video, even if the project has no icons or uses another set. The only exception is a company design system that prescribes its own icon set.
 - Take the SVG files from the npm package `@phosphor-icons/core`: `assets/regular/<name>.svg`, `assets/fill/<name>-fill.svg`, `assets/bold/<name>-bold.svg`. Download it into a temporary folder, not into the project's dependencies: `npm pack @phosphor-icons/core`.
 - Embed icons as inline SVG so they stay vector and take the text colour (`fill="currentColor"`).
 - Weight: `regular` everywhere. `fill` only for the state of a step (done, failed), `bold` only for small check marks.
@@ -82,7 +84,7 @@ Each skill has its own job:
 
 ## Logos
 
-- Put the official logo next to every product or company that has one (Kafka, Temporal, PostgreSQL, Keycloak, GitHub): at every mention in diagrams, tables and titles, and at the first mention on the page in running text.
+- Put the official logo next to every product or company that has one (PostgreSQL, Redis, Docker, GitHub): at every mention in diagrams, tables and titles, and at the first mention on the page in running text.
 - Take logos from the brand's site or simple-icons. Never draw or distort one. If you cannot find it, use the name alone.
 
 ## Illustrations

@@ -1,0 +1,14 @@
+{
+  "title": "How an order is paid",
+  "footer": "Sample book shop",
+  "language": "en",
+  "part": "part {n} of {total}",
+  "repo": "",
+  "script": "script.md",
+  "voice": {
+    "name": "caramel-2-female",
+    "tone": "normal",
+    "tempo": 0.94
+  },
+  "pause": 0.9
+}

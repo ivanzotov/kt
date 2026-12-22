@@ -1,25 +1,34 @@
 ---
 name: kt
-description: Builds a knowledge transfer PDF that takes a developer from never having seen a module to working in it alone. Seven chapters cover purpose, user scenarios, contracts, internals, failures, code reading and practice, checked against the code. Use when someone asks for a knowledge transfer, KT, onboarding material, a module walkthrough or handover, or says a new developer needs to understand a module, service, package or library.
+description: Builds knowledge transfer material that takes a developer from never having seen a module, pull request or task to working with it alone, as a designed PDF or a narrated video with subtitles, whichever the user asks for, checked against the code and drawn in the project's own style. Use when someone asks for a knowledge transfer, KT, onboarding material, an explainer or training video about code, a walkthrough of a module or pull request, a handover, or says a developer needs to understand a module, service, package, library or change.
 ---
 
 # Knowledge transfer
 
-Prepare a knowledge transfer on one module for a developer who has never seen the codebase. The result is **one PDF**.
+Explain one module, pull request or task to a developer who has never seen the code.
 
 ## Usage
 
 ```
-/kt <module> [language] [reference.pdf]
+/kt <target> [pdf | video] [language] [length] [reference]
 ```
 
-- **module**: a path, package or name. If it is missing, ask.
-- **language**: the language of the PDF. Default: the language the user writes in.
-- **reference.pdf**: a finished PDF whose style to follow.
+- **target**: a path, package, module name, pull request or task. If it is missing, ask.
+- **format**: make what the user asks for. They say PDF, make only the PDF; they say video, make only the video. They name neither, make the PDF. Make both only when they ask for both.
+- **language**: a PDF is in the language the user writes in. A video is always in English: voice, subtitles and screen.
+- **length**: for a video, `short` (3–5 minutes, the idea only) or `long` (20–30 minutes, down to the code). Default: `long`.
+- **reference**: a finished PDF or video whose style to follow.
+
+| Format | Read before starting | Result |
+|---|---|---|
+| PDF | [references/pdf.md](references/pdf.md), [references/design.md](references/design.md) | One PDF, seven chapters |
+| Video | [references/video.md](references/video.md), [references/design.md](references/design.md) | One mp4 with voice and subtitles |
+
+If the user asks for both, do the research once and make the PDF first. The video then uses the same example, words, colours and illustrations, and sends the viewer to the PDF for tables and reference lists.
 
 ## Goal
 
-After the PDF and its exercises, the developer can:
+Afterwards the developer can:
 
 1. **Explain** in two minutes why the module exists.
 2. **Find** the place in the code and the data from a user complaint.
@@ -27,68 +36,30 @@ After the PDF and its exercises, the developer can:
 4. **Change** something small and know what to check.
 5. **Judge**: name the weak spots and the plans.
 
-## Workflow
+A short video covers skill 1 and the idea behind 3. Say so when handing it over.
 
-### 1. Research
+## Research
 
-- Study the code, tests, migrations, configuration, git history, documents and audits.
-- Determine the module's type and size, then adapt the structure (see [Adapting](#adapting-to-the-module)).
-- Pick one running example, a person and their data, and use it in every chapter.
-- Pick one word for each concept that has several names in the project. Show in the glossary that they mean the same thing.
-- Ask the module's owner up to 7 questions: why it is built this way, what hurts, what is planned. If there is no answer, keep going and put the questions on a page.
+- Study the code, tests, migrations, configuration, git history, documents and audits. For a pull request also read its description, review comments and the task behind it.
+- Determine the target's type and size, then [adapt](#adapting) the structure.
+- Pick one running example, a person and their data, and use it from start to finish.
+- Pick one word for each concept that has several names in the project. Show once that they mean the same thing.
+- Ask the owner up to 7 questions: why it is built this way, what hurts, what is planned. If there is no answer, keep going and show the questions as open.
 
-### 2. Plan the pages
+## The project's style
 
-List every page: its title, its template and what it shows. Read the titles in a row. They should tell the whole story on their own.
+**The look belongs to the project, never to this skill or to another project.** Colours, fonts, logo, corner shapes, light or dark background and glossary are found again for every project.
 
-### 3. Agree on the style
+1. Look for a design system: a design document, tokens, CSS variables, a Tailwind theme, a component library, the live site. Then for finished material: earlier KT, decks, videos.
+2. Write down what you found and where: background, surface, text, accent, good / warning / bad colours, text and code fonts, logo file, corner radius, one colour per part of the module.
+3. Nothing found? Propose one palette and one pair of fonts, and show them in the sample.
+4. Fonts must support the language, for example Cyrillic. Text contrast is at least 4.5:1.
 
-Read [references/design.md](references/design.md) before any layout work.
+What stays the same in every project: the goal, the order of the story, the accuracy and writing rules, the layout grid and the checks.
 
-- **No reference PDF:** build a 5-page sample with a chapter opener and its illustration, a diagram, the endpoint list, one endpoint in detail and a code walkthrough. Show it and **wait for the answer**.
-- **Reference PDF given:** take the style from it and skip the sample.
+## Adapting
 
-### 4. Build
-
-Write the chapters following [Structure](#structure), [Writing](#writing) and the design reference.
-
-### 5. Check
-
-- **Layout, by script:** nothing overflows or overlaps, no line runs under a label or through a block, edges sit on the grid, the bottom third is never empty, every brand has its logo, all code is highlighted.
-- **Facts, by script:** compare every code line, every class, method, table and field name, every endpoint path and every number with the project.
-- **By eye:** look at every page at full size, not as a thumbnail. After fixes, look at the changed pages again.
-
-### 6. Hand over
-
-Give a link to the PDF and say briefly what was confirmed by running it and what was not. Then ask which questions the reader could not answer, and work through those in chat.
-
-## Structure
-
-Seven chapters, then the answers to all questions.
-
-1. **Purpose and size.** What the module does, its place in the system, what it does NOT do, a glossary, the numbers (files, lines, tests, tables, endpoints, integrations) and at most 10 files to start with.
-2. **User scenarios.** Real screenshots: where the module comes into play and what the person sees when it fails.
-3. **Black box.** Endpoints and when they are called, contracts and errors, events, background jobs, tables and what one row means, an "operation × table" matrix.
-4. **Internals.** A class map, the main classes and methods, the path of a request and of an event, who calls the module from outside, recurring patterns, a reference list of the remaining files.
-5. **Rules and failures.**
-   - What is guaranteed and where that is enforced; what is NOT guaranteed.
-   - States, and the reasons behind decisions.
-   - A "what happens if" table with a verdict: holds / needs hands / breaks.
-   - One page per serious failure: four steps in time, why it happens, what it threatens.
-   - Diagnosis from a complaint, with ready database queries.
-   - Security, and where the module is heading.
-6. **Reading the code.** 5–8 main methods: real code, numbered lines, notes beside them, what is easy to break. Which tests to read first.
-7. **Practice.** Commands, breakpoints, three exercises (find, explain, change), checklists for common changes, one overall priority list, questions for the team, a final check of the five skills.
-
-Every chapter has:
-
-- **An opener.** On the left the title, the chapter's one idea and three things the reader will be able to do; on the right the illustration.
-- **An honest assessment** as the second-to-last page, 4–5 rows. Each row has a verdict (good / could be better / should change), the consequence, what to do and whose opinion it is. In chapter 7 the priority list replaces it.
-- **Three questions** as the last page. They test applying the material, not remembering it.
-
-## Adapting to the module
-
-The structure above describes a backend with screens. For a frontend, library, infrastructure or data processing module, keep the seven chapters and replace what is missing with its closest equivalent:
+The structures describe a backend with screens. Keep the order and replace what is missing with its closest equivalent:
 
 | Situation | Use instead |
 |---|---|
@@ -99,8 +70,6 @@ The structure above describes a backend with screens. For a frontend, library, i
 | Infrastructure | Resources, environments, rollout and rollback order |
 
 Do not create empty sections. If something important does not exist, say so in one sentence.
-
-**Length:** up to 15 files, 30–40 pages; around 40 files, 70–85 pages; scale in proportion between and slightly above. Over 100 files, first propose how to split the module.
 
 ## Accuracy
 
@@ -116,6 +85,10 @@ Write the way an experienced colleague explains things out loud.
 - First what happens to the person or the data, then the term.
 - Full, natural sentences with a verb. No telegraphic style, officialese, word-for-word translation, slogans or metaphors.
 - Explain a new term when it first appears. Call one thing by one word everywhere.
-- Bad: "Request failures are handled, event failures are not."
-  Good: "If Keycloak goes down, Maria just presses the button again. But nobody will notice a lost event."
+- Bad: "Payment failures are handled, refund failures are not."
+  Good: "If the payment service goes down, Anna just presses the button again. But nobody will notice a lost refund."
 - When everything is written, read each text apart from the layout. If a person would not say it to a colleague, rewrite it.
+
+## Hand over
+
+Give a link to the result. In a few lines say what was confirmed by running it and what was not checked. Then ask which questions the reader could not answer, and work through those in chat.
