@@ -1,104 +1,115 @@
 # kt
 
-**Knowledge transfer without the call.** `/kt` explains a module, pull request or task to a developer who has never seen the code, as an interactive HTML document you can attach to a pull request. A PDF or a narrated video on request.
+**Knowledge transfer without the call.** Type `/kt` and your agent explains a module or a pull request to somebody who has never seen the code: with pictures, real code and real screens, in the look of your project.
 
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-compatible-1f2328)](https://agentskills.io)
 [![MIT](https://img.shields.io/badge/license-MIT-1f2328)](LICENSE)
 
-![Two scenes of a sample video about a made-up book shop. First arrows between the browser, the shop and Stripe appear one by one. Then lines of a Java method light up next to short notes.](.github/assets/sample.webp)
+[![A tour of the document: what changed, a map of who talks to whom, the code with notes that light up their lines, the screen before and now, and arrows from JSON fields to the screen](.github/assets/tour.webp)](https://ivanzotov.github.io/kt-example/)
 
-<sub>Two scenes of the bundled sample, at double speed. The book shop is made up.</sub>
+<p align="center"><b><a href="https://ivanzotov.github.io/kt-example/">Open this document</a></b> · <b><a href="https://github.com/ivanzotov/kt-example/pull/1">See its pull request</a></b></p>
+
+It was made for a real pull request in a made-up book shop: two quick clicks on "Pay" charged the card twice.
 
 ## Install
 
-**Claude Code plugin:**
+In Claude Code:
 
 ```
 /plugin marketplace add ivanzotov/kt
 /plugin install kt@kt
 ```
 
-Installed this way, the full name of the command is `/kt:kt`.
-
-**Any agent**, with the [`skills`](https://github.com/vercel-labs/skills) CLI:
-
-```bash
-npx skills add ivanzotov/kt -g
-```
-
-**With git:**
-
-```bash
-git clone https://github.com/ivanzotov/kt.git ~/.claude/skills/kt
-```
-
-The skill is written for Claude Code and has not been tried in other agents.
-
-## Use
-
-Run it inside the project you want to explain:
+Then, inside your project:
 
 ```
 /kt billing
-/kt billing short
-/kt billing pdf
-/kt billing video short
-/kt https://github.com/example/shop/pull/42 video
 ```
 
-Or just ask: "make a knowledge transfer about the billing module".
+Or just ask: "explain pull request 42 to a new developer". [Other ways to install](#other-ways-to-install)
+
+## What the reader gets
+
+Every page answers one question.
+
+<table>
+<tr>
+<td width="50%" valign="top"><b>What changed?</b><br><a href="https://ivanzotov.github.io/kt-example/#change"><img alt="Two columns, before and now, with three changes each" src=".github/assets/page-change.webp"></a></td>
+<td width="50%" valign="top"><b>Who talks to whom?</b><br><a href="https://ivanzotov.github.io/kt-example/#map"><img alt="A map: buyer, website, payments, Stripe, stock and the new cart lock" src=".github/assets/page-map.webp"></a></td>
+</tr>
+<tr>
+<td valign="top"><b>Which lines matter?</b><br><a href="https://ivanzotov.github.io/kt-example/#code"><img alt="The method pay with three numbered notes beside it" src=".github/assets/page-code.webp"></a></td>
+<td valign="top"><b>What does the user see now?</b><br><a href="https://ivanzotov.github.io/kt-example/#look"><img alt="The order card before and now, with numbers on the changes" src=".github/assets/page-look.webp"></a></td>
+</tr>
+<tr>
+<td valign="top"><b>Where does each field end up?</b><br><a href="https://ivanzotov.github.io/kt-example/#screen"><img alt="The order card on the left, the JSON answer on the right, arrows from five fields to their places" src=".github/assets/page-screen.webp"></a></td>
+<td valign="top"><b>What can still go wrong?</b><br><a href="https://ivanzotov.github.io/kt-example/#failure"><img alt="A failure in four steps, with its cause, consequences and solution" src=".github/assets/page-failure.webp"></a></td>
+</tr>
+</table>
+
+Afterwards the developer can explain why the code exists, find the right place from a user complaint, predict what a failure does, and change something small.
+
+## Three formats
+
+| | What it is | Ask for it |
+|---|---|---|
+| **HTML** | One file with contents, search and arrow keys. Opens anywhere, also in the [Artifacts tab](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/adding-artifacts-to-a-pull-request) of a pull request | <code>/kt&nbsp;billing</code> |
+| **PDF** | The same pages to print or send | <code>/kt&nbsp;billing&nbsp;pdf</code> |
+| **Video** | A narrated video with subtitles, 3–5 or 20–30 minutes | <code>/kt&nbsp;billing&nbsp;video</code> |
+
+HTML and PDF come in two versions. The **short** one takes 10–15 minutes and has 10–20 pages, like the example above. The **full** one has seven chapters, from the purpose of the module to exercises: 30–40 pages for a small module, 70–85 for about 40 files.
+
+<table>
+<tr>
+<td width="50%" valign="top"><b>Pages of a full version</b><br><img alt="Six pages: the cover, a map, the size of the module, a code walkthrough, a failure step by step, and an assessment" src=".github/assets/pages.jpg"></td>
+<td width="50%" valign="top"><b>Two scenes of a video</b>, at double speed<br><img alt="Arrows between the browser, the shop and Stripe appear one by one, then lines of a Java method light up next to short notes" src=".github/assets/sample.webp"></td>
+</tr>
+</table>
+
+## Checked against your code
+
+An agent can write something that sounds right and is wrong. So scripts compare the pages with the code, and nothing is made while they find a mistake. These are real messages, shortened, after four mistakes were put into the example:
+
+```
+page 3   the name "PaymentService" is not in the code
+page 7   the arrow "Payments" to "Stock": OrderService.js never calls reserve
+page 11  the screen "card" does not show "$18.00". It shows: "Order 2071", "Paid", … "$18.50"
+page 12  there is no recorded run "three-servers"
+```
+
+- **Code** is read from the files, never typed.
+- **"Confirmed by running"** needs a recorded run on the same commit.
+- **Screens** are recorded from the running app, together with the answer of the server.
+- **Endpoints and tables** are listed by a script, and the document must show them all.
+- **Layout**: nothing touches or covers anything else, and all text is easy to read, also for colour-blind people.
+
+No script can tell whether a sentence is true. The agent reads the text against the code again, and a person who knows the module should too.
+
+## How it works
+
+1. **Reads** the code, tests, git history and documents, and asks the owner up to seven questions.
+2. **Takes the style of your project**: brand colour, fonts and logo.
+3. **Shows a sample** and waits for your answer.
+4. **Builds and checks** every page, and has another agent read the texts.
+5. **Offers to attach** the HTML to the pull request. It publishes only after your yes.
+
+It never changes the code it explains.
+
+## Options
+
+```
+/kt <target> [format] [language] [length] [reference]
+```
 
 | Option | Values | Default |
 |---|---|---|
 | target | path, package, module, pull request or task | asks |
 | format | `html`, `pdf`, `video` | `html` |
 | language | any for HTML and PDF; a video is always in English | the language you write in |
-| length | for HTML and PDF: `full` or `short`; for a video: `short` is 3–5 minutes, `long` is 20–30 | both versions; a `long` video |
+| length | for HTML and PDF: `full` or `short`; for a video: `short` or `long` | both versions; a `long` video |
 | reference | a finished document or video whose style to follow | none |
 
-## What you get
-
-| | HTML, or PDF on request | Video |
-|---|---|---|
-| **For** | Reading, searching, coming back to | Understanding the idea from start to finish |
-| **Contains** | Seven chapters, from the purpose of the module to exercises, with contents, links and an index. The short one keeps the fifth that gives most of the understanding | Idea, code, failures, practice |
-| **Size** | 30–40 pages for a small module, 70–85 for about 40 files; the short one 10–20. HTML: both in one file of 1–3 MB; PDF: two files | 3–5 or 20–30 minutes, 1080p, with subtitles |
-
-Afterwards the developer can explain why the module exists, find the right place from a user complaint, predict what a failure does, change something small, and name the weak spots.
-
-![Six pages of the sample: the cover, a map of who talks to whom, the size of the module, a code walkthrough, a failure step by step, and an assessment](.github/assets/pages.jpg)
-
-<sub>Pages of the sample. Every page stands on the same grid and vertical rhythm, and the check fails when something leaves them.</sub>
-
-![Four scenes of the sample video: a map of who talks to whom, what happens on a failure, an assessment, and a question with its answer](.github/assets/scenes.jpg)
-
-### What the user sees
-
-If a change is visible, the document shows it: the component before and now. If a backend answer ends up on a screen, one page connects both, with an arrow from every JSON field to the place where the user sees it. The picture and the answer are recorded from the running app.
-
-![The order card on the left, the answer of POST /orders on the right, and arrows from order, book and paid to their places on the card](.github/assets/screen-data.jpg)
-
-### On a pull request
-
-The HTML is one file that loads nothing from outside, made for the [Artifacts tab](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/adding-artifacts-to-a-pull-request) of a GitHub pull request. One page is shown at a time, with contents, search and arrow keys, and a switch between the short and the full version. The agent asks before it publishes:
-
-```bash
-gh pr-artifact publish 42 result.html --name "Knowledge transfer"
-```
-
-![The HTML document in a browser: the contents at the side, a map of who talks to whom, and the switch between the short and the full version](.github/assets/document.jpg)
-
-## How it works
-
-1. **Reads** the code, tests, migrations, git history and documents, and asks the owner up to seven questions.
-2. **Finds the project's style**: brand colour, fonts and logo come from your project, not from this skill. A formula works out all other colours, so every palette is readable, calm and safe for colour-blind people.
-3. **Shows a sample** and waits for your answer.
-4. **Builds** the pages in neutral language and has somebody else read every text. Scenarios follow one made-up example.
-5. **Checks.** A script lists the endpoints and tables of the module, and the document must show them all. Nothing is made while a script finds a mistake: code lines, names and numbers must match the commit, "confirmed by running" needs a recorded run, every file must be explained, every page must stand on the grid, nothing may touch or cover anything else, and a colour, an icon or an arrow must mean what it says. In a video it compares the text with the code and the recorded voice with the script.
-
-No script can tell whether a sentence is true. The agent reads the text against the code again, and a person who knows the module should too.
-
-It never changes the code it explains.
+Installed as a plugin, the full name of the command is `/kt:kt`.
 
 ## Requirements
 
@@ -106,6 +117,22 @@ It never changes the code it explains.
 - **Video:** a Mac with Apple silicon and macOS 26 or newer, Node.js, Python 3, [uv](https://docs.astral.sh/uv/), ffmpeg and the Xcode command line tools.
 
 The voice is [Caramel-2](https://cloudy.so/caramel). It is free and runs on your Mac, so the script is not sent to a voice service. The skill downloads it once, about 2.4 GB, which takes about 4 GB on disk.
+
+### Other ways to install
+
+With the [`skills`](https://github.com/vercel-labs/skills) CLI:
+
+```bash
+npx skills add ivanzotov/kt -g
+```
+
+With git:
+
+```bash
+git clone https://github.com/ivanzotov/kt.git ~/.claude/skills/kt
+```
+
+The skill is written for Claude Code and has not been tried in other agents.
 
 ## What's inside
 

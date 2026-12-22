@@ -1,0 +1,9 @@
+/* The font of the shop (web/shop.css) and its round corners. */
+@import url('./node_modules/@fontsource-variable/figtree/index.css');
+@import url('./node_modules/@fontsource-variable/jetbrains-mono/index.css');
+
+:root {
+  --font: 'Figtree Variable', sans-serif;
+  --mono: 'JetBrains Mono Variable', monospace;
+  --radius: 14px;
+}

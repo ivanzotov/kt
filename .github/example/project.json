@@ -1,0 +1,30 @@
+{
+  "title": "Book shop: one payment per cart",
+  "footer": "Book shop, pull request 1",
+  "author": "The kt example",
+  "language": "en",
+  "formats": ["html"],
+  "versions": ["short"],
+  "repo": "../shop",
+  "base": "main",
+  "scope": ["src", "web"],
+  "colors": {"brand": "#7a3e9d", "from": "--brand in web/shop.css"},
+  "logos": {"Stripe": "stripe", "Node.js": "nodedotjs"},
+  "parts": {
+    "Payments": {"icon": "credit-card", "tone": "a"},
+    "Stock": {"icon": "books", "tone": "b"},
+    "Website": {"icon": "browser", "tone": "c"},
+    "Cart lock": {"icon": "lock", "tone": "d"}
+  },
+  "example": {"Mia": "the buyer in all examples", "Night Train": "the book she buys"},
+  "terms": {
+    "Cart": {"instead": ["basket"], "known": "an ordinary word of every shop"},
+    "Order": {"instead": ["purchase"], "known": "an ordinary word of every shop"},
+    "Server": {"instead": ["instance"], "known": "an ordinary word for developers"}
+  },
+  "icons": {"books": "a book, the thing the shop sells", "bookmark-simple": "a copy held for one cart"},
+  "facts": {},
+  "numbers": {"77": "a made-up cart number", "2071": "a made-up order number", "18.50": "a made-up price"},
+  "notInCode": {},
+  "notInIndex": []
+}

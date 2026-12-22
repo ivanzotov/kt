@@ -44,6 +44,8 @@ node scripts/pdf/kt.mjs sample /tmp/kt-pdf/pdf
 
 After a change in `.github/sample/shop`, record its two pictures again (`sh .github/scripts/screens.sh`): a record belongs to a commit, and the commit of the sample has changed.
 
+The README shows a finished document about the pull request of [kt-example](https://github.com/ivanzotov/kt-example). Its pages are in `.github/example`. `sh .github/scripts/example.sh <new folder>` makes the document and the pictures of the README again.
+
 After a change in the video template, build its sample in a copy, never in place:
 
 ```bash
