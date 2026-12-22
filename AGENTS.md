@@ -10,7 +10,7 @@ This repository is one agent skill. The root is the skill folder: whoever instal
 | `assets/pdf/` | What `kt.mjs new` copies into a work folder: sample pages, colours, words, pictures |
 | `assets/video/` | The Remotion template, copied into every new video |
 | `.claude-plugin/` | The plugin manifest and the marketplace entry |
-| `.github/` | Checks, the sample book shop the PDF describes, and the pictures for the README. The skill never reads it |
+| `.github/` | Checks to run by hand, the sample book shop the PDF describes, and the pictures for the README. The skill never reads it |
 
 ## Rules
 
@@ -22,6 +22,8 @@ This repository is one agent skill. The root is the skill folder: whoever instal
 - **Version.** Keep it equal in `.claude-plugin/plugin.json` and at the top of `CHANGELOG.md`. Raise it when the behaviour changes: installed plugins update only on a new version.
 
 ## Checks
+
+There is no CI. Run these by hand before a commit.
 
 ```bash
 python3 .github/scripts/check.py
@@ -42,5 +44,3 @@ After a change in the video template, build its sample in a copy, never in place
 cp -R assets/video /tmp/kt-sample && cd /tmp/kt-sample
 npm ci && npm run estimate && npm run types && npm run check
 ```
-
-GitHub runs the same checks, except the voice: it needs a Mac with Apple silicon.

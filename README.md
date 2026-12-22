@@ -2,7 +2,6 @@
 
 **Knowledge transfer without the call.** `/kt` explains a module, pull request or task to a developer who has never seen the code, as a designed PDF or a narrated video.
 
-[![Check](https://github.com/ivanzotov/kt/actions/workflows/check.yml/badge.svg)](https://github.com/ivanzotov/kt/actions/workflows/check.yml)
 [![Agent Skill](https://img.shields.io/badge/Agent_Skill-compatible-1f2328)](https://agentskills.io)
 [![MIT](https://img.shields.io/badge/license-MIT-1f2328)](LICENSE)
 
