@@ -2,13 +2,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {ICONS, TONES, nearest} from './kit.mjs'
-import {EXPECTED} from './patterns.mjs'
+import {EXPECTED, SHORT} from './patterns.mjs'
 
 const same = (a, b) => fs.existsSync(a) && fs.existsSync(b) && fs.readFileSync(a).equals(fs.readFileSync(b))
 
 export function checkSettings({project, say, template, work}) {
   const model = JSON.parse(fs.readFileSync(path.join(template, 'project.json'), 'utf8'))
-  const optional = ['web', 'keywords', 'numbers', 'notInCode', 'notInIndex', 'leaveOut', 'facts', 'icons', 'ownDesign', 'indirect', 'notInStack', 'noLogo']
+  const optional = ['web', 'keywords', 'numbers', 'notInCode', 'notInIndex', 'leaveOut', 'facts', 'icons', 'ownDesign', 'indirect', 'notInStack', 'noLogo', 'versions']
   for (const k of Object.keys(project)) if (!(k in model) && !optional.includes(k)) say('settings', `project.json: there is no setting "${k}". Close: ${nearest(k, [...Object.keys(model), ...optional])}`)
   for (const k of Object.keys(model)) if (!optional.includes(k) && (project[k] === undefined || project[k] === '')) say('settings', `project.json: "${k}" is missing`)
   for (const k of Object.keys(model.words)) if (!project.words?.[k]) say('settings', `project.json: words.${k} is missing`)
@@ -31,6 +31,8 @@ export function checkSettings({project, say, template, work}) {
     const twin = parts.slice(0, i).find((y) => y[1]?.[key] === x?.[key])
     if (twin) say('settings', `project.json: the parts "${twin[0]}" and "${name}" have the same ${key}`)
   }
+  const versions = project.versions ?? ['full', 'short']
+  if (!Array.isArray(versions) || !versions.length || versions.some((v) => !['full', 'short'].includes(v))) say('settings', 'project.json: versions is ["full", "short"], ["full"] or ["short"]')
   try { new Intl.DateTimeFormat(project.language) } catch { say('settings', `project.json: "${project.language}" is not a language code like en or pt-BR`) }
   if (project.language && !project.language.startsWith(model.language)) {
     const left = Object.keys(model.words).filter((k) => project.words?.[k] === model.words[k])
@@ -147,7 +149,7 @@ export function checkTexts({page, project, source, lines, say}) {
 }
 
 /** One thing has one name, and a word is explained before it is used. */
-export function checkTerms({pages, project, say, plain}) {
+export function checkTerms({pages, project, say, plain, short = false}) {
   // Endings change, so the search is for the beginning of every word.
   const stem = (w) => /\p{Script=Cyrillic}/u.test(w) ? (w.length > 3 ? w.slice(0, w.length > 5 ? -2 : -1) : w) + '\\p{L}{0,4}' : w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "(?:s|es|'s)?"
   const search = (name) => new RegExp(`(?<![\\p{L}\\d_-])${name.trim().split(/\s+/).map(stem).join('\\s+')}(?![\\p{L}\\d_-])`, 'iu')
@@ -159,16 +161,42 @@ export function checkTerms({pages, project, say, plain}) {
   }
   for (const [word, {instead = [], known}] of Object.entries(terms)) {
     const home = where[word]
+    if (!home && short) {
+      const p = pages.find((x) => x.texts?.some((t) => search(word).test(spoken(t))))
+      if (p && !known) say('terms', `page ${p.number} (${plain(p.title)}): "${word}" is used, but no page of the short PDF explains it. Take over the glossary, say it in other words, or explain it here (explains: ['${word}'])`)
+      continue
+    }
     if (!home) { say('terms', `project.json: terms["${word}"]: no page explains it. Put it into the glossary, or name it in explains of its page`); continue }
     const early = pages.find((p) => p.number < home.number && p.texts?.some((t) => search(word).test(spoken(t))))
     if (early && !known) say('terms', `page ${early.number} (${plain(early.title)}): "${word}" is used, but only page ${home.number} explains it. Say it in other words, explain it here (explains: ['${word}']), or give the reason in known of terms`)
-    if (!early && known) say('terms', `project.json: terms["${word}"].known is not needed, no page uses the word before page ${home.number}`)
+    if (!early && known && !short) say('terms', `project.json: terms["${word}"].known is not needed, no page uses the word before page ${home.number}`)
     for (const other of instead) for (const p of pages) {
       if (p.explains?.includes(word) || p === home) continue
       const t = p.texts?.find((x) => search(other).test(spoken(x)))
       if (t) say('terms', `page ${p.number} (${plain(p.title)}): "${other}" is called "${word}" in this PDF: "${t.text.slice(0, 50)}"`)
     }
   }
+}
+
+// ---- the short version
+
+export function checkShort({kit, project, say, template}) {
+  const {pages} = kit, model = fs.readFileSync(path.join(template, 'short.mjs'), 'utf8')
+  // The contents and the answers come by themselves.
+  const total = pages.length + 2
+  if (total < 10 || total > 20) say('short', `the short PDF has ${total} pages, 10 to 20 are allowed. ${total > 20 ? 'Leave out what a newcomer can live without on the first day' : 'The main path or the main failure is probably missing'}`)
+  if (pages[1]?.pattern !== 'essentials') say('short', 'the page after the cover must be essentials(...): the whole module in six sentences')
+  if (pages.at(-1)?.pattern !== 'questions' || pages.filter((p) => p.pattern === 'questions').length !== 1) say('short', 'the last page must be questions(...), once: three questions about the main thing')
+  for (const [kinds, why] of SHORT) if (!pages.some((p) => kinds.includes(p.pattern) || (p.pattern !== 'failure' && p.kinds?.some((k) => kinds.includes(k))))) say('short', `the short PDF has no ${kinds.join(' or ')}: ${why}`)
+  const judged = pages.filter((p) => p.pattern === 'assessment').length
+  if (judged > 1) say('short', `${judged} assessments are too many for a short PDF. Take the one list of priorities instead`)
+  const titles = pages.map((p) => p.title)
+  for (const t of new Set(titles.filter((x, i) => titles.indexOf(x) !== i))) say('short', `two pages have the title "${t}"`)
+  const texts = new Set([...model.matchAll(/'((?:[^'\\]|\\.){24,})'/g)].map((m) => m[1]))
+  const left = pages.flatMap((p) => p.texts.map((t) => t.raw)).filter((raw) => texts.has(raw))
+  if (left.length) say('unfinished', `the text of the sample is still in short.mjs, ${left.length} times: "${left[0].slice(0, 50)}"`)
+  const samples = fs.readdirSync(path.join(template, 'art')).map((f) => fs.readFileSync(path.join(template, 'art', f), 'utf8'))
+  if (kit.used.arts.some((a) => fs.existsSync(path.join(kit.work, a.file)) && samples.includes(fs.readFileSync(path.join(kit.work, a.file), 'utf8')))) say('unfinished', 'an illustration of the sample is still in use')
 }
 
 // ---- nothing is forgotten

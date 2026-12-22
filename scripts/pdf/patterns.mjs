@@ -2,6 +2,12 @@
 // the content comes from pages.mjs. Everything else is built freely from the blocks of kit.mjs.
 // Every ready page is called as: name('Title', {from, proof, id, sub}, {its data}).
 
+/** The short PDF: what it needs, as ready pages or kinds of blocks, and why. */
+export const SHORT = [
+  [['map'], 'who talks to whom'], [['sequence', 'steps'], 'the main path in order'], [['code'], 'the one function to know'],
+  [['failure', 'complaints', 'whatIf'], 'what breaks and what to do'], [['ask'], 'three questions'],
+]
+
 /** Topics the strict check wants to see made by a ready page, or explained in ownDesign of project.json. */
 export const EXPECTED = ['legend', 'glossary', 'stack', 'size', 'firstFiles', 'assessment', 'questions', 'request', 'operations', 'whatIf', 'failure', 'complaints', 'walkthrough', 'priorities']
 
@@ -29,6 +35,10 @@ export function makePatterns({blocks, words, project, take, count, problem, page
       [4, d.note ? 5 : 6, panel({icon: 'scales', tone: 'none', title: words.grades}, rows('legend grades', [['check-circle', words.good, d.grades?.[0], 'good'], ['wrench', words.better, d.grades?.[1], 'warn'], ['warning', words.change, d.grades?.[2], 'bad']], 3, 3, 'none'))],
       [4, d.note ? 5 : 6, panel({icon: 'fingerprint', tone: 'none', title: words.origins}, rows('legend origins', Object.entries(d.origins ?? {}).map(([name, text]) => [{run: 'flask', read: 'code', doc: 'file-text', plan: 'flag', idea: 'lightbulb'}[name] ?? name, (words[name] ?? name).replace(/^./u, (c) => c.toUpperCase()), text]), 3, 5, 'none'))],
       ...remark(d.note)]),
+
+    /** The whole module on one page, the first one of the short PDF. Six {icon, title, text, tone}: what it is for, how it goes,
+        where to start, what holds, what breaks, what to know before a change. */
+    essentials: ready('essentials', null, [], (d) => count('essentials', d, 6, 6, 'thoughts').map((x) => [4, 3, tile(x)])),
 
     /** Words with one meaning. head: [word, meaning], words: [[icon, word, meaning], ...] 5-8 */
     glossary: ready('glossary', ['head', 'words'], [], (d) => [[12, 6, table(d.head, count('glossary', d.words, 5, 8, 'words').map(([icon, word, meaning]) => [[icon, word], meaning]), [22, 78])]]),

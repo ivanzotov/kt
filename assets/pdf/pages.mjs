@@ -11,7 +11,7 @@ chapter('What the module is for', {
   goals: [['chat-circle-text', 'Explain the module to a colleague in two minutes'], ['map-trifold', 'Show who talks to whom'], ['folder-open', 'Open the right file first']],
 })
 
-page('Only one service talks to Stripe', {from: ['read']},
+page('Only one service talks to Stripe', {id: 'map', from: ['read']},
   [12, 5, map([
     {id: 'anna', at: [0, 0], icon: 'user', title: 'Anna', text: 'picks a book'},
     {id: 'web', at: [0, 2], icon: 'browser', tone: 'c', title: 'Website', text: 'cart and checkout'},
@@ -31,7 +31,7 @@ page('Only one service talks to Stripe', {from: ['read']},
   ])],
   [12, 1, note('info', 'The website never sees the card number. Stripe shows the card form itself.')])
 
-page('Six words that mean exactly one thing', {from: ['read'], explains: ['Cart', 'Order', 'Payment', 'Refund']},
+page('Six words that mean exactly one thing', {id: 'words', from: ['read'], explains: ['Cart', 'Order', 'Payment', 'Refund']},
   [4, 3, tile({icon: 'shopping-cart', title: 'Cart', text: 'Books Anna picked but has not paid for. Table `carts`'})],
   [4, 3, tile({icon: 'receipt', title: 'Order', text: 'A paid cart. It never changes again. Table `orders`'})],
   [4, 3, tile({icon: 'credit-card', tone: 'b', title: 'Payment', text: 'One attempt to charge a card. An order may have several. Table `payments`'})],
@@ -39,7 +39,7 @@ page('Six words that mean exactly one thing', {from: ['read'], explains: ['Cart'
   [4, 3, tile({icon: 'books', tone: 'b', title: 'Set aside', text: 'The book is kept for Anna for 15 minutes, nobody else can buy it'})],
   [4, 3, tile({icon: 'arrow-u-up-left', tone: 'd', title: 'Refund', text: 'Money goes back to the card. Today a person does it by hand'})])
 
-stack('Three tools and one idea carry the module', {from: ['read']}, [
+stack('Three tools and one idea carry the module', {id: 'stack', from: ['read']}, [
   {name: 'Stripe', kind: 'tool', what: 'A service that charges bank cards and keeps their numbers.', here: 'Charges the card and gives the money back.', url: 'https://docs.stripe.com/payments', seen: '/v1/charges'},
   {name: 'PostgreSQL', kind: 'tool', what: 'A database: tables, queries and locks.', here: 'Keeps the carts, the payments and the orders.', url: 'https://www.postgresql.org/about/', seen: 'CREATE TABLE'},
   {name: 'Row lock', kind: 'approach', icon: 'lock', what: 'Whoever takes a row first makes the others wait.', here: 'A second click waits until the first one is done.', url: 'https://www.postgresql.org/docs/current/explicit-locking.html', seen: 'lockById'},
@@ -81,7 +81,7 @@ chapter('How it works and breaks', {
   goals: [['path', 'Follow a payment from the click to the database'], ['warning-circle', 'Predict what a failure does'], ['code', 'Name the line that protects from paying twice']],
 })
 
-page('The order is saved only after Stripe says yes', {from: ['read']},
+page('The order is saved only after Stripe says yes', {id: 'path', from: ['read']},
   [8, 6, sequence([['web', 'Website', 'browser', 'c', 'routes.js'], ['pay', 'Payments', 'credit-card', 'a', 'OrderService.js'], ['db', 'PostgreSQL', 'logo:PostgreSQL'], ['stripe', 'Stripe', 'logo:Stripe', 'none', 'StripeClient.js']], [
     ['web', 'pay', '`pay` the cart', '', 'c'],
     ['pay', 'db', '`lockById`: lock the cart', '', 'a'],
@@ -116,7 +116,7 @@ operations('Who changes which table', {from: ['read']}, {
   code: ['OrderService.js#pay', 'RefundService.js#refund', 'OrderService.js#sendReceipt'],
 })
 
-walkthrough('Lock, look, and only then charge', {from: ['read']}, {
+walkthrough('Lock, look, and only then charge', {id: 'code', from: ['read']}, {
   file: 'src/OrderService.js', lines: ['7-23'],
   notes: [
     [10, 'The second click waits here', 'It continues when the first one is saved.'],
@@ -125,7 +125,7 @@ walkthrough('Lock, look, and only then charge', {from: ['read']}, {
   ],
 })
 
-failure('Stripe is silent, and Anna sees an error', {from: ['run'], proof: 'tests'}, {
+failure('Stripe is silent, and Anna sees an error', {id: 'failure', from: ['run'], proof: 'tests'}, {
   steps: [
     {icon: 'cursor-click', tone: 'accent', when: '14:00:00', title: 'Anna pays', text: 'The cart is locked and the book is set aside.'},
     {icon: 'cloud-slash', tone: 'bad', when: '14:00:10', title: 'No answer', text: 'After ten seconds the module stops waiting.'},
@@ -137,7 +137,7 @@ failure('Stripe is silent, and Anna sees an error', {from: ['run'], proof: 'test
   fix: 'Find the payment in Stripe by the cart number and save the order by hand',
 })
 
-complaints('From a complaint to the repair', {from: ['run'], proof: 'tests'}, {
+complaints('From a complaint to the repair', {id: 'complaints', from: ['run'], proof: 'tests'}, {
   head: ['What people say', 'Where to look', 'What to do'],
   rows: [
     ['credit-card', 'I paid, but there is no order', '`payments` without an order: Stripe answered too late', 'Save the order by hand', 'bad'],

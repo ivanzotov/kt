@@ -16,14 +16,15 @@ Explain one module, pull request or task to a developer who has never seen the c
 ```
 
 - **target**: a path, package, module name, pull request or task. If it is missing, ask.
-- **format**: make what the user asks for. They say PDF, make only the PDF; they say video, make only the video. They name neither, make the PDF. Make both only when they ask for both.
+- **format**: make what the user asks for. They say PDF, make only the PDF; they say video, make only the video. They name neither, make the PDF. Make a PDF and a video only when they ask for both.
 - **language**: a PDF is in the language the user writes in. A video is always in English: voice, subtitles and screen.
-- **length**: for a video, `short` (3–5 minutes, the idea only) or `long` (20–30 minutes, down to the code). Default: `long`.
+- **length** of a PDF: by default **two** files, the full one and a short one with the fifth that gives most of the understanding. `full` or `short`, in any words ("only the short one", "just the full PDF"), makes only that one.
+- **length** of a video: `short` (3–5 minutes, the idea only) or `long` (20–30 minutes, down to the code). Default: `long`.
 - **reference**: a finished PDF or video whose style to follow.
 
 | Format | Read before starting | Result |
 |---|---|---|
-| PDF | [references/pdf.md](references/pdf.md), [references/design.md](references/design.md) | One PDF, seven chapters |
+| PDF | [references/pdf.md](references/pdf.md), [references/design.md](references/design.md) | Two PDFs: the full one with seven chapters, the short one of 10–20 pages |
 | Video | [references/video.md](references/video.md), [references/design.md](references/design.md) | One mp4 with voice and subtitles |
 
 If the user asks for both, do the research once and make the PDF first. The video then uses the same example, words, colours and illustrations, and sends the viewer to the PDF for tables and reference lists.
@@ -54,7 +55,7 @@ Afterwards the developer can:
 4. **Change** something small and know what to check.
 5. **Judge**: name the weak spots and the plans.
 
-A short video covers skill 1 and the idea behind 3. Say so when handing it over.
+A short PDF or video covers skill 1, the start of 2 and the idea behind 3. Say so when handing it over.
 
 ## Research
 

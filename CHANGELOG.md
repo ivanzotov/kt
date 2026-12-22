@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0
+
+- By default two PDFs: the full one and a short one of 10 to 20 pages with the fifth that gives most of the understanding. Ask for only one and only that one is made.
+- The short one takes over pages of the full one with `reuse`, so the two never disagree. It starts with a new ready page, `essentials`: the module in six sentences.
+- `kt.mjs build` makes both or none. The other commands take `--short`.
+- Older work folders need the new `words` and a `short.mjs`, or `"versions": ["full"]`.
+
 ## 0.6.0
 
 - A ready page for the stack: tools, libraries, standards and approaches, each with its logo, what it is, what this code does with it and a link. What a pull request adds is marked.

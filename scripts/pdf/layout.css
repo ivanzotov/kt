@@ -167,6 +167,7 @@ td:first-child { color: var(--ink); font-weight: 600 }
 
 .toc a { display: grid; grid-template-columns: 1fr 32px; gap: 12px; font-size: 17px; line-height: 24px; padding: 4px 0; text-decoration: none }
 .toc span:last-child { text-align: right; font-variant-numeric: tabular-nums }
+.toc.plain a { font-size: 22px; line-height: 32px; padding: 8px 0 7px; border-bottom: 1px solid var(--line) }
 .toc a.ch { grid-template-columns: 32px 1fr 32px; font-size: 20px; line-height: 28px; font-weight: 650; color: var(--ink); padding: 0 0 12px }
 .toc a.ch:not(:first-child) { margin-top: 24px }
 .names p { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 16px; font-size: 17px; line-height: 24px; padding: 4px 0; background: linear-gradient(var(--line), var(--line)) bottom / 100% 1px no-repeat }

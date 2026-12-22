@@ -5,9 +5,10 @@
 //   node kt.mjs look [folder] [pages]           pictures of the pages in out/look, for example: look . 12-20
 //   node kt.mjs prove <name> [--in <folder>] -- <command>   runs a command and records the result as a proof
 //   node kt.mjs sample [folder]                 out/sample.pdf, stamped on every page, before the whole PDF is ready
-//   node kt.mjs build [folder]                  out/result.pdf, only when there is not a single problem
+//   node kt.mjs build [folder]                  the finished PDF, only when there is not a single problem
 //   node kt.mjs compare <old.pdf> [folder]     after a change in the skill: which pages look different, side by side in out/compare
 //   node kt.mjs grid [folder]                   out/grid.pdf with the grid drawn over every page
+//   build makes the versions that project.json asks for: result.pdf and result-short.pdf. The others take --short for the short one.
 import {execFileSync, spawnSync} from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -16,7 +17,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url'
 import {repoFolder, prove, readSource} from './facts.mjs'
 import {checkLinks, checkStack} from './claims.mjs'
 import {esc, makeKit} from './kit.mjs'
-import {checkComplete, checkSettings, checkTerms, checkTexts, checkTheme} from './rules.mjs'
+import {checkComplete, checkSettings, checkShort, checkTerms, checkTexts, checkTheme} from './rules.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 export const TEMPLATE = path.join(HERE, '../../assets/pdf')
@@ -39,16 +40,19 @@ const pack = (items, height, limit = 552) => {
 const threeColumns = (columns, name, draw) => Array.from({length: 3}, (_, i) =>
   `<div class="block" data-size="4x6" style="grid-area:span 6/span 4"><div class="${name}">${(columns[i] ?? []).map(draw).join('')}</div></div>`).join('')
 
-function compose({project, kit, stamp, grid, work}) {
+function compose({project, kit, stamp, grid, work, short}) {
   const {pages, icon, origin, withLogos, arrowHeads} = kit, {words} = project, problems = []
   const entries = pages.slice(1).map((p) => ({page: p, head: p.kind === 'opener', title: plain(p.title)}))
   const last = {page: {id: 'index', title: words.index}, title: words.index}
-  const tocColumns = pack([...entries, last], (e, first) => e.head ? (first ? 40 : 64) : e.title.length > 42 ? 56 : 32)
+  const listed = short ? entries : [...entries, last]
+  const tocColumns = pack(listed, (e, first) => e.head ? (first ? 40 : 64) : e.title.length > 42 ? 56 : 32)
   // A short document gets a column per chapter.
   const heads = entries.filter((e) => e.head).length
-  if (tocColumns.length < 3 && heads < 4) {
+  // The short PDF has no chapters: one list over the whole width, or two.
+  if (short) tocColumns.splice(0, Infinity, ...(entries.length > 11 ? chunk(entries, Math.ceil(entries.length / 2)) : [entries]))
+  else if (tocColumns.length < 3 && heads < 4) {
     tocColumns.length = 0
-    for (const e of [...entries, last]) (e.head || !tocColumns.length || (e.page.chapter === 0 && tocColumns.length === heads && heads < 3)) ? tocColumns.push([e]) : tocColumns.at(-1).push(e)
+    for (const e of listed) (e.head || !tocColumns.length || (e.page.chapter === 0 && tocColumns.length === heads && heads < 3)) ? tocColumns.push([e]) : tocColumns.at(-1).push(e)
   }
   const tocPages = chunk(tocColumns, 3).map((columns, i) => ({kind: 'contents', id: i ? `contents${i + 1}` : 'contents', title: words.contents + (i ? `, ${i + 1}` : ''), chapter: 0, columns, texts: [], problems: []}))
   pages.splice(1, 0, ...tocPages)
@@ -63,12 +67,14 @@ function compose({project, kit, stamp, grid, work}) {
   // A long name next to many page numbers takes two lines.
   const indexHeight = (name) => name.length * 9.8 > 424 - Math.min(names[name].size, 6) * 26 ? 57 : 33
   const indexColumns = sorted.length < 51 ? chunk(sorted, Math.max(6, Math.ceil(sorted.length / 3))) : pack(sorted, indexHeight)
-  const indexPages = chunk(sorted.length ? indexColumns : [], 3).map((columns, i) => ({kind: 'index', id: i ? `index${i + 1}` : 'index', title: words.index + (i ? `, ${i + 1}` : ''), chapter: 0, columns, texts: [], problems: []}))
-  if (!indexPages.length) problems.push('there are no `names` in code type, so the index is empty')
+  const indexPages = chunk(sorted.length && !short ? indexColumns : [], 3).map((columns, i) => ({kind: 'index', id: i ? `index${i + 1}` : 'index', title: words.index + (i ? `, ${i + 1}` : ''), chapter: 0, columns, texts: [], problems: []}))
+  if (!indexPages.length && !short) problems.push('there are no `names` in code type, so the index is empty')
   indexPages.forEach((p) => { pages.push(p); p.number = pages.length })
   if (indexPages.length) last.page = indexPages[0]
 
-  for (const p of tocPages) p.html = `<h1>${esc(p.title)}</h1><div class="body">${threeColumns(p.columns, 'toc', ({page, head, title}) =>
+  if (short) for (const p of tocPages) p.html = `<h1>${esc(p.title)}</h1><div class="body">${p.columns.map((list, i) =>
+    `<div class="block" data-size="${12 / p.columns.length}x6" style="grid-area:1/${1 + i * 6}/span 6/span ${12 / p.columns.length}"><div class="toc plain">${list.map(({page, title}) => `<a href="#${page.id}"><span>${esc(title)}</span><span>${page.number}</span></a>`).join('')}</div></div>`).join('')}</div>`
+  else for (const p of tocPages) p.html = `<h1>${esc(p.title)}</h1><div class="body">${threeColumns(p.columns, 'toc', ({page, head, title}) =>
     `<a href="#${page.id}" class="${head ? 'ch' : ''}">${head ? icon(page.icon, 28) : ''}<span>${head ? page.chapter + '. ' : ''}${esc(title)}</span><span>${page.number}</span></a>`)}</div>`
   for (const p of indexPages) p.html = `<h1>${esc(p.title)}</h1><div class="body">${threeColumns(p.columns, 'names', (name) =>
     `<p><span><code>${name}</code></span><span>${[...names[name].values()].slice(0, 6).map((x) => link(x, x.number)).join(', ')}</span></p>`)}</div>`
@@ -76,12 +82,14 @@ function compose({project, kit, stamp, grid, work}) {
   const chapters = pages.filter((p) => p.kind === 'opener')
   const footer = (p) => {
     const now = chapters.find((c) => c.chapter === p.chapter)
-    return `<footer>${now ? link(now, `${esc(words.chapter)} ${now.chapter}. ${esc(plain(now.title))}`) : `<span>${esc(project.footer)}</span>`}${(p.from ?? []).map(origin).join('')}<span class="way">${chapters.map((c) => `<i class="${c.chapter <= p.chapter ? 'past' : ''}"></i>`).join('')}</span>${link(tocPages[0], esc(words.contents))}<span class="num">${p.number} / ${pages.length}</span></footer>`
+    return `<footer>${now ? link(now, `${esc(words.chapter)} ${now.chapter}. ${esc(plain(now.title))}`) : `<span>${esc(project.footer)}${short ? `. ${esc(words.short)}` : ''}</span>`}${(p.from ?? []).map(origin).join('')}<span class="way">${chapters.map((c) => `<i class="${c.chapter <= p.chapter ? 'past' : ''}"></i>`).join('')}</span>${link(tocPages[0], esc(words.contents))}<span class="num">${p.number} / ${pages.length}</span></footer>`
   }
   // A long name may go to the next line only between its words.
   const breakable = (html) => html.replace(/(?<!<pre>)<code>([^<]{12,})<\/code>/g, (all, name) => `<code>${name.replace(/(?<=[a-z0-9])(?=[A-Z])|(?<=[._/:-])(?=\w)/g, '<wbr>')}</code>`)
-  const sections = pages.map((p) => `<section id="${p.id}" class="${['cover', 'opener', 'contents', 'index'].includes(p.kind) ? p.kind : ''}" data-kind="${p.kind ?? 'page'}">${(p.alias ?? []).map((id) => `<a id="${id}" class="alias">&nbsp;</a>`).join('')}${withLogos(breakable(p.html))}${p.kind === 'cover' ? '' : footer(p)}${stamp ? `<b class="stamp">${stamp}</b>` : ''}</section>`).join('\n')
   const ids = pages.flatMap((p) => [p.id, ...(p.alias ?? [])])
+  // A page taken over from the full PDF may lead to a page that stayed there.
+  for (const p of pages) if (p.reused) p.html = p.html.replace(/<a href="#([^"]+)"[^>]*>([\s\S]*?)<\/a>/g, (all, id, text) => ids.includes(id) ? all : `${text} (${esc(words.inFull)})`)
+  const sections = pages.map((p) => `<section id="${p.id}" class="${['cover', 'opener', 'contents', 'index'].includes(p.kind) ? p.kind : ''}" data-kind="${p.kind ?? 'page'}">${(p.alias ?? []).map((id) => `<a id="${id}" class="alias">&nbsp;</a>`).join('')}${withLogos(breakable(p.html))}${p.kind === 'cover' ? '' : footer(p)}${stamp ? `<b class="stamp">${stamp}</b>` : ''}</section>`).join('\n')
   for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) problems.push(`two pages have the id "${id}"`)
   for (const p of pages) for (const [, id] of p.html.matchAll(/href="#([^"]+)"/g)) if (!ids.includes(id)) problems.push(`page ${p.number} (${plain(p.title)}): a link leads to "#${id}", there is no such page. Ids: ${ids.filter((x) => !/^p\d+$/.test(x)).join(', ')}`)
 
@@ -109,10 +117,10 @@ function compose({project, kit, stamp, grid, work}) {
 
 // ---- programs
 
-function chromeRun(out, ...args) {
+function chromeRun(out, page, ...args) {
   const chrome = process.env.CHROME ?? ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', 'C:/Program Files/Google/Chrome/Application/chrome.exe'].find((f) => fs.existsSync(f))
   if (!chrome) throw new Error('Chrome is not found. Set CHROME to its path')
-  return execFileSync(chrome, ['--headless=new', '--disable-gpu', '--allow-file-access-from-files', `--user-data-dir=${path.join(out, 'profile')}`, '--virtual-time-budget=5000', ...args, String(pathToFileURL(path.join(out, 'pages.html')))], {encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'], timeout: 180000})
+  return execFileSync(chrome, ['--headless=new', '--disable-gpu', '--allow-file-access-from-files', `--user-data-dir=${path.join(out, 'profile')}`, '--virtual-time-budget=5000', ...args, String(pathToFileURL(path.join(out, page)))], {encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'], timeout: 180000})
 }
 function python(script, ...args) {
   const versions = path.join(os.homedir(), 'Library/Python')
@@ -127,18 +135,31 @@ function python(script, ...args) {
 // ---- one pass over the content
 
 /** mode: check, look, grid, sample or build. Returns every problem found; prints nothing. */
-export async function inspect(folder, mode = 'check', {browser = true} = {}) {
-  const work = path.resolve(folder), out = path.join(work, 'out')
+/** Runs the files with the pages, the short version last. */
+async function write(kit, work, files) {
+  for (const file of files) {
+    const content = (await import(`${pathToFileURL(path.join(work, file))}?${Date.now()}${Math.random()}`)).default
+    if (typeof content !== 'function') throw new Error(`${file} must have: export default ({cover, page, ...}) => { ... }`)
+    if (file === 'short.mjs') kit.startShort()
+    await content(kit.blocks)
+  }
+}
+
+export async function inspect(folder, mode = 'check', {browser = true, short = false} = {}) {
+  const work = path.resolve(folder), out = path.join(work, 'out'), tag = short ? '-short' : ''
   const problems = [], say = (id, text) => problems.push({id, text})
   fs.mkdirSync(out, {recursive: true})
   // An old result must never be taken for a new one.
-  for (const f of ['result.pdf', 'sample.pdf', 'grid.pdf', 'printed.pdf', 'info.json', 'pages.html']) fs.rmSync(path.join(out, f), {force: true})
-  for (const f of ['project.json', 'pages.mjs', 'theme.css', 'package.json']) if (!fs.existsSync(path.join(work, f))) { say('folder', `${work} has no ${f}. Make the folder with: kt.mjs new <folder> --repo <project>`); return {problems} }
+  for (const f of ['result.pdf', 'sample.pdf', 'grid.pdf', 'printed.pdf', 'info.json', 'pages.html']) fs.rmSync(path.join(out, f.replace('.', tag + '.')), {force: true})
+  for (const f of ['project.json', 'theme.css', 'package.json']) if (!fs.existsSync(path.join(work, f))) { say('folder', `${work} has no ${f}. Make the folder with: kt.mjs new <folder> --repo <project>`); return {problems} }
   if (!fs.existsSync(path.join(work, 'node_modules/@phosphor-icons/core'))) { say('folder', `run npm install in ${work}`); return {problems} }
 
   let project
   try { project = JSON.parse(fs.readFileSync(path.join(work, 'project.json'), 'utf8')) } catch (e) { say('settings', `project.json is broken: ${e.message}`); return {problems} }
   checkSettings({project, work, say, template: TEMPLATE})
+  const versions = project.versions ?? ['full', 'short'], both = versions.length > 1
+  if (!problems.length && !versions.includes(short ? 'short' : 'full')) say('settings', `versions of project.json has no "${short ? 'short' : 'full'}"${short ? '' : ', so add --short'}`)
+  if (versions.includes('short') && !fs.existsSync(path.join(work, 'short.mjs'))) say('folder', `${work} has no short.mjs. Write the short version, or take "short" out of versions in project.json`)
   if (problems.length) return {problems}
   const fonts = checkTheme({work, project, say, template: TEMPLATE, mode, untouched: untouched(work)})
   const source = readSource({work, project, problem: say})
@@ -149,9 +170,7 @@ export async function inspect(folder, mode = 'check', {browser = true} = {}) {
     for (const [, goal] of fs.readFileSync(path.join(work, f), 'utf8').matchAll(/(?:\bfrom|\bimport)\s*\(?\s*['"]([^'"]+)['"]/g)) if (!/^\.\.?\//.test(goal)) say('import', `${f} imports "${goal}". Pages use only the blocks they are given and files of this folder`)
   if (problems.some((p) => p.id === 'import')) return {problems}
   try {
-    const content = (await import(`${pathToFileURL(path.join(work, 'pages.mjs'))}?${Date.now()}${Math.random()}`)).default
-    if (typeof content !== 'function') throw new Error('pages.mjs must have: export default ({cover, chapter, page, ...}) => { ... }')
-    await content(kit.blocks)
+    await write(kit, work, [...(versions.includes('full') ? ['pages.mjs'] : []), ...(short ? ['short.mjs'] : [])])
   } catch (e) {
     const at = String(e.stack).split('\n').find((l) => l.includes(String(pathToFileURL(work))))?.match(/([\w-]+\.m?js)[^:]*:(\d+)/)
     say('content', `${at ? `${at[1]} line ${at[2]}: ` : ''}${e.message}. Blocks: ${Object.keys(kit.blocks).join(', ')}`)
@@ -159,27 +178,37 @@ export async function inspect(folder, mode = 'check', {browser = true} = {}) {
   }
   if (kit.pages[0]?.kind !== 'cover') { say('order', 'the first page must be the cover'); return {problems} }
   if (kit.left().length) kit.pages.at(-1).problems.push(...kit.left())
-  if (mode === 'build') checkComplete({kit, project, work, source, say, template: TEMPLATE})
+  if (mode === 'build' && short) checkShort({kit, project, say, template: TEMPLATE})
+  else if (mode === 'build') checkComplete({kit, project, work, source, say, template: TEMPLATE})
   kit.answerPages()
 
-  const done = compose({project, kit, work, grid: mode === 'grid', stamp: {look: 'DRAFT', grid: 'GRID', sample: 'SAMPLE'}[mode]})
+  const done = compose({project, kit, work, short, grid: mode === 'grid', stamp: {look: 'DRAFT', grid: 'GRID', sample: 'SAMPLE'}[mode]})
   for (const p of kit.pages) {
     const where = `page ${p.number} (${plain(p.title).slice(0, 40)})`
     for (const x of p.problems) say(x.id, `${where}: ${x.text}`)
     checkTexts({page: p, project, source, lines: kit.used.lines, say: (id, text) => say(id, `${where}: ${text}`)})
   }
   done.problems.forEach((text) => say('link', text))
-  checkTerms({pages: kit.pages, project, say, plain})
-  checkStack({source, project, used: kit.used, say})
+  checkTerms({pages: kit.pages, project, say, plain, short})
+  // The short PDF may show a part of the stack, and leftovers are looked for in the full one.
+  if (!short) checkStack({source, project, used: kit.used, say})
   const remarks = ['sample', 'build'].includes(mode) ? await checkLinks(kit.used.web, say) : []
-  for (const k of kit.claims.unused()) say('settings', `project.json: indirect["${k}"] is not needed, the code shows it or no arrow says it`)
-  for (const name of Object.keys(project.icons ?? {})) if (!kit.used.icons.has(name)) say('settings', `project.json: the icon "${name}" is not used on any page`)
-  for (const name of Object.keys(project.facts ?? {})) if (!kit.used.facts.has(name)) say('settings', `project.json: the fact "${name}" is not used on any page`)
+  // What neither version uses is a leftover. A mistake in short.mjs is reported by its own check.
+  let all = kit
+  if (both && !short) {
+    all = makeKit({work, project, source})
+    try { await write(all, work, ['pages.mjs', 'short.mjs']) } catch { all = null }
+  }
+  if (all && !(both && short)) {
+    for (const k of all.claims.unused()) say('settings', `project.json: indirect["${k}"] is not needed, the code shows it or no arrow says it`)
+    for (const name of Object.keys(project.icons ?? {})) if (!all.used.icons.has(name)) say('settings', `project.json: the icon "${name}" is not used on any page`)
+    for (const name of Object.keys(project.facts ?? {})) if (!all.used.facts.has(name)) say('settings', `project.json: the fact "${name}" is not used on any page`)
+  }
 
   let summary = ''
   if (browser) {
-    fs.writeFileSync(path.join(out, 'pages.html'), done.html)
-    const report = chromeRun(out, '--window-size=1536,864', '--dump-dom').match(/<pre id="audit"[^>]*>([\s\S]*?)<\/pre>/)
+    fs.writeFileSync(path.join(out, `pages${tag}.html`), done.html)
+    const report = chromeRun(out, `pages${tag}.html`, '--window-size=1536,864', '--dump-dom').match(/<pre id="audit"[^>]*>([\s\S]*?)<\/pre>/)
     if (!report) say('layout', 'the layout check did not run')
     else {
       const read = JSON.parse(report[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&'))
@@ -187,12 +216,12 @@ export async function inspect(folder, mode = 'check', {browser = true} = {}) {
       read.found.forEach((text) => say('layout', text))
     }
   }
-  const info = {title: project.title, author: project.author, subject: `${project.footer}. ${source.asOf}`, language: project.language, keywords: project.keywords ?? [], fonts, pictures: done.html.match(/role="img"|<img (?![^>]*alt="")/g)?.length ?? 0, ...done.info}
-  fs.writeFileSync(path.join(out, 'info.json'), JSON.stringify(info, null, 1))
+  const info = {title: project.title + (short ? `. ${project.words.short}` : ''), author: project.author, subject: `${project.footer}. ${source.asOf}`, language: project.language, keywords: project.keywords ?? [], fonts, pictures: done.html.match(/role="img"|<img (?![^>]*alt="")/g)?.length ?? 0, ...done.info}
+  fs.writeFileSync(path.join(out, `info${tag}.json`), JSON.stringify(info, null, 1))
   const unique = problems.filter((p, i) => problems.findIndex((q) => q.text === p.text) === i)
   return {problems: unique, pages: kit.pages, summary, out, source, project, remarks}
 }
-const untouched = (work) => ['pages.mjs', 'theme.css'].every((f) => fs.readFileSync(path.join(work, f), 'utf8') === fs.readFileSync(path.join(TEMPLATE, f), 'utf8'))
+const untouched = (work) => ['pages.mjs', 'theme.css'].every((f) => fs.existsSync(path.join(work, f)) && fs.readFileSync(path.join(work, f), 'utf8') === fs.readFileSync(path.join(TEMPLATE, f), 'utf8'))
 
 // ---- the command line
 
@@ -223,37 +252,66 @@ async function main([mode, ...rest]) {
   // The old PDF may be the result in this folder, which the next lines replace.
   const kept = old && path.join(os.tmpdir(), `kt-${process.pid}.pdf`)
   if (kept) fs.copyFileSync(old, kept)
-  if (!['check', 'look', 'compare', 'grid', 'sample', 'build'].includes(mode)) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 10).map((l) => l.slice(3)).join('\n')); return 2 }
+  if (!['check', 'look', 'compare', 'grid', 'sample', 'build'].includes(mode)) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 11).map((l) => l.slice(3)).join('\n')); return 2 }
 
-  const {problems, pages, summary, out, project, remarks} = await inspect(rest[0] ?? '.', mode)
-  problems.forEach((p) => console.log(`[${p.id}] ${p.text}`))
-  if (pages) console.log(`${pages.length} pages. ${summary}. Problems: ${problems.length}`)
-  if (!pages) return 1
-  for (const r of remarks) console.log(`Link: ${r}`)
-  if (mode === 'check' || (problems.length && (mode === 'sample' || mode === 'build'))) {
-    if (mode !== 'check') console.log('No PDF was made. Fix every problem above, in the content and not in the skill')
-    return problems.length ? 1 : 0
-  }
-  chromeRun(out, '--no-pdf-header-footer', `--print-to-pdf=${path.join(out, 'printed.pdf')}`)
-  if (mode === 'grid') { fs.renameSync(path.join(out, 'printed.pdf'), path.join(out, 'grid.pdf')); console.log(path.join(out, 'grid.pdf')); return 0 }
-  if (mode === 'compare') {
-    const seen = python('compare.py', kept, path.join(out, 'printed.pdf'), path.join(out, 'info.json'), path.join(out, 'compare'))
-    fs.rmSync(kept)
-    console.log(seen.text)
-    return seen.ok ? 0 : 1
-  }
-  if (mode === 'look') {
-    const seen = python('look.py', path.join(out, 'printed.pdf'), path.join(out, 'look'), rest[1] ?? '')
-    console.log(seen.text)
-    return seen.ok ? 0 : 1
-  }
-  const result = path.join(out, mode === 'build' ? 'result.pdf' : 'sample.pdf')
-  const end = python('finish_pdf.py', path.join(out, 'printed.pdf'), path.join(out, 'info.json'), result)
+  const short = rest.includes('--short')
+  if (short) rest.splice(rest.indexOf('--short'), 1)
+  const folder = rest[0] ?? '.'
+  if (mode === 'build') return buildAll(folder, short)
+  const seen = await one(folder, mode, short)
+  if (!seen.pages) return 1
+  const {problems, out} = seen, tag = short ? '-short' : '', at = (name) => path.join(out, name.replace('.', tag + '.'))
+  if (mode === 'check') return problems.length ? 1 : 0
+  if (mode === 'sample' && problems.length) { console.log(NOTHING); return 1 }
+  if (mode === 'sample') return finish(seen, short, 'sample.pdf') ? 0 : 1
+  print(out, tag)
+  if (mode === 'grid') { fs.renameSync(at('printed.pdf'), at('grid.pdf')); console.log(at('grid.pdf')); return 0 }
+  const drawn = mode === 'compare'
+    ? python('compare.py', kept, at('printed.pdf'), at('info.json'), path.join(out, 'compare' + tag))
+    : python('look.py', at('printed.pdf'), path.join(out, 'look' + tag), rest[1] ?? '')
+  if (kept) fs.rmSync(kept)
+  console.log(drawn.text)
+  return drawn.ok ? 0 : 1
+}
+
+const NOTHING = 'No PDF was made. Fix every problem above, in the content and not in the skill'
+const print = (out, tag) => chromeRun(out, `pages${tag}.html`, '--no-pdf-header-footer', `--print-to-pdf=${path.join(out, `printed${tag}.pdf`)}`)
+
+/** Checks one version and prints what it found. */
+async function one(folder, mode, short) {
+  const seen = await inspect(folder, mode, {short})
+  seen.problems.forEach((p) => console.log(`[${p.id}] ${p.text}`))
+  if (seen.pages) console.log(`${short ? 'Short: ' : ''}${seen.pages.length} pages. ${seen.summary}. Problems: ${seen.problems.length}`)
+  for (const r of seen.remarks ?? []) console.log(`Link: ${r}`)
+  return seen
+}
+/** Prints one version, adds bookmarks and details, and checks the file itself. */
+function finish({out}, short, name) {
+  const tag = short ? '-short' : '', result = path.join(out, name.replace('.', tag + '.')), printed = path.join(out, `printed${tag}.pdf`)
+  print(out, tag)
+  const end = python('finish_pdf.py', printed, path.join(out, `info${tag}.json`), result)
   console.log(end.text)
-  fs.rmSync(path.join(out, 'printed.pdf'), {force: true})
-  if (!end.ok) { fs.rmSync(result, {force: true}); console.log('No PDF was made') } else console.log(result)
-  const own = Object.entries(project?.ownDesign ?? {})
-  if (end.ok && own.length) console.log(`Pages of your own design instead of a ready one: ${own.map(([k, why]) => `${k} (${why})`).join('; ')}. If one came out better, tell the user: it can become the ready page`)
-  return end.ok ? 0 : 1
+  fs.rmSync(printed, {force: true})
+  if (end.ok) console.log(result)
+  else { fs.rmSync(result, {force: true}); console.log('No PDF was made') }
+  return end.ok
+}
+/** Every version that project.json asks for. Either all of them are made or none. */
+async function buildAll(folder, onlyShort) {
+  let versions = ['full']
+  try { versions = JSON.parse(fs.readFileSync(path.join(folder, 'project.json'), 'utf8')).versions ?? ['full', 'short'] } catch { /* inspect says what is wrong */ }
+  if (onlyShort) throw new Error('build makes the versions of project.json. For the short one alone write "versions": ["short"] there')
+  for (const f of ['result.pdf', 'result-short.pdf']) fs.rmSync(path.join(folder, 'out', f), {force: true})
+  const seen = []
+  for (const v of Array.isArray(versions) && versions.length ? versions : ['full']) seen.push([v === 'short', await one(folder, 'build', v === 'short')])
+  if (seen.some(([, x]) => !x.pages || x.problems.length)) { console.log(NOTHING); return 1 }
+  const made = seen.map(([short, x]) => finish(x, short, 'result.pdf'))
+  if (made.includes(false)) {
+    for (const f of ['result.pdf', 'result-short.pdf']) fs.rmSync(path.join(folder, 'out', f), {force: true})
+    return 1
+  }
+  const own = Object.entries(seen[0][1].project?.ownDesign ?? {})
+  if (own.length) console.log(`Pages of your own design instead of a ready one: ${own.map(([k, why]) => `${k} (${why})`).join('; ')}. If one came out better, tell the user: it can become the ready page`)
+  return 0
 }
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2)).then((code) => process.exit(code), (e) => { console.error(e.message); process.exit(1) })

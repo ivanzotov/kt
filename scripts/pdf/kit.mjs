@@ -41,7 +41,8 @@ export function makeKit({work, project, source}) {
   const require = createRequire(path.join(work, 'package.json'))
   const {words, logos} = project
   const pages = [], questions = [], used = {icons: new Set(), arts: [], facts: new Set(), proofs: new Set(), lines: new Set(), web: new Map(), stack: null}
-  let pending = [], texts = [], chapterNow = 0
+  let pending = [], texts = [], chapterNow = 0, full = null
+  const versions = project.versions ?? ['full', 'short']
   const problem = (id, text) => { pending.push({id, text}) }
   const claims = makeClaims({project, source, problem})
 
@@ -153,12 +154,13 @@ export function makeKit({work, project, source}) {
     const o = take('cover', options, ['title', 'text', 'art'], ['logo'])
     if (pages.length) problem('order', 'the cover must be the first page')
     if (o.logo && !fs.existsSync(path.join(work, o.logo))) problem('art', `no logo file ${o.logo}`)
-    add({kind: 'cover', title: o.title, html: `<div class="words">${o.logo ? `<img class="logo" src="../${esc(o.logo)}" alt="">` : ''}<h1>${rich(o.title)}</h1>${p(o.text)}<small>${rich(project.footer)}. ${esc(source.asOf)}</small></div><div class="art" aria-hidden="true">${art(o.art)}</div>`})
+    add({kind: 'cover', title: o.title, html: `<div class="words">${o.logo ? `<img class="logo" src="../${esc(o.logo)}" alt="">` : ''}<h1>${rich(o.title)}</h1>${p(o.text)}<small>${rich(project.footer)}. ${esc(source.asOf)}${full ? `<br>${esc(words.short)}${versions.includes('full') ? `. ${esc(words.more)}` : ''}` : ''}</small></div><div class="art" aria-hidden="true">${art(o.art)}</div>`})
   }
 
   /** goals: [[icon, text], ...], three of them. Chapters get their numbers by themselves. */
   const chapter = (title, options) => {
     const o = take(`chapter "${title}"`, options, ['icon', 'text', 'goals', 'art'])
+    if (full) problem('short', 'the short PDF has no chapters, only pages')
     chapterNow++
     const goals = count('chapter', o.goals, 3, 3, 'goals')
     add({kind: 'opener', id: 'ch' + chapterNow, title, icon: (icon(o.icon), iconNames.includes(o.icon) ? o.icon : 'question'), html: `<div class="words"><h1>${rich(title)}</h1>${p(o.text)}<h2>${esc(words.goals)}</h2>${list(goals).render()}</div><div class="art" aria-hidden="true">${art(o.art)}</div>`})
@@ -191,6 +193,26 @@ export function makeKit({work, project, source}) {
     if (kinds.includes('matrix') && !kinds.includes('key')) problem('block', 'a matrix needs its key on the same page')
     add({id: o.id, title, kinds, explains: [].concat(o.explains ?? []), kind: main?.kind ?? 'empty', from: origins.filter((x) => ORIGINS[x]), html: `<h1>${rich(title)}</h1>${o.sub ? `<div class="sub">${rich(o.sub)}</div>` : ''}<div class="body">${html}</div>`})
   }
+  // ---- the short version
+
+  /** From here on the pages belong to the short PDF. The pages made so far can be taken over with reuse. */
+  const startShort = () => {
+    full = pages.splice(0)
+    questions.length = 0
+    used.arts.length = 0
+    used.stack = null
+    chapterNow = 0
+    pending = []; texts = []
+  }
+  /** A page of the full PDF, as it is. */
+  const reuse = (id) => {
+    const from = full?.find((x) => x.id === id)
+    if (!full) problem('short', 'reuse is only for short.mjs')
+    else if (!from) problem('short', `reuse('${id}'): pages.mjs has no page with this id${versions.includes('full') ? `. Ids: ${full.map((x) => x.id).filter(Boolean).join(', ') || 'none, give the page an id'}` : ', because versions of project.json has no full'}`)
+    else if (from.kind === 'opener' || from.kinds?.some((k) => k === 'ask')) problem('short', `reuse('${id}'): openers and questions belong to their chapter. Write three questions for the short PDF`)
+    else pages.push({...from, chapter: 0, number: undefined, problems: [...from.problems], reused: true})
+  }
+
   /** "Confirmed by running" needs a recorded run: node kt.mjs prove <name> -- <command> */
   const proof = (given, what) => {
     const list = [].concat(given ?? [])
@@ -522,14 +544,18 @@ export function makeKit({work, project, source}) {
     const o = take('ask', options, ['icon', 'question', 'hint', 'answer'])
     if (!Array.isArray(o.answer) || o.answer.length !== 2) problem('options', 'ask: answer is [short answer, why]')
     return new Block('ask', [[12, 12], [2, 2]], () => {
-      const number = `${chapterNow}.${questions.filter((q) => q.chapter === chapterNow).length + 1}`
+      const number = `${chapterNow ? chapterNow + '.' : ''}${questions.filter((q) => q.chapter === chapterNow).length + 1}`
       questions.push({chapter: chapterNow, number, icon: o.icon, answer: o.answer ?? ['', '']})
-      return `<div class="panel ask t-accent">${chip(o.icon)}<strong>${number}</strong><p>${rich(o.question)}</p><div><small>${rich(o.hint)}</small><small><a href="#answers${chapterNow}">${esc(words.answer)} ${number}</a></small></div></div>`
+      return `<div class="panel ask t-accent">${chip(o.icon)}<strong>${number}</strong><p>${rich(o.question)}</p><div><small>${rich(o.hint)}</small><small><a href="#answers${chapterNow || ''}">${esc(words.answer)} ${number}</a></small></div></div>`
     })
   }
   /** Two chapters on a page. */
   const answerPages = () => {
     const openers = pages.filter((x) => x.kind === 'opener' && questions.some((q) => q.chapter === x.chapter))
+    if (full && questions.length) {
+      page(words.answers, {id: 'answers', from: ['read']}, ...questions.map((q) => [12, 2, tile({icon: q.icon, title: `${q.number}. ${q.answer[0]}`, text: q.answer[1], wide: true})]))
+      Object.assign(pages.at(-1), {from: [], kind: 'answers'})
+    }
     chapterNow = 0
     for (let i = 0; i < openers.length; i += 2) {
       const pair = openers.slice(i, i + 2)
@@ -542,9 +568,9 @@ export function makeKit({work, project, source}) {
     }
   }
 
-  const blocks = {cover, chapter, page, tile, list, panel, text, note, table, matrix, key, stat, bars, steps, map, sequence, drawing, code, example, notes, endpoint, shot, tech, judge, ask}
+  const blocks = {cover, chapter, page, reuse, tile, list, panel, text, note, table, matrix, key, stat, bars, steps, map, sequence, drawing, code, example, notes, endpoint, shot, tech, judge, ask}
   return {
     blocks: {...blocks, ...makePatterns({blocks, words, project, take, count, problem, pages, claims, used})},
-    pages, questions, used, icon, origin, withLogos, arrowHeads, answerPages, claims, left: () => pending,
+    work, pages, questions, used, icon, origin, withLogos, arrowHeads, answerPages, startShort, claims, left: () => pending,
   }
 }

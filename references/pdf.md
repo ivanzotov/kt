@@ -1,8 +1,8 @@
 # PDF
 
-The result is **one PDF** with seven chapters.
+The result is **two PDFs** from one work folder: the full one with seven chapters, and [the short one](#the-short-version) for a quick understanding. If the user asks for only one, make only that one.
 
-Contents: [Steps](#steps) · [Evidence](#evidence) · [Stack](#stack) · [Structure](#structure) · [Navigation](#navigation) · [Length](#length) · [Check](#check)
+Contents: [Steps](#steps) · [Evidence](#evidence) · [Stack](#stack) · [Structure](#structure) · [The short version](#the-short-version) · [Navigation](#navigation) · [Length](#length) · [Check](#check)
 
 ## Steps
 
@@ -14,6 +14,8 @@ Contents: [Steps](#steps) · [Evidence](#evidence) · [Stack](#stack) · [Struct
    It holds only content. The blocks, the grid and the checks stay in the skill, so a page cannot be repaired by weakening a check.
    - `theme.css`: the project's colours, fonts and shapes. The only file with style.
    - `project.json`: title, author, language, logos, the fixed words in the language of the PDF, the `parts` of the module with their icon and colour, the `terms` with the names not to use for them, the `scope` (every file the PDF must explain) and the `facts`.
+   - `versions` in `project.json`: `["full", "short"]`, or only one of them if the user wants one.
+   - `short.mjs`: the pages of the short PDF, see [The short version](#the-short-version).
    - `pages.mjs`: the pages. The sample in it shows the blocks in use; replace all of it. A long PDF can have one file per chapter, imported here.
    - `art/`: the illustrations, one SVG of 802×696 for the cover and each chapter.
 3. **Agree on the style.** Read [design.md](design.md) first.
@@ -22,7 +24,8 @@ Contents: [Steps](#steps) · [Evidence](#evidence) · [Stack](#stack) · [Struct
 4. **Collect the evidence** before writing, see [Evidence](#evidence).
 5. **Build** chapter by chapter. After each one run `kt.mjs check` and fix every problem it lists.
 6. **Look** at the pages: `kt.mjs look`, then see [Check](#check).
-7. **Finish** with `kt.mjs build`. It writes `out/result.pdf` only when nothing is wrong. Never hand over another file.
+7. **Write the short version** when the full one is ready, and check it with `kt.mjs check --short`.
+8. **Finish** with `kt.mjs build`. It writes `out/result.pdf` and `out/result-short.pdf`, both or none, only when nothing is wrong. Never hand over another file.
 
 | Command, run in the work folder | What it does |
 |---|---|
@@ -30,7 +33,8 @@ Contents: [Steps](#steps) · [Evidence](#evidence) · [Stack](#stack) · [Struct
 | `kt.mjs look [12-20]` | Draws the pages as pictures, and sheets of 12, in `out/look` |
 | `kt.mjs prove <name> --in <folder> -- <command>` | Runs a command and records the result in `proofs/<name>.json` |
 | `kt.mjs sample` | `out/sample.pdf`, stamped SAMPLE |
-| `kt.mjs build` | The strict check, then `out/result.pdf` |
+| `kt.mjs build` | The strict check, then every version named in `versions` |
+| `--short` after `check`, `look`, `sample`, `compare` or `grid` | The same for the short PDF |
 | `kt.mjs compare <old.pdf>` | Which pages look different from an earlier PDF, side by side in `out/compare` |
 | `kt.mjs grid` | Draws the grid over the pages. Look at it once after changing the font |
 
@@ -87,6 +91,18 @@ Every chapter has:
 - **An honest assessment** as the second-to-last page, 6 findings. Each has a verdict (good / could be better / should change), the consequence, what to do and whose opinion it is. In chapter 7 the priority list replaces it.
 - **Three questions** as the last page. They test applying the material, not remembering it.
 
+## The short version
+
+A fifth of the pages gives most of the understanding. The reader gets it in 10–15 minutes and can then talk about the module, find the main code and recognize the main failure.
+
+- **10–20 pages**, with the cover, the contents and the answers. No chapters, no index.
+- **First page: `essentials`**, the whole module in six sentences: what it is for, how it goes, where to start, what holds, what breaks, what to know before a change. Somebody who reads only this page already knows the main thing.
+- **Then the best pages of the full PDF**, taken over with `reuse('id')`: who talks to whom, the words, the stack, the main path, the one function to know, the main failure, the complaints or the priorities. Give such a page an `id` in `pages.mjs`. A page is never copied, so the two PDFs cannot disagree.
+- **Last page: three questions** about the main thing, not taken from the full PDF. Their answers are added by themselves.
+- **How to choose a page**: would a newcomer make a mistake or get lost in the first week without it? If not, leave it out. Rare cases, reference lists, all endpoints and all classes stay in the full PDF.
+- A page that needs a chapter of explanation first is the wrong page. Make a simpler one for `short.mjs`.
+- **Only the short one asked for**: study the code just as carefully, but write all pages in `short.mjs` with the same blocks. `reuse` and `pages.mjs` are not needed then.
+
 ## Navigation
 
 Nobody reads 80 pages in a row twice. The second time the reader looks for one thing, so everything leads somewhere:
@@ -103,7 +119,7 @@ All of this is made for you, also the chapter numbers, the numbers of the questi
 
 ## Length
 
-Up to 15 files, 30–40 pages; around 40 files, 70–85 pages; scale in proportion between and slightly above. Over 100 files, first propose how to split the module.
+The full PDF: up to 15 files, 30–40 pages; around 40 files, 70–85 pages; scale in proportion between and slightly above. Over 100 files, first propose how to split the module.
 
 ## Check
 
@@ -111,6 +127,7 @@ Up to 15 files, 30–40 pages; around 40 files, 70–85 pages; scale in proporti
 
 - **Truth**: code, names, numbers and proofs, as described in [Evidence](#evidence).
 - **Completeness**: seven chapters of at least four pages, an assessment second to last and three questions last, findings that are not only praise, a map, a sequence, steps, a matrix, numbers, five code pages, its own illustration for each chapter, every file of the scope named, enough pages, nothing left from the sample.
+- **The short one**: 10 to 20 pages, `essentials` first, a map, the main path, code, a failure and three questions, no page twice, every word explained in it.
 - **Access** (from WCAG 2.2, as far as a script can see): text has contrast 4.5 and arrows 3. Every picture, diagram and mark has words. Colour is never the only sign, and the colours of the parts differ for colour-blind people. Blocks are read in the order they are seen. A link says where it leads.
 - **Wording**: at most 20 words in a sentence, no officialese (`wording.json`, English and Russian). One name for one thing, and no word before its explanation.
 - **Claims**: arrows between files, the table of who changes what, and the evidence of every "should change" are compared with the code.

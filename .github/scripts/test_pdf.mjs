@@ -1,12 +1,14 @@
 // Breaks the sample in one place at a time and expects the check to name exactly that mistake.
-//   node .github/scripts/test_pdf.mjs <folder made by sample.sh>/pdf
+//   node .github/scripts/test_pdf.mjs <folder made by sample.sh>/pdf [1/4]
+// 1/4 runs a quarter of the mistakes. Give each quarter a folder of its own and run them side by side.
 import fs from 'node:fs'
 import path from 'node:path'
 import {checkLinks, checkStack} from '../../scripts/pdf/claims.mjs'
 import {inspect} from '../../scripts/pdf/kt.mjs'
 
 const work = path.resolve(process.argv[2])
-const files = Object.fromEntries(['pages.mjs', 'project.json', 'theme.css', 'proofs/tests.json'].map((f) => [f, fs.readFileSync(path.join(work, f), 'utf8')]))
+const [part_, parts] = (process.argv[3] ?? '1/1').split('/').map(Number)
+const files = Object.fromEntries(['pages.mjs', 'short.mjs', 'project.json', 'theme.css', 'proofs/tests.json'].map((f) => [f, fs.readFileSync(path.join(work, f), 'utf8')]))
 const tile = "title: 'Order', text: 'A paid cart. It never changes again. Table `orders`'"
 const text = (words) => [tile, `title: 'Order', text: '${words}'`]
 const LAYOUT = true
@@ -96,6 +98,17 @@ const cases = [
   ['a title of two lines', 'layout', 'does not fit on one line', 'pages.mjs', "'Who changes which table'", "'Who changes which table " + 'and why it matters so much '.repeat(3) + "'", LAYOUT],
   ['only one chapter of seven', 'chapters', 'seven are needed', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
   ['a sample left inside', 'unfinished', 'text of the sample', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
+  ['a short PDF without the main path', 'short', 'the main path in order', 'short.mjs', "reuse('path')", '', false, 'build'],
+  ['a short PDF that is too short', 'short', 'has 9 pages', 'short.mjs', "reuse('map')\nreuse('words')\nreuse('stack')\n", '', false, 'build'],
+  ['a short PDF without the main thing first', 'short', 'must be essentials', 'short.mjs', "essentials('Paying in six sentences', {from: ['read']}, [", "reuse('map')\nessentials('Paying in six sentences', {from: ['read']}, [", false, 'build'],
+  ['a page twice in the short PDF', 'short', 'two pages have the title', 'short.mjs', "reuse('words')", "reuse('words')\nreuse('words')", false, 'build'],
+  ['a sample left in the short PDF', 'unfinished', 'still in short.mjs', 'short.mjs', '// SAMPLE', '// sample', false, 'build'],
+  ['a page the full PDF does not have', 'short', 'no page with this id', 'short.mjs', "reuse('path')", "reuse('road')"],
+  ['a chapter in the short PDF', 'short', 'has no chapters', 'short.mjs', 'export default ({cover, essentials, questions, reuse}) => {', "export default (k) => {\nconst {cover, essentials, questions} = k, reuse = (id) => id === 'map' ? k.chapter({title: 'One', idea: 'One thing.', icon: 'compass', art: 'art/shop.svg', goals: ['a', 'b', 'c']}) : k.reuse(id)"],
+  ['a word the short PDF does not explain', 'terms', 'Refund', 'short.mjs', "reuse('words')\n", ''],
+  ['five thoughts instead of six', 'count', 'thoughts', 'short.mjs', "  {icon: 'path', title: 'How it goes', text: 'Lock the cart, set the book aside, charge the card, save the order.'},\n", ''],
+  ['an unknown version', 'settings', 'versions is', 'project.json', '["full", "short"]', '["full", "brief"]'],
+  ['a version nobody asked for', 'settings', 'has no "short"', 'project.json', '["full", "short"]', '["full"]', false, 'check', true],
   ['a file nobody mentions', 'coverage', 'never mentions db/schema.sql', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
 ]
 
@@ -105,11 +118,24 @@ const fail = (name, why, problems = []) => { wrong++; console.log(`NOT CAUGHT: $
 try {
   const clean = await inspect(work)
   if (clean.problems.length) fail('the untouched sample must be clean', '', clean.problems)
-  for (const [name, id, part, file, old, fresh, browser = false, mode = 'check'] of cases) {
+  const brief = await inspect(work, 'check', {short: true})
+  if (brief.problems.length) fail('the untouched short sample must be clean', '', brief.problems)
+  // One version alone, and a link to a page that stayed in the full PDF.
+  const put = (f, ...pairs) => fs.writeFileSync(path.join(work, f), pairs.reduce((s, [a, b]) => { if (!s.includes(a)) fail('the sample has changed', a); return s.replace(a, b) }, files[f]))
+  put('project.json', ['["full", "short"]', '["full"]'])
+  fs.rmSync(path.join(work, 'short.mjs'))
+  const alone = await inspect(work, 'check', {browser: false})
+  if (alone.problems.length) fail('only the full PDF', '', alone.problems)
+  restore()
+  put('pages.mjs', ['The lock is held until', 'See [the size](#size). The lock is held until'], ["page('The module is small", "page('The module is small"])
+  const far = await inspect(work, 'check', {browser: false, short: true})
+  if (!fs.existsSync(path.join(work, 'short.mjs')) || far.problems.some((x) => x.id === 'link')) fail('a link to a page of the full PDF', '', far.problems)
+  restore()
+  for (const [name, id, part, file, old, fresh, browser = false, mode = 'check', short = file === 'short.mjs'] of cases.filter((_, i) => i % parts === part_ - 1)) {
     const body = files[file].replace(old, () => fresh)
     if (body === files[file]) { fail(name, `the sample has no "${old}" any more`); continue }
     fs.writeFileSync(path.join(work, file), body)
-    const {problems} = await inspect(work, mode, {browser})
+    const {problems} = await inspect(work, mode, {browser, short})
     if (!problems.some((p) => p.id === id && p.text.includes(part))) fail(name, `expected [${id}] with "${part}"`, problems)
     restore()
   }
@@ -128,5 +154,5 @@ try {
   await checkLinks(new Map([['https://no-such-site.invalid/', 'Nothing']]), (id, text) => gone.push({id, text}))
   if (!gone.length) fail('a link to a site that does not exist', '')
 } finally { restore() }
-console.log(`${cases.length + 2} planted mistakes, ${wrong} not caught`)
+console.log(`Part ${part_} of ${parts}, ${cases.length + 2} planted mistakes in all, ${wrong} not caught`)
 process.exit(wrong ? 1 : 0)

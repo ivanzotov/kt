@@ -40,6 +40,7 @@ Run it inside the project you want to explain:
 
 ```
 /kt billing
+/kt billing pdf short
 /kt billing video short
 /kt https://github.com/example/shop/pull/42 video
 ```
@@ -51,7 +52,7 @@ Or just ask: "make a knowledge transfer about the billing module".
 | target | path, package, module, pull request or task | asks |
 | format | `pdf`, `video` | `pdf` |
 | language | any for a PDF; a video is always in English | the language you write in |
-| length | for a video: `short` is 3–5 minutes, `long` is 20–30 | `long` |
+| length | for a PDF: `full` or `short`; for a video: `short` is 3–5 minutes, `long` is 20–30 | both PDFs; a `long` video |
 | reference | a finished PDF or video whose style to follow | none |
 
 ## What you get
@@ -59,8 +60,8 @@ Or just ask: "make a knowledge transfer about the billing module".
 | | PDF | Video |
 |---|---|---|
 | **For** | Reading, searching, coming back to | Understanding the idea from start to finish |
-| **Contains** | Seven chapters, from the purpose of the module to exercises, with clickable contents, bookmarks and an index | Idea, code, failures, practice |
-| **Size** | 30–40 pages for a small module, 70–85 for about 40 files | 3–5 or 20–30 minutes, 1080p, with subtitles |
+| **Contains** | Seven chapters, from the purpose of the module to exercises, with clickable contents, bookmarks and an index. The short one keeps the fifth that gives most of the understanding | Idea, code, failures, practice |
+| **Size** | 30–40 pages for a small module, 70–85 for about 40 files; the short one 10–20 | 3–5 or 20–30 minutes, 1080p, with subtitles |
 
 Afterwards the developer can explain why the module exists, find the right place from a user complaint, predict what a failure does, change something small, and name the weak spots.
 

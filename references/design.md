@@ -66,6 +66,7 @@ Every PDF is built on one grid, from ready blocks. HTML is not accepted, and a b
 | Topic | Ready page |
 |---|---|
 | What the colours and marks mean | `legend` |
+| The whole module in six sentences, first page of the short PDF | `essentials` |
 | Words with one meaning | `glossary` |
 | What it is built with: tools, libraries, standards, approaches | `stack` |
 | How big it is | `size` |

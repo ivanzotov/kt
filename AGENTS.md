@@ -35,6 +35,7 @@ After a change in the PDF engine or its sample, plant every mistake and build th
 ```bash
 sh .github/scripts/sample.sh /tmp/kt-pdf
 node .github/scripts/test_pdf.mjs /tmp/kt-pdf/pdf
+node scripts/pdf/kt.mjs sample /tmp/kt-pdf/pdf --short
 node scripts/pdf/kt.mjs sample /tmp/kt-pdf/pdf
 ```
 
