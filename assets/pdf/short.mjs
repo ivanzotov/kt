@@ -16,6 +16,7 @@ essentials(null, {from: ['read']}, {
 reuse('map')
 reuse('words')
 reuse('stack')
+reuse('tree')
 reuse('path')
 reuse('code')
 reuse('meet')

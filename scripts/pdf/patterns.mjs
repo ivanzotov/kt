@@ -4,17 +4,17 @@
 
 /** The short PDF: what it needs, as ready pages or kinds of blocks, and why. */
 export const SHORT = [
-  [['map'], 'who talks to whom'], [['sequence', 'steps'], 'the main path in order'], [['code'], 'the one function to know'],
+  [['map'], 'who talks to whom'], [['tree'], 'where the files are'], [['sequence', 'steps'], 'the main path in order'], [['code'], 'the one function to know'],
   [['failure', 'complaints', 'whatIf'], 'what breaks and what to do'], [['ask'], 'three questions'],
 ]
 
 /** Topics the strict check wants to see made by a ready page, or explained in ownDesign of project.json. */
-export const EXPECTED = ['legend', 'glossary', 'stack', 'size', 'firstFiles', 'assessment', 'questions', 'request', 'operations', 'whatIf', 'failure', 'complaints', 'walkthrough', 'priorities']
+export const EXPECTED = ['legend', 'glossary', 'stack', 'size', 'tree', 'firstFiles', 'assessment', 'questions', 'request', 'operations', 'whatIf', 'failure', 'complaints', 'walkthrough', 'priorities']
 
 const NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'].map((n) => 'number-circle-' + n)
 
-export function makePatterns({blocks, words, project, take, count, problem, pages, claims, used, record}) {
-  const {page, tile, list, panel, note, table, matrix, key, stat, bars, steps, tech, code, example, notes, endpoint, judge, ask} = blocks
+export function makePatterns({blocks, words, project, take, count, problem, pages, claims, used, record, sign, source}) {
+  const {page, tree, tile, list, panel, note, table, matrix, key, stat, bars, steps, tech, code, example, notes, endpoint, judge, ask} = blocks
   const parts = project.parts ?? {}
   const remark = (n) => n ? [[12, 1, note(...[].concat(n))]] : []
   /** [[icon, title, text, tone], ...] */
@@ -29,6 +29,7 @@ export function makePatterns({blocks, words, project, take, count, problem, page
     if (usual && again) usual += `, ${again + 1}`
     if (usual && title && title !== usual && !(title in (project.style ?? {}))) problem('style', `${name}: write null instead of "${title}", the usual title is "${usual}". If yours is better, give the reason in style of project.json`)
     page(title || usual || '', {...(name === 'meet' && {sub: words.madeUp, from: ['idea']}), ...options}, ...build(d))
+    if (name === 'tree') pages.at(-1).id ??= 'tree'
     if (usual && !title) for (const t of pages.at(-1).texts) if (t.kind === 'title') t.fixed = true
     Object.assign(pages.at(-1), {pattern: name}, name === 'glossary' && {explains: [...pages.at(-1).explains, ...(d.words ?? []).map((w) => w[1])]}, name === 'meet' && {example: true, from: []})
   }
@@ -47,7 +48,7 @@ export function makePatterns({blocks, words, project, take, count, problem, page
     /** The whole module on one page, the first one of the short PDF. Six texts: purpose, flow (how it works), start (where to read first),
         sure (what is guaranteed), breaks (the known problem), before (what to know before a change). Titles and icons are fixed. */
     essentials: ready('essentials', ['purpose', 'flow', 'start', 'sure', 'breaks', 'before'], [], (d) => [['purpose', 'compass'], ['flow', 'path'], ['start', 'folder-open'], ['sure', 'shield-check', 'good'], ['breaks', 'warning', 'bad'], ['before', 'wrench', 'warn']]
-      .map(([k, icon, tone = 'none']) => [4, 3, tile({icon, tone, title: words[k] ?? k, text: d[k]})])),
+      .map(([k, icon, tone = 'none']) => [4, 3, tile({icon, tone, title: words[k] ?? k, text: d[k], ...(k === 'start' && {small: `[${words.where}](#tree)`})})])),
 
     /** The made-up example, introduced before its first use. who: 2-4 {icon, title, text}, every name from example of project.json;
         story: 3-5 steps, what happens to them in this PDF. */
@@ -70,11 +71,17 @@ export function makePatterns({blocks, words, project, take, count, problem, page
       ...count('size', d.stats, 4, 4, 'numbers').map((s) => [3, 2, stat(...s)]),
       [12, 3, bars(d.bars?.title, d.bars?.items)], ...remark(d.note)]),
 
+    /** The folders and files of the module, right after its size: the reader has not opened the code yet.
+        notes: {'': 'what the main folder holds', 'folder': 'what it holds', ...}, every folder. The files come from the commit. */
+    tree: ready('tree', ['notes'], [], (d) => [[12, 6, tree(d.notes)]]),
+
     /** Where to start reading. parts: {part: [[icon, '`File`', text], ...]}, every part of the module, two to four, up to ten files in all; note: [icon, text] */
     firstFiles: ready('firstFiles', ['parts', 'note'], [], (d) => {
       const all = count('firstFiles', Object.entries(d.parts ?? {}), 2, 4, 'parts')
       record('parts', {names: all.map((x) => x[0])})
       count('firstFiles', all.flatMap((x) => x[1]), 4, 10, 'files')
+      const stem = (x) => String(x[1]).replace(/`/g, '').replace(/\.\w+$/, '')
+      record('start', {files: Object.fromEntries(all.flatMap(([name, files]) => (files ?? []).map((x) => [stem(x), parts[name]?.tone ?? 'accent'])))})
       return [...all.map(([name, files]) => {
         if (!parts[name]) problem('parts', `firstFiles: there is no part "${name}" in parts of project.json. Parts: ${Object.keys(parts).join(', ')}`)
         const {icon = 'cube', tone = 'none'} = parts[name] ?? {}

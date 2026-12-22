@@ -36,6 +36,7 @@ Each skill has its own job:
 - Use **Phosphor Icons** (phosphoricons.com, MIT licence) for the whole PDF or video, even if the project has no icons or uses another set. The only exception is a company design system that prescribes its own icon set.
 - Weight: `regular` everywhere. `fill` only for the state of a step (done, failed), `bold` only for small check marks.
 - **The set is fixed**: `<skill>/scripts/pdf/icons.json` lists every allowed icon with its one meaning. Choose by meaning, also in a video. The PDF check refuses any other.
+- **The icon follows the title**, not the text below: the reader sees the two together. Write `null` (or leave `icon` out), and the skill chooses: the icon of the part, the logo of a brand in the title, the icon of the first telling word, or for a class the icon of its ending (`...Repository` a database, `...Test` a test). Name an icon yourself only when you have a better one. The check then compares it with the title. If a title has no telling word, the title is usually the problem.
 - A thing that only this project has (a book, a parcel) goes to `icons` in `project.json` with its meaning.
 - **Each part of the module** gets its icon and colour once, in `parts` of `project.json`. The check refuses another one next to its name.
 - Never draw icons yourself, never use emoji, never mix sets. Brands get their logo, not an icon.
@@ -68,6 +69,7 @@ Every PDF is built on one grid, from ready blocks. HTML is not accepted, and a b
 | What the colours and marks mean | `legend` |
 | The whole module in six sentences, first page of the short PDF | `essentials` |
 | The made-up people and things, before their first use | `meet` |
+| The folders and files of the module, right after its size | `tree` |
 | Words with one meaning | `glossary` |
 | What it is built with: tools, libraries, standards, approaches | `stack` |
 | How big it is | `size` |

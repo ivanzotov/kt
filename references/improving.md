@@ -9,7 +9,7 @@ Read this only when the user asks to make the skill itself better, or says that 
 | Is about this one text or project | Only into the work folder |
 | A usual topic should look different in every PDF | The ready page in `scripts/pdf/patterns.mjs` |
 | A tile, a table or an arrow should look different everywhere | The block in `scripts/pdf/kit.mjs` or `scripts/pdf/layout.css` |
-| An icon is wrong, or one is missing in every project | `scripts/pdf/icons.json`: one meaning, one icon |
+| An icon is wrong, or one is missing in every project | `scripts/pdf/icons.json`: one meaning, one icon, and `signs.mjs`: the words of a title it fits |
 | A check stopped a page that was better its own way | Give the check a way out with a reason, or narrow it. See "A floor and a default" in `AGENTS.md` |
 | A text sounds wrong | The phrase into `voice` of `wording.json`, a pair of bad and good into [voice.md](voice.md). If a ready page always needs the same words, fix them in `words.json` |
 | A page is illogical | A rule in `logic.mjs`, if it can be proved from the page and the code. The message says why |

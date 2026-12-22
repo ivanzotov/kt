@@ -9,6 +9,8 @@ import {checkSurvey, survey} from '../../scripts/pdf/survey.mjs'
 import {checkFonts, typograph} from '../../scripts/pdf/typography.mjs'
 import {palette} from '../../scripts/pdf/colors.mjs'
 import {checkPalette} from '../../scripts/pdf/rules.mjs'
+import {iconsFor} from '../../scripts/pdf/signs.mjs'
+import {columns, treeRows} from '../../scripts/pdf/tree.mjs'
 import {crossings} from '../../scripts/pdf/logic.mjs'
 import {takeAnswers, unread, writeList} from '../../scripts/pdf/voice.mjs'
 import {inspect, next} from '../../scripts/pdf/kt.mjs'
@@ -116,12 +118,12 @@ const cases = [
   ['a missing shape', 'theme', '--radius is missing', 'theme.css', '--radius: 12px;', ''],
   ['too much text', 'layout', 'too full', 'pages.mjs', ...text('Anna pays for the cart and waits. '.repeat(9)), LAYOUT],
   ['a name torn in the middle', 'layout', 'torn in the middle', 'pages.mjs', ...text('See `' + 'abcdefghij'.repeat(5) + '`'), LAYOUT],
-  ['an empty module', 'layout', 'modules are empty', 'pages.mjs', "  [4, 2, stat('database', '{tables}', 'tables', 'none')],\n", '', LAYOUT],
+  ['an empty module', 'layout', 'modules are empty', 'pages.mjs', "  [4, 2, stat('table', '{tables}', 'tables', 'none')],\n", '', LAYOUT],
   ['a title of two lines', 'layout', 'does not fit on one line', 'pages.mjs', "'Who changes which table'", "'Who changes which table " + 'and why it matters so much '.repeat(3) + "'", LAYOUT],
   ['only one chapter of seven', 'chapters', 'seven are needed', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
   ['a sample left inside', 'unfinished', 'text of the sample', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
   ['a short PDF without the main path', 'short', 'the main path in order', 'short.mjs', "reuse('path')", '', false, 'build'],
-  ['a short PDF that is too short', 'short', 'has 9 pages', 'short.mjs', "reuse('map')\nreuse('words')\nreuse('stack')\nreuse('path')\n", '', false, 'build'],
+  ['a short PDF that is too short', 'short', 'has 9 pages', 'short.mjs', "reuse('map')\nreuse('words')\nreuse('stack')\nreuse('tree')\nreuse('path')\n", '', false, 'build'],
   ['a short PDF without the main thing first', 'short', 'must be essentials', 'short.mjs', "essentials(null, {from: ['read']}, {", "reuse('map')\nessentials(null, {from: ['read']}, {", false, 'build'],
   ['a page twice in the short PDF', 'short', 'two pages have the title', 'short.mjs', "reuse('words')", "reuse('words')\nreuse('words')", false, 'build'],
   ['a sample left in the short PDF', 'unfinished', 'still in short.mjs', 'short.mjs', '// SAMPLE', '// sample', false, 'build'],
@@ -140,6 +142,14 @@ const cases = [
   ['a colour without its part', 'logic', 'the colour of no part', 'project.json', ', "tone": "d"}', ', "tone": "good"}'],
   ['the icon of a part for something else', 'logic', 'belongs to the part "Payments"', 'pages.mjs', "icon: 'receipt', tone: 'none', title: 'Order'", "icon: 'credit-card', tone: 'none', title: 'Order'"],
   ['two things with one icon', 'logic', 'have the same icon', 'pages.mjs', "icon: 'receipt', tone: 'none', title: 'Order'", "icon: 'shopping-cart', tone: 'none', title: 'Order'"],
+  ['an icon that fits only the text', 'logic', 'fits the text, but not the title', 'pages.mjs', "icon: 'receipt', tone: 'none', title: 'Order', text: 'A paid cart that never changes again. Table `orders`'", "icon: 'lock', tone: 'none', title: 'Its state', text: 'A lock keeps the paid cart'"],
+  ['an icon of another thing than the title', 'logic', 'Icons that fit this title: trash', 'pages.mjs', "icon: 'receipt', tone: 'none', title: 'Order'", "icon: 'receipt', tone: 'none', title: 'Removed files'"],
+  ['a logo beside a title without the brand', 'logic', 'the logo of Stripe and does not name it', 'pages.mjs', "icon: 'receipt', tone: 'none', title: 'Order'", "icon: 'logo:Stripe', tone: 'none', title: 'Order'"],
+  ['a title no icon fits', 'icon', 'no icon fits the title', 'pages.mjs', "icon: 'receipt', tone: 'none', title: 'Order'", "tone: 'none', title: 'Umbrella'"],
+  ['a folder nobody explains', 'tree', 'what the folder "db" holds', 'pages.mjs', ", db: 'the tables'", ''],
+  ['a folder that does not exist', 'tree', 'there is no folder "sql"', 'pages.mjs', "db: 'the tables'", "db: 'the tables', sql: 'the tables'"],
+  ['a short PDF without the tree', 'short', 'where the files are', 'short.mjs', "reuse('tree')\n", '', false, 'build'],
+  ['code before the tree', 'logic', 'where the files are before a file is named', 'short.mjs', "reuse('tree')\nreuse('path')\nreuse('code')", "reuse('path')\nreuse('code')\nreuse('tree')", false, 'build'],
   ['a map without a part', 'logic', 'leaves out "Stock"', 'pages.mjs', "icon: 'books', tone: 'b', title: 'Stock', text", "icon: 'archive', tone: 'none', title: 'Shelf', text"],
   ['an answer to somebody who did not ask', 'logic', 'never asked', 'pages.mjs', "['pay', 'web', 'order 1042', 'back', 'c']", "['db', 'web', 'order 1042', 'back', 'c']"],
   ['bars that do not add up', 'logic', 'add up to', 'pages.mjs', "'Lines of code in the largest files'", "'Where the {lines} lines are'"],
@@ -147,7 +157,7 @@ const cases = [
   ['one name for two numbers', 'logic', 'counts 6, the survey counts 7', 'project.json', '"source_files": "find src', '"files": "find src -type f | wc -l", "source_files": "find src'],
   ['a failure where nothing fails', 'logic', 'nothing fails', 'pages.mjs', /icon: 'cloud-slash', tone: 'bad', when(.*)\n(.*)tone: 'warn', when/, "icon: 'cloud-slash', tone: 'none', when$1\n$2tone: 'none', when"],
   ['a failure that goes back in time', 'logic', 'go back', 'pages.mjs', "when: '14:01:00'", "when: '13:01:00'"],
-  ['icons glued together', 'layout', 'look glued together', 'pages.mjs', "    ['arrow-u-up-left', '`RefundService`: refunds', '{refund_lines}', 'a', '{refund_lines} lines'],\n", ['one', 'two', 'three', 'four', 'five'].map((n) => `    ['number-circle-${n}', 'Refunds ${n}', '{refund_lines}', 'a', '{refund_lines} lines'],\n`).join(''), LAYOUT],
+  ['icons glued together', 'layout', 'look glued together', 'pages.mjs', "    [null, '`RefundService`: refunds', '{refund_lines}', 'a', '{refund_lines} lines'],\n", ['one', 'two', 'three', 'four', 'five'].map((n) => `    ['number-circle-${n}', 'Refunds ${n}', '{refund_lines}', 'a', '{refund_lines} lines'],\n`).join(''), LAYOUT],
   ['words over an arrow', 'layout', 'cover an arrow', 'pages.mjs', "tone: 'a', back: true, shift: 10}", "tone: 'a', back: true, shift: 10, text: 'paid'}", LAYOUT],
   ['texts nobody else has read', 'read', 'second pair of eyes', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
   ['an unknown version', 'settings', 'versions is', 'project.json', '["full", "short"]', '["full", "brief"]'],
@@ -241,6 +251,15 @@ try {
     if (crossings(lines).length !== 2) fail('arrows that cross', JSON.stringify(crossings(lines)))
   }
 
+  // The tree: every folder stays, quiet files are counted when there is no room, and both columns fit.
+  if (part_ === 3) {
+    const many = [...Array(40)].map((_, i) => `m/a/File${String(i).padStart(2, '0')}.java`).concat(['m/b/deep/Main.java', 'm/Top.java']), {root, rows} = treeRows({files: many, start: {Main: 'a'}, named: new Set(['File39'])})
+    const cols = columns(rows), rest = rows.filter((x) => x.kind === 'rest').reduce((n, x) => n + x.count, 0), shown = rows.filter((x) => x.kind === 'file').length
+    if (root !== 'm' || rest + shown !== many.length || cols.some((c) => c.length > 16) || rows.filter((x) => x.kind === 'folder').length !== 4 || !rows.some((x) => x.name === 'File39.java') || rows.find((x) => x.name === 'Main.java')?.tone !== 'a') fail('the tree of a big module', JSON.stringify({root, rest, shown, cols: cols.map((c) => c.length)}))
+    const icons = [['`OrderRepository`', 'en', 'database'], ['`OrderServiceTest`', 'en', 'test-tube'], ['Удаление заказа', 'ru', 'trash'], ['Очередь задач', 'ru', 'queue'], ['Payment', 'en', 'credit-card']]
+    for (const [head, language, want] of icons) if (iconsFor(head, language)[0] !== want) fail('the icon of a title', `${head}: ${iconsFor(head, language)}, expected ${want} first`)
+  }
+
   // The palette keeps its promises for any brand colour, on light and dark pages.
   if (part_ === 1) for (const page of [undefined, '#faf8f3', '#0f1115']) for (let h = 0; h < 216; h++) {
     const brand = '#' + [h % 6, Math.floor(h / 6) % 6, Math.floor(h / 36)].map((v) => (v * 51).toString(16).padStart(2, '0')).join(''), found = []
@@ -264,5 +283,5 @@ try {
   await checkLinks(new Map([['https://no-such-site.invalid/', 'Nothing']]), (id, text) => gone.push({id, text}))
   if (!gone.length) fail('a link to a site that does not exist', '')
 } finally { restore() }
-console.log(`Part ${part_} of ${parts}, ${cases.length + 14} planted mistakes in all, ${wrong} not caught`)
+console.log(`Part ${part_} of ${parts}, ${cases.length + 16} planted mistakes in all, ${wrong} not caught`)
 process.exit(wrong ? 1 : 0)

@@ -199,6 +199,7 @@ export async function inspect(folder, mode = 'check', {browser = true, short = f
   if (mode === 'build' && short) checkShort({kit, project, say, template: TEMPLATE})
   else if (mode === 'build') checkComplete({kit, project, work, source, say, template: TEMPLATE, found})
   kit.answerPages()
+  kit.growTrees(found)
   // Code is read slowly and pictures take a moment: 130 words a minute, in steps of five minutes.
   const amount = kit.pages.reduce((n, p) => n + (p.html ?? '').replace(/<svg[\s\S]*?<\/svg>|<[^>]+>/g, ' ').split(/\s+/).filter((w) => /\p{L}{2}/u.test(w)).length, 0)
   kit.pages[0].html = kit.pages[0].html.replace('{minutes}', String(Math.max(5, Math.ceil(amount / 130 / 5) * 5)))
@@ -367,7 +368,7 @@ const ranges = (numbers) => numbers.reduce((list, n) => { const last = list.at(-
 const STEPS = [
   ['Make the files run', ['folder', 'settings', 'repo', 'colors', 'theme', 'import', 'content', 'order']],
   ['Make it true', ['name', 'claim', 'counted', 'proof', 'fact', 'example', 'lines', 'file', 'link', 'secret', 'stack', 'logo', 'origin']],
-  ['Forget nothing', ['chapters', 'ready', 'coverage', 'short', 'art', 'unfinished', 'terms']],
+  ['Forget nothing', ['chapters', 'ready', 'tree', 'coverage', 'short', 'art', 'unfinished', 'terms']],
   ['Use the blocks as they are meant', ['count', 'size', 'options', 'block', 'tone', 'parts', 'icon', 'color', 'html', 'notes', 'map', 'access', 'contrast', 'logic']],
   ['Make the text read well', ['wording', 'style', 'example', 'typography', 'language', 'text']],
   ['Make every page fit', ['layout']],

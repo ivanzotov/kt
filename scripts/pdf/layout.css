@@ -190,3 +190,20 @@ footer .num { min-width: 72px; text-align: right; font-variant-numeric: tabular-
 
 /* kt.mjs grid */
 .rhythm { position: absolute; inset: 0; pointer-events: none; z-index: 9 }
+
+/* The files of the module. */
+.tree { gap: 8px }
+.tree header { display: flex; align-items: center; gap: 24px; height: 40px; border-bottom: 1px solid var(--line); font-size: 17px; line-height: 24px }
+.tree header code { margin-right: auto; font-size: 17px }
+.tree .mark { display: flex; align-items: center; gap: 8px; color: var(--mute); white-space: nowrap }
+.tree .mark::before { content: ''; width: 12px; height: 12px; border-radius: 4px; background: var(--ink) }
+.tree .mark.start::before { background: linear-gradient(90deg, var(--a) 50%, var(--b) 50%) }
+.tree > div { display: grid; grid-template-columns: 1fr 1fr; gap: 24px }
+.tree li { display: flex; align-items: center; gap: 8px; height: 28px; font-size: 17px; line-height: 24px; color: var(--mute); white-space: nowrap }
+.tree .roomy li { height: 36px }
+.tree li code { font-size: 16px; color: var(--mute) }
+.tree li.folder code { color: var(--ink); font-weight: 650 }
+.tree li.named code { color: var(--ink) }
+.tree li.start code { color: var(--tone); font-weight: 650 }
+.tree li.start .i { color: var(--tone) }
+.tree li.rest i { width: 20px }

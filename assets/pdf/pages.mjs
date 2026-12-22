@@ -2,7 +2,7 @@
 // Pages are made only of the blocks this function receives. A long PDF may keep each chapter in its own file.
 // Ready pages (scripts/pdf/patterns.mjs) for the usual topics, blocks (scripts/pdf/kit.mjs) for everything else.
 // null as a title takes the usual title of a ready page. A person of the example appears only after meet(...) and on pages with example: true.
-export default ({assessment, bars, chapter, complaints, cover, failure, list, map, meet, note, page, panel, questions, request, operations, sequence, stack, stat, tile, walkthrough}) => {
+export default ({assessment, bars, chapter, complaints, cover, failure, list, map, meet, note, page, panel, questions, request, operations, sequence, stack, stat, tile, tree, walkthrough}) => {
 
 cover({title: 'Order payment', art: 'art/shop.svg'})
 
@@ -37,7 +37,7 @@ page('Six terms used in this document', {id: 'words', from: ['read'], explains: 
   [4, 3, tile({icon: 'receipt', tone: 'none', title: 'Order', text: 'A paid cart that never changes again. Table `orders`'})],
   [4, 3, tile({icon: 'credit-card', tone: 'a', title: 'Payment', text: 'One attempt to charge a card, an order may have several. Table `payments`'})],
   [4, 3, tile({icon: 'lock', tone: 'none', title: 'Cart lock', text: 'Makes a second request wait until the first one is finished'})],
-  [4, 3, tile({icon: 'books', tone: 'b', title: 'Reservation', text: 'The book is kept for one buyer for 15 minutes, nobody else can buy it'})],
+  [4, 3, tile({icon: 'bookmark-simple', tone: 'b', title: 'Reservation', text: 'The book is kept for one buyer for 15 minutes, nobody else can buy it'})],
   [4, 3, tile({icon: 'arrow-u-up-left', tone: 'none', title: 'Refund', text: 'The money is returned to the card. Support staff start it manually'})])
 
 stack(null, {id: 'stack', from: ['read']}, [
@@ -50,18 +50,20 @@ stack(null, {id: 'stack', from: ['read']}, [
 page('Most of the code is in three files', {from: ['run'], proof: 'tests'},
   [4, 2, stat('files', '{source_files}', 'source files', 'none')],
   [4, 2, stat('check-square', '{tests}', 'tests passed', 'good')],
-  [4, 2, stat('database', '{tables}', 'tables', 'none')],
+  [4, 2, stat('table', '{tables}', 'tables', 'none')],
   [12, 4, bars('Lines of code in the largest files', [
-    ['lock', '`OrderService`: payment of an order', '{order_lines}', 'a', '{order_lines} lines'],
-    ['cloud', '`StripeClient`: requests to Stripe', '{stripe_lines}', 'a', '{stripe_lines} lines'],
-    ['arrow-u-up-left', '`RefundService`: refunds', '{refund_lines}', 'a', '{refund_lines} lines'],
+    [null, '`OrderService`: payment of an order', '{order_lines}', 'a', '{order_lines} lines'],
+    [null, '`StripeClient`: requests to Stripe', '{stripe_lines}', 'a', '{stripe_lines} lines'],
+    [null, '`RefundService`: refunds', '{refund_lines}', 'a', '{refund_lines} lines'],
   ])])
+
+tree(null, {from: ['read']}, {notes: {src: 'the code of the module', db: 'the tables'}})
 
 meet(null, {id: 'meet'}, {
   who: [{icon: 'user', title: 'Anna', text: 'A buyer of the online shop. She pays by bank card.'}, {icon: 'books', tone: 'b', title: 'The Long Road', text: 'The last copy of the book is in her cart.'}],
   story: [
-    {icon: 'cursor-click', tone: 'none', title: 'Payment', text: 'Anna presses the button "Pay" twice.'},
-    {icon: 'cloud-slash', tone: 'warn', title: 'Failure', text: 'On another day Stripe does not answer in time.'},
+    {icon: 'cursor-click', tone: 'none', title: 'Two clicks', text: 'Anna presses the button "Pay" twice.'},
+    {icon: 'cloud-slash', tone: 'warn', title: 'No answer', text: 'On another day Stripe does not answer in time.'},
     {icon: 'magnifying-glass', tone: 'none', title: 'Complaint', text: 'She writes to support that the order is missing.'},
   ],
 })
@@ -70,12 +72,12 @@ page('A second click no longer charges the card twice', {from: ['doc'], example:
   [6, 5, panel({icon: 'x-circle', tone: 'bad', title: 'Before'}, list([
     ['cursor-click', {title: 'Every click started a payment', text: 'Two clicks on the button charged the card twice.'}],
     ['books', {title: 'The book could be sold out', text: 'Stock was checked only after the payment.'}],
-    ['phone', {title: 'Buyers reported the error', text: 'People called support and asked for a refund.'}],
+    ['phone', {title: 'Buyers called support', text: 'They reported the error and asked for a refund.'}],
   ], {tone: 'bad', even: true}))],
   [6, 5, panel({icon: 'check-circle', tone: 'good', title: 'Now'}, list([
     ['lock', {title: 'The cart is locked', text: 'The second request waits and returns the same order.'}],
     ['bookmark-simple', {title: 'The book is reserved first', text: 'The payment starts only when the book is available.'}],
-    ['bell-ringing', {title: 'The error is shown at once', text: 'Anna sees immediately that the order was not saved.'}],
+    ['warning-circle', {title: 'The error is shown at once', text: 'Anna sees immediately that the order was not saved.'}],
   ], {tone: 'good', even: true}))],
   [12, 1, note('chat-circle-text', '**In short:** the module locks the cart, reserves the book, charges the card and saves the order, in this order.')])
 
@@ -137,7 +139,7 @@ walkthrough('The cart is locked before the card is charged', {id: 'code', from: 
 
 failure('The order is not saved when Stripe does not answer in time', {id: 'failure', from: ['run'], proof: 'tests', example: true}, {
   steps: [
-    {icon: 'cursor-click', tone: 'none', when: '14:00:00', title: 'Anna pays', text: 'The cart is locked and the book is reserved.'},
+    {icon: 'cursor-click', tone: 'none', when: '14:00:00', title: 'Anna presses "Pay"', text: 'The cart is locked and the book is reserved.'},
     {icon: 'cloud-slash', tone: 'bad', when: '14:00:10', title: 'No answer', text: 'The module stops waiting after ten seconds.'},
     {icon: 'warning-circle', tone: 'warn', when: '14:00:10', title: 'Error message', text: 'Anna sees "Try again". The order is not saved.'},
     {icon: 'check-circle', tone: 'good', when: '14:01:00', title: 'Second attempt', text: 'The payment succeeds, the book is still reserved.'},
@@ -149,10 +151,10 @@ failure('The order is not saved when Stripe does not answer in time', {id: 'fail
 
 complaints(null, {id: 'complaints', from: ['run'], proof: 'tests'}, {
   rows: [
-    ['credit-card', 'I paid, but there is no order', '`payments` without an order: Stripe answered too late', 'Save the order manually', 'bad'],
+    ['receipt', 'I paid, but there is no order', '`payments` without an order: Stripe answered too late', 'Save the order manually', 'bad'],
     ['copy', 'I was charged twice', 'Two rows in `payments`: there were two different carts', 'Refund one of them', 'bad'],
     ['books', 'My book is missing', '`carts`, time of the last change: 15 minutes have passed', 'Add the book again'],
-    ['envelope-simple', 'I have no receipt', 'The log of letters: an error in the address', 'Send the receipt again'],
+    ['envelope-simple', 'The letter did not arrive', 'The log of letters: an error in the address', 'Send the receipt again'],
     ['hourglass-medium', 'The button does not respond', 'Locks in `carts`: the first request is still waiting', 'Wait ten seconds'],
   ],
   note: ['info', 'Check the table first. The log contains only the errors that the module has recorded.'],

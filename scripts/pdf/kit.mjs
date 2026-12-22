@@ -2,6 +2,9 @@
 // Nothing here throws on a mistake in the content: every mistake is collected and reported with its page.
 import {COLORS, contrast, rgb} from './colors.mjs'
 import {typograph} from './typography.mjs'
+import {iconsFor} from './signs.mjs'
+import {columns, folders, treeRows} from './tree.mjs'
+import {TEST} from './survey.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import {createRequire} from 'node:module'
@@ -33,6 +36,8 @@ export function nearest(word, list) {
 
 /** The fixed set: one meaning, one icon, the same in every PDF. */
 export const ICONS = Object.assign({}, ...Object.values(JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'icons.json'), 'utf8'))))
+
+const repoName = (project) => String(project.repo ?? '').replace(/\/+$/, '')
 
 class Block {
   constructor(kind, sizes, render, data = {}) { Object.assign(this, {kind, sizes, render, ...data}) }
@@ -84,10 +89,22 @@ export function makeKit({work, project, source, colors}) {
     problem('tone', `there is no tone "${name}". Use one of: ${TONES.join(', ')}`)
     return 'none'
   }
+  /** The icon of a title. null: the icon of the part, or the one that fits the first telling word of the title. */
+  const sign = (name, title) => {
+    if (name) return name
+    const mine = project.parts?.[String(title).replace(/`/g, '')]
+    if (mine) return mine.icon
+    const brand = Object.keys(logos).find((n) => String(title).includes(n))
+    const found = brand ? 'logo:' + brand : iconsFor(title, project.language, project.icons)[0]
+    if (!found) problem('icon', `no icon fits the title "${title}" by itself. Name the thing in the title, or choose an icon`)
+    return found ?? 'circle'
+  }
   const chip = (name, t = 'accent', small = false) => (record('chip', {icon: name, tone: t}), `<div class="chip ${small ? 's' : ''} t-${tone(t)}">${icon(name, small ? 24 : 32)}</div>`)
 
   /** A part of the module has the same icon and colour wherever its name is the heading. */
-  const part = (title, name, t) => {
+  const part = (title, name, t, text) => {
+    // What the title says and what the icon shows, compared by logic.mjs.
+    if (title && !fixed.has(title)) record('sign', {title: String(title), icon: String(name), tone: t, text: String(text ?? '')})
     const mine = project.parts?.[String(title).replace(/`/g, '')]
     if (mine && !String(name).startsWith('logo:') && (name !== mine.icon || t !== mine.tone)) problem('parts', `"${title}" has the icon ${name} and the tone ${t}, but project.json gives this part ${mine.icon} and ${mine.tone}`)
   }
@@ -246,9 +263,10 @@ export function makeKit({work, project, source, colors}) {
 
   /** 3-6 x 3, or wide: true for 6-12 x 2 with the icon beside the text. */
   const tile = (options) => {
-    const o = take('tile', options, ['icon', 'title', 'text'], ['tone', 'small', 'wide', 'tint'])
+    const o = take('tile', options, ['title', 'text'], ['icon', 'tone', 'small', 'wide', 'tint'])
+    o.icon = sign(o.icon, o.title)
     const t = tone(o.tone ?? 'accent')
-    part(o.title, o.icon, t)
+    part(o.title, o.icon, t, o.text)
     record('tile', {icon: String(o.icon), title: String(o.title), tone: t})
     return new Block('tile', o.wide ? [[6, 12], [2, 2]] : [[3, 6], [3, 3]], () =>
       `<div class="panel tile ${o.wide ? 'wide' : ''} ${o.tint ? 'tint' : ''} t-${t}">${chip(o.icon, t)}<div class="in"><h2>${rich(o.title)}</h2>${p(o.text)}${o.small ? `<small>${rich(o.small)}</small>` : ''}</div></div>`)
@@ -257,10 +275,10 @@ export function makeKit({work, project, source, colors}) {
   /** items: [[icon, text, tone], ...] or [[icon, {title, text, right}, tone], ...]. even: rows of equal height that fill the panel. */
   const list = (items, options = {}) => {
     const {tone: t = 'accent', even} = take('list', options, [], ['tone', 'even'])
-    return new Block('list', [[4, 12], [2, 6]], () => `<ul class="list ${even ? 'even' : ''}">${count('list', items, 2, 7, 'items').map(([name, item, own]) => {
+    return new Block('list', [[4, 12], [2, 6]], () => `<ul class="list ${even ? 'even' : ''}">${count('list', items, 2, 7, 'items').map(([given, item, own]) => {
       const it = typeof item === 'string' ? {text: item} : take('list item', item, ['title'], ['text', 'right'])
-      const mine = tone(own ?? t)
-      part(it.title, name, mine)
+      const mine = tone(own ?? t), name = sign(given, it.title ?? it.text)
+      part(it.title, name, mine, it.text)
       return `<li class="t-${mine}">${even ? chip(name, mine, true) : icon(name, 28)}<div>${it.title ? `<b>${rich(it.title)}</b>` : ''}${p(it.text)}</div>${it.right ? `<small>${rich(it.right)}</small>` : ''}</li>`
     }).join('')}</ul>`)
   }
@@ -281,7 +299,7 @@ export function makeKit({work, project, source, colors}) {
 
   // ---- blocks for data
 
-  const cell = (c) => Array.isArray(c) ? `${part(c[1], c[0], c[2] ?? 'accent') ?? ''}<div class="with">${chip(c[0], c[2] ?? 'accent', true)}<span>${rich(c[1])}</span></div>` : rich(c)
+  const cell = (c) => Array.isArray(c) ? ((c = [sign(c[0], c[1]), ...c.slice(1)]), `${part(c[1], c[0], c[2] ?? 'accent') ?? ''}<div class="with">${chip(c[0], c[2] ?? 'accent', true)}<span>${rich(c[1])}</span></div>`) : rich(c)
   const rowsOf = (block, head, rows, least, most) => count(block, rows, least, most, 'rows').filter((r, i) => {
     if (Array.isArray(r) && r.length === head.length) return true
     problem('count', `${block}: row ${i + 1} has ${r?.length ?? 0} cells, the head has ${head.length}`)
@@ -316,6 +334,8 @@ export function makeKit({work, project, source, colors}) {
   /** One number, 3-4 x 2. The number comes from a fact: '{files}'. */
   const stat = (name, number, label, t = 'accent') => new Block('stat', [[3, 4], [2, 2]], () => {
     counted('stat', number)
+    name = sign(name, label)
+    part(label, name, tone(t))
     return `<div class="panel stat t-${tone(t)}" data-visual>${chip(name, t)}<div><strong>${rich(number)}</strong><small>${rich(label)}</small></div></div>`
   })
   /** Bars drawn to scale: [[icon, label, '{fact}', tone, text at the end], ...] */
@@ -323,9 +343,9 @@ export function makeKit({work, project, source, colors}) {
     const values = count('bars', items, 2, 7, 'bars').map((x) => counted('bars', x[2]))
     const most = Math.max(...values, 1)
     record('bars', {items: (items ?? []).map((x, i) => ({value: values[i], tone: x[3] ?? 'accent'})), total: (facts(String(title ?? '')).match(/\d[\d\s\u00a0\u202f.,]*/g) ?? []).map((n) => Number(n.replace(/\D/g, '')))})
-    for (const x of items ?? []) part(x[1], x[0], x[3] ?? 'accent')
+    for (const x of items ?? []) part(x[1], sign(x[0], x[1]), x[3] ?? 'accent')
     return `<div class="panel" data-visual><h2>${rich(title)}</h2><div class="bars" style="flex:1">${items.map(([name, label, number, t = 'accent', end], i) =>
-      `<div class="with">${chip(name, t, true)}<span>${rich(label)}</span></div><i class="t-${tone(t)}" style="width:${values[i] / most * 100}%"></i><small>${rich(end ?? number)}</small>`).join('')}</div></div>`
+      `<div class="with">${chip(sign(name, label), t, true)}<span>${rich(label)}</span></div><i class="t-${tone(t)}" style="width:${values[i] / most * 100}%"></i><small>${rich(end ?? number)}</small>`).join('')}</div></div>`
   })
 
   // ---- blocks for order and connections
@@ -337,7 +357,9 @@ export function makeKit({work, project, source, colors}) {
 
   /** What happens one after another, 12x3: [{icon, tone, when, title, text}, ...] */
   const steps = (items) => new Block('steps', [[12, 12], [3, 3]], () => (record('steps', {steps: Array.isArray(items) ? items : []}), `<ol class="steps" data-visual>${count('steps', items, 3, 5, 'steps').map((given, i) => {
-    const s = take('step', given, ['icon', 'title', 'text'], ['tone', 'when'])
+    const s = take('step', given, ['title', 'text'], ['icon', 'tone', 'when'])
+    s.icon = sign(s.icon, s.title)
+    part(s.title, s.icon, tone(s.tone ?? 'accent'), s.text)
     return `<li class="panel t-${tone(s.tone ?? 'accent')}"><header>${chip(s.icon, s.tone)}${s.when ? `<small>${rich(s.when)}</small>` : ''}</header><div class="in"><h2>${rich(s.title)}</h2>${p(s.text)}</div>${i < items.length - 1 ? `<span class="next">${icon('arrow-right', 20)}</span>` : ''}</li>`
   }).join('')}</ol>`))
 
@@ -414,6 +436,42 @@ export function makeKit({work, project, source, colors}) {
       `<div class="who t-${tone(t)}" style="left:${i * cellW}px;width:${cellW - GAP}px">${icon(name, 28)}<b>${bare(name, title)}</b></div>`).join('')}${labels}</div>`
   })
 
+  // ---- the files of the module
+
+  const rootOf = () => folders(source.scope.filter((f) => !TEST.test(f))).root
+  /** Where a file stands, from the folder of the module. */
+  const placeOf = (file) => { const root = rootOf(), f = String(file); return root && f.startsWith(root + '/') ? f.slice(root.length + 1) : f }
+  /** The tree of the module, 12 x 6. notes: {folder: what it holds}, '' is the folder of the module itself. Files come by themselves. */
+  const tree = (notes) => new Block('tree', [[12, 12], [6, 6]], () => {
+    const {all, root} = folders(source.scope.filter((f) => !TEST.test(f)))
+    for (const dir of Object.keys(all)) if ((dir || all[''].length) && String(notes?.[dir] ?? '').trim().split(/\s+/).length < 2) problem('tree', `tree: say in two to six words what the folder "${dir || root || '.'}" holds: notes: {'${dir}': '...'}`)
+    for (const dir of Object.keys(notes ?? {})) if (!(dir in all)) problem('tree', `tree: there is no folder "${dir}" in the module. Folders: ${Object.keys(all).map((d) => `'${d}'`).join(', ')}`)
+    return `<div class="panel tree t-none" data-visual>\u0005${JSON.stringify(Object.fromEntries(Object.entries(notes ?? {}).filter(([d]) => d in all).map(([d, t]) => [d, rich(t)])))}\u0005</div>`
+  })
+  /** Draws the trees when all pages are known: the files this PDF talks about are the ones it shows. */
+  const growTrees = (found) => {
+    const start = {}, named = new Set()
+    for (const p of pages) {
+      for (const d of p.data ?? []) if (d.kind === 'start') Object.assign(start, d.files)
+      for (const t of p.texts ?? []) for (const [, name] of t.text.matchAll(/`([\w$-]+)(?:\.\w+)?(?:#\w+)?`/g)) named.add(name)
+      for (const d of p.data ?? []) if (d.kind === 'file') named.add(path.basename(d.file).replace(/\.[^.]+$/, ''))
+    }
+    for (const p of pages) p.html = p.html?.replace(/\u0005([\s\S]*?)\u0005/, (_, json) => {
+      const notes = JSON.parse(json), {root, rows} = treeRows({files: source.scope.filter((f) => !TEST.test(f)), start, named})
+      const draw = (r) => {
+        const pad = `style="padding-left:${r.depth * 24}px"`
+        if (r.kind === 'rest') return `<li class="rest" ${pad}><i></i><span>${esc(String(words.moreFiles ?? '{n}').replace('{n}', r.count))}</span></li>`
+        if (r.kind === 'folder') return `<li class="folder" ${pad}>${icon('folder-open', 20)}<code>${esc(r.name || root.split('/').at(-1) || path.basename(repoName(project)))}/</code><span>${r.again ? '…' : notes[r.dir] ?? ''}</span></li>`
+        return `<li class="file ${r.tone ? `start t-${r.tone}` : r.named ? 'named' : ''}" ${pad}>${icon('file-code', 20)}<code>${esc(r.name)}</code></li>`
+      }
+      const tests = found.tests.length ? folders(found.tests.map((t) => t.file)).root : ''
+      const short = tests.length > 56 ? tests.split('/').slice(0, 3).join('/') + '/…/' + tests.split('/').at(-1) : tests
+      const cols = columns(rows)
+      if (tests) cols.at(-1).push(null)
+      return `<header><code>${esc(root || path.basename(repoName(project)))}</code>${Object.keys(start).length ? `<span class="mark start">${esc(words.startHere ?? '')}</span>` : ''}<span class="mark named">${esc(words.namedHere ?? '')}</span></header><div class="${rows.length < 12 ? 'roomy' : ''}">${cols.map((c) => `<ul>${c.map((r) => r ? draw(r) : `<li class="folder tests">${icon('test-tube', 20)}<code>${esc(short)}/</code></li>`).join('')}</ul>`).join('')}</div>`
+    })
+  }
+
   /** Any other diagram: an SVG file from the work folder, drawn for the exact size of its block.
       If it shows classes, calls lists its arrows: [['OrderService', 'StripeClient'], ...]. They are compared with the code. */
   const drawing = (file, alt, options = {}) => new Block('drawing', [[6, 12], [3, 6]], () => {
@@ -471,7 +529,8 @@ export function makeKit({work, project, source, colors}) {
       rows.forEach((r) => { r.text = r.cut ? ' '.repeat(2) + '…' : r.text.slice(indent) })
       for (const n of Object.keys(o.marks ?? {})) if (!rows.some((r) => r.n === Number(n))) problem('lines', `code: line ${n} has a note but is not on the page`)
       rows.forEach((r) => r.n && used.lines.add(String(r.n)))
-      const name = path.basename(String(o.file)), ext = name.split('.').pop().toLowerCase()
+      record('file', {file: String(o.file)})
+      const name = placeOf(o.file), ext = name.split('.').pop().toLowerCase()
       const url = project.web ? `${project.web.replace(/\/$/, '')}/${source.commit}/${o.file}#L${rows[0]?.n}` : ''
       return listing({caption: url ? `<a href="${esc(url)}"><code>${esc(name)}</code></a>` : `<code>${esc(name)}</code>`, lang: o.lang ?? LANGUAGES[ext] ?? 'clike', rows, marks: o.marks, t: tone(o.tone ?? 'accent')})
     }, {})
@@ -588,9 +647,9 @@ export function makeKit({work, project, source, colors}) {
     }
   }
 
-  const blocks = {cover, chapter, page, reuse, tile, list, panel, text, note, table, matrix, key, stat, bars, steps, map, sequence, drawing, code, example, notes, endpoint, shot, tech, judge, ask}
+  const blocks = {cover, chapter, page, reuse, tree, tile, list, panel, text, note, table, matrix, key, stat, bars, steps, map, sequence, drawing, code, example, notes, endpoint, shot, tech, judge, ask}
   return {
-    blocks: {...blocks, ...makePatterns({blocks, words, project, take, count, problem, pages, claims, used, record})},
-    work, pages, questions, used, icon, origin, withLogos, arrowHeads, answerPages, startShort, claims, left: () => pending,
+    blocks: {...blocks, ...makePatterns({blocks, words, project, take, count, problem, pages, claims, used, record, sign, source})},
+    work, pages, questions, used, icon, origin, withLogos, arrowHeads, answerPages, growTrees, startShort, claims, left: () => pending,
   }
 }

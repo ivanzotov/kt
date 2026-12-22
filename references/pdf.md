@@ -2,7 +2,7 @@
 
 The result is **two PDFs** from one work folder: the full one with seven chapters, and [the short one](#the-short-version) for a quick understanding. If the user asks for only one, make only that one.
 
-Contents: [Steps](#steps) · [Evidence](#evidence) · [Stack](#stack) · [The example](#the-example) · [Logic](#logic) · [Structure](#structure) · [The short version](#the-short-version) · [Navigation](#navigation) · [Length](#length) · [Check](#check)
+Contents: [Steps](#steps) · [Evidence](#evidence) · [Stack](#stack) · [The tree](#the-tree) · [The example](#the-example) · [Logic](#logic) · [Structure](#structure) · [The short version](#the-short-version) · [Navigation](#navigation) · [Length](#length) · [Check](#check)
 
 ## Steps
 
@@ -76,6 +76,15 @@ A page in the first chapter, made with `stack`, right after the glossary. A newc
 - Every library the module imports (Java, Kotlin, Scala, JavaScript, TypeScript, Python and Go are read; check others yourself) is on the page or in `notInStack` with the reason. Leave out what the reader does not need to know, such as a logger.
 - **For a pull request** show what the change touches, and mark with `added: true` what it brings into the project.
 
+## The tree
+
+The reader has not opened the code yet, and will open it only after the last page. A class name alone tells them nothing about where they are.
+
+- `tree(null, {from: ['read']}, {notes: {'': 'the board and the tasks', connection: 'access to other services'}})` stands right after the size of the module and before the first file is named. The short PDF has it too.
+- The folders and files come from the commit. You write only `notes`: two to six words for every folder, what it holds.
+- Files to read first (from `firstFiles`) get the colour of their part. Files the PDF talks about are dark, the others grey. If there is no room, quiet files are counted: "12 more".
+- The caption above every piece of code shows the path from the folder of the module, as in the tree. The first page of the short PDF links to it.
+
 ## The example
 
 People like Anna make a scenario easy to follow, and a description hard to understand: the reader does not know whether Anna is a real person, a role or any user.
@@ -92,10 +101,12 @@ Every page must have an answer to "why is it drawn like this". What can be prove
 - A colour and an icon of a part mean only this part. Everything else is grey, or has the colour of a verdict.
 - An overview shows every part, always in the order of `project.json`.
 - An answer returns to the one who asked. The first caller stands on the left. A notification is an `event`, not an answer.
+- An icon says the same as the title beside it, and a logo stands only beside the name of its brand.
 - Arrows do not cross. Different things on a page have different icons.
 - The bars of a chart add up to the number in its title, and "half" in a title is a half in the bars.
 - One name means one number: a fact called `tables` counts all tables of the module.
 - A failure shows a failure, in the order of time. A ranked list goes from the worst down.
+- The tree of files comes after the size and before the first file to read.
 - The whole comes before the details, and the usual path before the failure.
 
 If a page is right another way, give the reason in `style` of `project.json` under its title.
@@ -104,7 +115,7 @@ If a page is right another way, give the reason in `style` of `project.json` und
 
 The cover, the contents, seven chapters, the answers to all questions, the index.
 
-1. **Purpose and size.** What the module does, its place in the system, what it does NOT do, a glossary, the [stack](#stack), the numbers (files, lines, tests, tables, endpoints, integrations) and at most 10 files to start with.
+1. **Purpose and size.** What the module does, its place in the system, what it does NOT do, a glossary, the [stack](#stack), the numbers (files, lines, tests, tables, endpoints, integrations), [the tree](#the-tree) of the code and at most 10 files to start with.
 2. **User scenarios.** Real screenshots: where the module comes into play and what the person sees when it fails.
 3. **Black box.** Endpoints and when they are called, contracts and errors, events, background jobs, tables and what one row means, an "operation × table" matrix.
 4. **Internals.** A class map, the main classes and methods, the path of a request and of an event, who calls the module from outside, recurring patterns, a reference list of the remaining files.
@@ -130,7 +141,7 @@ A fifth of the pages gives most of the understanding. The reader gets it in 10�
 
 - **10–20 pages**, with the cover, the contents and the answers. No chapters, no index.
 - **First page: `essentials`**, the whole module in six texts: `purpose`, `flow`, `start`, `sure` (what is guaranteed), `breaks` (the known problem), `before` (what to know before a change). Titles and icons are fixed. Somebody who reads only this page already knows the main thing.
-- **Then the best pages of the full PDF**, taken over with `reuse('id')`: who talks to whom, the words, the stack, the main path, the one function to know, the main failure, the complaints or the priorities. Give such a page an `id` in `pages.mjs`. A page is never copied, so the two PDFs cannot disagree.
+- **Then the best pages of the full PDF**, taken over with `reuse('id')`: who talks to whom, the words, the stack, the tree of the code, the main path, the one function to know, the main failure, the complaints or the priorities. Give such a page an `id` in `pages.mjs`. A page is never copied, so the two PDFs cannot disagree.
 - **Last page: three questions** about the main thing, not taken from the full PDF. Their answers are added by themselves.
 - **How to choose a page**: would a newcomer make a mistake or get lost in the first week without it? If not, leave it out. Rare cases, reference lists, all endpoints and all classes stay in the full PDF.
 - A page that needs a chapter of explanation first is the wrong page. Make a simpler one for `short.mjs`.

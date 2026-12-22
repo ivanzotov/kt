@@ -61,7 +61,7 @@ const STARTS = [
   [/\.(?:subscribe|consume|addEventListener)\s*\(\s*['"`][\w.:-]+['"`]|\.on\(\s*['"`](?:message|event)['"`]/g, 'listens'],
 ]
 const SETTINGS = [/@Value\s*\(\s*"\$\{([\w.-]+)/g, /@ConfigurationProperties\s*\(\s*(?:prefix\s*=\s*)?"([\w.-]+)"/g, /process\.env\.([A-Z][A-Z0-9_]+)/g, /process\.env\[['"]([A-Z][A-Z0-9_]+)['"]\]/g, /os\.(?:environ(?:\.get)?|getenv)\s*[\[(]\s*['"]([A-Z][A-Z0-9_]+)['"]/g, /os\.(?:Getenv|LookupEnv)\s*\(\s*"([A-Z][A-Z0-9_]+)"/g, /System\.getenv\s*\(\s*"([A-Z][A-Z0-9_]+)"/g, /ENV\[['"]([A-Z][A-Z0-9_]+)['"]\]/g]
-const TEST = /(^|\/)(tests?|__tests__|spec)\/|[._-](test|spec)\.[a-z]+$|Tests?\.(java|kt|cs)$|_test\.(go|py)$|(^|\/)test_[^/]+\.py$/
+export const TEST = /(^|\/)(tests?|__tests__|spec)\/|[._-](test|spec)\.[a-z]+$|Tests?\.(java|kt|cs)$|_test\.(go|py)$|(^|\/)test_[^/]+\.py$/
 const TESTS_IN = /@(?:Test|ParameterizedTest|RepeatedTest)\b|^\s*(?:it|test)\s*\(\s*['"`]|^\s*def test_|^func Test\w+\(|\[(?:Fact|Test|Theory)\]/gm
 
 /** source: see facts.mjs. Returns what the module has; every list is sorted, so the same commit gives the same survey. */

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.0
+
+- The icon follows the title: the skill chooses it from the words of the title or the ending of a class name, and refuses one that fits only the text below. A logo needs its brand in the title.
+- A new page, `tree`: the folders and files of the module from the commit, before the first file is named, in both PDFs. The files to read first have the colour of their part.
+- The caption above code shows the path from the folder of the module.
+- Older work folders need a `tree` page with a few words for every folder.
+
 ## 0.10.0
 
 - Voice: neutral documentation instead of a story. New guide `references/voice.md`, checks for programs with a will, "we", fragments and riddles.
