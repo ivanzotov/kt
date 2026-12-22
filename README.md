@@ -77,7 +77,7 @@ Afterwards the developer can explain why the module exists, find the right place
 2. **Finds the project's style**: brand colour, fonts and logo come from your project, not from this skill. A formula works out all other colours, so every palette is readable, calm and safe for colour-blind people.
 3. **Shows a sample** and waits for your answer.
 4. **Builds** everything around one example, a person and their data.
-5. **Checks.** A PDF is not made while a script finds a mistake: code lines, names and numbers must match the commit, "confirmed by running" needs a recorded run, every file must be explained, every page must stand on the grid. In a video it compares the text with the code and the recorded voice with the script.
+5. **Checks.** A script lists the endpoints and tables of the module, and the PDF must show them all. A PDF is not made while a script finds a mistake: code lines, names and numbers must match the commit, "confirmed by running" needs a recorded run, every file must be explained, every page must stand on the grid. In a video it compares the text with the code and the recorded voice with the script.
 
 No script can tell whether a sentence is true. The agent reads the text against the code again, and a person who knows the module should too.
 

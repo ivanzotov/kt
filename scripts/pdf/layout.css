@@ -89,10 +89,10 @@ td:first-child { color: var(--ink); font-weight: 600 }
 .tech { flex-direction: row; gap: 16px; padding-top: 15px; padding-bottom: 15px }
 .tech .in { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px }
 .tech header { display: flex; align-items: baseline; gap: 12px }
-.tech h2 { font-size: 22px; line-height: 28px; white-space: nowrap }
+.tech h2 { font-size: 20px; line-height: 28px; white-space: nowrap }
 .tech header small { font-size: 17px; line-height: 28px; color: var(--mute) }
 .tech .from { margin-left: auto; line-height: 28px }
-.tech p { font-size: 18px; line-height: 24px; color: var(--mute) }
+.tech p { font-size: 17px; line-height: 24px; color: var(--mute) }
 .tech p.here { color: var(--ink) }
 .tech .from.fresh { color: var(--accent); font-weight: 600 }
 .tech.tall { flex-direction: column; gap: 12px; padding: 23px }
@@ -136,7 +136,7 @@ td:first-child { color: var(--ink); font-weight: 600 }
 .code pre em { font: 500 16px/24px var(--mono); text-align: right; padding-right: 8px; color: var(--code-mute) }
 .code pre code { font-size: 16px; line-height: 24px; color: inherit; white-space: pre-wrap; padding-left: 8px }
 .code pre div.lit { background: var(--soft) }
-.dot { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--tone); color: var(--panel); font: 700 16px/24px var(--font) }
+.dot { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--tone); color: var(--panel); font: 650 16px/24px var(--font) }
 .notes { position: relative }
 .notes li { position: absolute; left: 0; right: 0; display: grid; grid-template-columns: 24px 1fr; gap: 0 12px }
 .notes h2 { font-size: 20px; line-height: 28px }
@@ -146,7 +146,7 @@ td:first-child { color: var(--ink); font-weight: 600 }
 .endpoint { display: flex; align-items: center; gap: 16px; background: var(--soft); border-radius: var(--radius); padding: 0 24px 0 16px }
 .endpoint code { font-size: 20px; font-weight: 650 }
 .endpoint > span:last-child { margin-left: auto }
-.method { font: 700 17px/24px var(--mono); color: var(--panel); background: var(--tone); padding: 4px 12px; border-radius: 6px }
+.method { font: 650 17px/24px var(--mono); color: var(--panel); background: var(--tone); padding: 4px 12px; border-radius: 6px }
 
 .shot { display: flex; flex-direction: column; gap: 8px }
 .shot > div { flex: 1; min-height: 0; position: relative; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--panel) }
@@ -167,7 +167,7 @@ td:first-child { color: var(--ink); font-weight: 600 }
 
 .toc a { display: grid; grid-template-columns: 1fr 32px; gap: 12px; font-size: 17px; line-height: 24px; padding: 4px 0; text-decoration: none }
 .toc span:last-child { text-align: right; font-variant-numeric: tabular-nums }
-.toc.plain a { font-size: 22px; line-height: 32px; padding: 8px 0 7px; border-bottom: 1px solid var(--line) }
+.toc.plain a { font-size: 20px; line-height: 32px; padding: 8px 0 7px; border-bottom: 1px solid var(--line) }
 .toc a.ch { grid-template-columns: 32px 1fr 32px; font-size: 20px; line-height: 28px; font-weight: 650; color: var(--ink); padding: 0 0 12px }
 .toc a.ch:not(:first-child) { margin-top: 24px }
 .names p { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 16px; font-size: 17px; line-height: 24px; padding: 4px 0; background: linear-gradient(var(--line), var(--line)) bottom / 100% 1px no-repeat }
@@ -185,7 +185,7 @@ footer .num { min-width: 72px; text-align: right; font-variant-numeric: tabular-
 .drawing svg { display: block; width: 100%; height: 100% }
 .alias { position: absolute; left: 0; top: 0; text-decoration: none; user-select: none }
 /* Everything that is not the finished PDF says so. */
-.stamp { position: absolute; right: 72px; top: 24px; font: 700 17px/24px var(--mono); letter-spacing: .1em; color: var(--bad) }
+.stamp { position: absolute; right: 72px; top: 24px; font: 650 17px/24px var(--mono); letter-spacing: .1em; color: var(--bad) }
 
 /* kt.mjs grid */
 .rhythm { position: absolute; inset: 0; pointer-events: none; z-index: 9 }

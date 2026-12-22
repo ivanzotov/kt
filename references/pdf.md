@@ -6,6 +6,8 @@ Contents: [Steps](#steps) · [Evidence](#evidence) · [Stack](#stack) · [Struct
 
 ## Steps
 
+At any moment `node <skill>/scripts/pdf/kt.mjs next <work folder>` names the one step to do now and lists what is wrong. Run it again after every step. The order below is the usual one, not a rule: `next` looks only at what the folder holds.
+
 1. **Plan the pages.** List every page: its title, what it says and its ready page or its blocks from [design.md](design.md#grid-and-composition). Read the titles in a row: they should tell the whole story on their own. Then read the blocks in a row: if most pages are tables and lists, plan again.
 2. **Make the work folder**, outside the project's code:
    ```bash
@@ -21,7 +23,7 @@ Contents: [Steps](#steps) · [Evidence](#evidence) · [Stack](#stack) · [Struct
 3. **Agree on the style.** Read [design.md](design.md) first.
    - No reference: build a 5-page sample with a chapter opener and its illustration, a diagram, the endpoint list, one endpoint in detail and a code walkthrough. Print it with `kt.mjs sample`, show it and **wait for the answer**.
    - Reference PDF given: take the style from it and skip the sample.
-4. **Collect the evidence** before writing, see [Evidence](#evidence).
+4. **Collect the evidence** before writing, see [Evidence](#evidence). Start with `kt.mjs survey`.
 5. **Build** chapter by chapter. After each one run `kt.mjs check` and fix every problem it lists.
 6. **Look** at the pages: `kt.mjs look`, then see [Check](#check).
 7. **Write the short version** when the full one is ready, and check it with `kt.mjs check --short`.
@@ -29,6 +31,8 @@ Contents: [Steps](#steps) · [Evidence](#evidence) · [Stack](#stack) · [Struct
 
 | Command, run in the work folder | What it does |
 |---|---|
+| `kt.mjs next` | The one step to do now. Says "Nothing is left" when the PDFs are made from the pages as they are |
+| `kt.mjs survey` | The endpoints, tables, settings, tests and libraries a script finds in the module |
 | `kt.mjs check` | Every check except completeness. Use it after each chapter |
 | `kt.mjs look [12-20]` | Draws the pages as pictures, and sheets of 12, in `out/look` |
 | `kt.mjs prove <name> --in <folder> -- <command>` | Runs a command and records the result in `proofs/<name>.json` |
@@ -45,7 +49,8 @@ The PDF is made for one commit, and the checks compare it with that commit.
 
 - **Code** is never typed. `code({file, lines, marks})` reads the lines from the file, and gaps become an ellipsis.
 - **Names** in code type, and names like `OrderService` or `order_id` in a sentence, must exist in the project. A name from outside goes to `notInCode` with the reason.
-- **Numbers** come from `facts`: a command that counts them in a clean copy of the commit. In a text write `{files}`. A number from elsewhere goes to `numbers` with the reason.
+- **The survey** is what a script finds without understanding: endpoints, tables, things that start by themselves, settings, tests. The PDF must show every endpoint as `POST /orders` and name every table, or give the reason in `leaveOut`. It is a floor: what you find by reading and the list does not have belongs in the PDF too. A table the module only reads counts.
+- **Numbers** come from `facts`: a command that counts them in a clean copy of the commit. In a text write `{files}`. Four are counted without a command: `{files}`, `{lines}`, `{endpoints}`, `{tables}`. A number from elsewhere goes to `numbers` with the reason.
 - **"Confirmed by running"** needs a proof. Record it with `kt.mjs prove` and name it on the page. A failed command proves nothing, and neither does a run on another commit. A command shown without a proof gets the mark "not run".
 - **Every page says where its claims come from**: `from` is `run`, `read`, `doc`, `plan` or `idea`. An assessment says it for each finding.
 - **Arrows** of a sequence or a map name the file of each side (`file`, or the fifth item of a column). A call like `` `save`: the order `` must be in the file of the caller. A drawing of classes lists its arrows in `calls`.
@@ -130,7 +135,8 @@ The full PDF: up to 15 files, 30–40 pages; around 40 files, 70–85 pages; sca
 - **Completeness**: seven chapters of at least four pages, an assessment second to last and three questions last, findings that are not only praise, a map, a sequence, steps, a matrix, numbers, five code pages, its own illustration for each chapter, every file of the scope named, enough pages, nothing left from the sample.
 - **The short one**: 10 to 20 pages, `essentials` first, a map, the main path, code, a failure and three questions, no page twice, every word explained in it.
 - **Access** (from WCAG 2.2, as far as a script can see): text has contrast 4.5 and arrows 3. Every picture, diagram and mark has words. Colour is never the only sign, and the colours of the parts differ for colour-blind people. Blocks are read in the order they are seen. A link says where it leads.
-- **Wording**: at most 20 words in a sentence, no officialese (`wording.json`, English and Russian). One name for one thing, and no word before its explanation.
+- **Typography**: titles without a period, running texts of one kind of block end the same way, fonts that come as files and have a bold face and the letters of the language. See [design.md](design.md#typography).
+- **Wording**: at most 20 words in a sentence, no officialese (`wording.json`, English and Russian). One name for one thing, no word before its explanation, no abbreviation without one.
 - **Claims**: arrows between files, the table of who changes what, and the evidence of every "should change" are compared with the code.
 - **Stack**: a logo and a working link for each item, a trace in the code, no imported library forgotten, standards and approaches named.
 - **Colours**: all from the palette, also in the illustrations, nothing chosen by hand.
@@ -139,11 +145,14 @@ The full PDF: up to 15 files, 30–40 pages; around 40 files, 70–85 pages; sca
 - **Layout**: grid, rhythm, overflow, half-empty panels, arrows through blocks, torn names, screenshots cut through text, too many tables or pages without a picture.
 - **Navigation**: links, bookmarks, contents, embedded fonts, text that can be copied.
 
+Checks of two kinds. **Truth, reading and completeness** have no exception: fix the content. **Form** has a way out with a reason, because a page can be better another way: `ownDesign` for a ready page, `style` for a title that names a topic or a sentence with many names from the code, `leaveOut` for what the reader does not need. A reason is a sentence about this page, not "it is fine".
+
 Fix a problem in the content. Never change the skill to make a message go away. If a check itself is wrong, tell the user.
 
 **What no script can see** is your part:
 
 - Do the words for a picture say what matters in it? A script only sees that they are there. Passing the checks does not make the PDF conform to WCAG.
 - Is every sentence true? A script knows that a method exists, not that it does what you wrote. Read the text beside the code once more.
+- `kt.mjs look` remembers which pages it drew. `next` and `build` name the pages that changed since. They cannot know whether you looked.
 - Look at every page at full size, then at the sheets of 12: do the pages differ, is there air, does the eye find the main thing? After fixes, look at the changed pages again.
 - Read the titles in a row, then the texts aloud.

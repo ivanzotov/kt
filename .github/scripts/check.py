@@ -51,5 +51,19 @@ for page in ROOT.glob('references/*.md'):
     if f'references/{page.name}' not in skill:
         problems.append(f'SKILL.md does not mention references/{page.name}')
 
+# The engine keeps to its own scale of sizes and weights.
+css = (ROOT / 'scripts/pdf/layout.css').read_text()
+scale = (ROOT / 'scripts/pdf/typography.mjs').read_text()
+sizes = set(re.findall(r'\d+', re.search(r'SCALE = \{([^}]*)\}', scale)[1]))
+weights = set(re.findall(r'\d+', re.search(r'WEIGHTS = \[([^\]]*)\]', scale)[1]))
+for size in set(re.findall(r'font-size: ([\d.]+)px', css)) | set(re.findall(r'font: \d+ ([\d.]+)px', css)) | set(re.findall(r'font: ([\d.]+)px', css)):
+    if size not in sizes:
+        problems.append(f'layout.css: text of {size}px is not in SCALE of typography.mjs ({", ".join(sorted(sizes, key=int))})')
+for weight in set(re.findall(r'font-weight: (\d+)', css)) | set(re.findall(r'font: (\d+) ', css)):
+    if weight not in weights:
+        problems.append(f'layout.css: weight {weight} is not in WEIGHTS of typography.mjs')
+if re.search(r'font-size: [\d.]+(?!px|\d|\.|em)', css):
+    problems.append('layout.css: a font size without px or em')
+
 print('\n'.join(problems) or 'All files agree.')
 sys.exit(bool(problems))

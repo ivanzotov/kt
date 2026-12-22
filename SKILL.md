@@ -41,6 +41,8 @@ If the user asks for both, do the research once and make the PDF first. The vide
 
 If the user wants the skill itself to work or look better, read [references/improving.md](references/improving.md).
 
+For a PDF, `kt.mjs next` names the one step to do now. Run it after every step, until it says that nothing is left. You may work in another order: it only looks at what the folder holds.
+
 A check that fails is fixed in the content. Never change the skill or list a mistake as an exception to get past it.
 
 `<skill>` in the references is the folder of this file. It depends on how the skill was installed, so do not guess it. Never write into it: the results belong to the project.
@@ -59,6 +61,7 @@ A short PDF or video covers skill 1, the start of 2 and the idea behind 3. Say s
 
 ## Research
 
+- For a PDF, start with `kt.mjs survey`: a script lists the endpoints, tables, settings and tests. The list is the least the material must cover, not all of it.
 - Study the code, tests, migrations, configuration, git history, documents and audits. For a pull request also read its description, review comments and the task behind it.
 - Determine the target's type and size, then [adapt](#adapting) the structure.
 - List what it is built with: tools, libraries, and also the standards and approaches behind them, such as OAuth 2.0 or idempotent requests.

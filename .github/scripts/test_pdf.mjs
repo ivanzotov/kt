@@ -4,9 +4,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {checkLinks, checkStack} from '../../scripts/pdf/claims.mjs'
+import os from 'node:os'
+import {checkSurvey, survey} from '../../scripts/pdf/survey.mjs'
+import {checkFonts, typograph} from '../../scripts/pdf/typography.mjs'
 import {palette} from '../../scripts/pdf/colors.mjs'
 import {checkPalette} from '../../scripts/pdf/rules.mjs'
-import {inspect} from '../../scripts/pdf/kt.mjs'
+import {inspect, next} from '../../scripts/pdf/kt.mjs'
 
 const work = path.resolve(process.argv[2])
 const [part_, parts] = (process.argv[3] ?? '1/1').split('/').map(Number)
@@ -100,6 +103,14 @@ const cases = [
   ['an illustration with a named colour', 'color', 'has its own colours: tomato', 'art/shop.svg', 'stroke="var(--a)"', 'stroke="tomato"'],
   ['an illustration with a colour that does not exist', 'color', 'there is no colour --a9', 'art/shop.svg', 'var(--a)', 'var(--a9)'],
   ['a layout rule in the theme', 'theme', 'may hold only', 'theme.css', ':root {', '.panel { padding: 3px }\n:root {'],
+  ['an abbreviation nobody explains', 'terms', 'abbreviation "JWT"', 'pages.mjs', ...text('A paid cart with a JWT inside')],
+  ['a title that names a topic', 'style', 'names a topic', 'pages.mjs', "'Who changes which table'", "'Overview'"],
+  ['a title with a period', 'typography', 'ends with a period', 'pages.mjs', "'Who changes which table'", "'Who changes which table.'"],
+  ['texts that end in two ways', 'style', 'End them the same way', 'pages.mjs', ...text('A paid cart that never changes again.')],
+  ['a sentence full of names', 'style', 'names from the code in one sentence', 'pages.mjs', ...text('Here `pay` asks `lockById` before `findByCart` reads what `setAside` and then `charge` did')],
+  ['an excuse for a text that is not there', 'settings', 'no page has this text', 'project.json', '"notInCode": {}', '"notInCode": {}, "style": {"No such text": "it reads better this way"}'],
+  ['a font without a file', 'theme', 'no @font-face gives it a file', 'theme.css', "--font: 'Inter Variable'", "--font: 'Helvetica Neue'"],
+  ['corners out of range', 'theme', 'from 0px to 24px', 'theme.css', '--radius: 12px', '--radius: 2em'],
   ['a missing shape', 'theme', '--radius is missing', 'theme.css', '--radius: 12px;', ''],
   ['too much text', 'layout', 'too full', 'pages.mjs', ...text('Anna pays for the cart and waits. '.repeat(9)), LAYOUT],
   ['a name torn in the middle', 'layout', 'torn in the middle', 'pages.mjs', ...text('See `' + 'abcdefghij'.repeat(5) + '`'), LAYOUT],
@@ -149,6 +160,48 @@ try {
     restore()
   }
 
+  // The survey reads the usual ways to write an endpoint and a table, on a made-up project.
+  if (part_ === 1) {
+    const made = {
+      'api/A.java': '@RestController\n@RequestMapping("${api.prefix:/api}/v1/orders")\npublic class A {\n  @GetMapping("/{id}") void a() {}\n  @PostMapping void b() {}\n  void q() { dsl.selectFrom(ORDERS_).fetch(); }\n}',
+      'api/b.controller.ts': "@Controller('carts')\nexport class B {\n  @Get(':id') a() {}\n  @Delete() b() {}\n}", 'api/c.js': "router.put('/books/:id', save)\nconst t = {'PATCH /books': fix}",
+      'api/d.py': '@app.get("/health")\ndef a(): pass\n__tablename__ = "letters"', 'api/e.go': 'r.POST("/pay", pay)\nmux.HandleFunc("GET /paid", paid)', 'api/a.test.js': "it('works', () => {})\nit('fails', () => {})",
+      'db/1.sql': 'CREATE TABLE shop.orders (id int);\ncreate table if not exists "ghosts" (id int);',
+    }
+    const source = {files: Object.keys(made), scope: Object.keys(made).filter((f) => f.startsWith('api/')), text: (f) => made[f]}, got = survey(source)
+    const routes = got.endpoints.map((e) => `${e.method} ${e.route}`).sort().join(', '), wanted = 'DELETE /carts, GET /api/v1/orders/{id}, GET /carts/:id, GET /health, GET /paid, PATCH /books, POST /api/v1/orders, POST /pay, PUT /books/:id'
+    if (routes !== wanted) fail('the endpoints of a made-up project', `expected ${wanted}, got ${routes}`)
+    if (got.tables.map((t) => t.name).join() !== 'letters,orders') fail('the tables of a made-up project', `got ${got.tables.map((t) => t.name)}`)
+    if (got.tests.map((t) => t.count).join() !== '2') fail('the tests of a made-up project', JSON.stringify(got.tests))
+    const said = []
+    checkSurvey({found: got, project: {leaveOut: {'GET /health': 'only for the load balancer'}}, say: (id, text) => said.push({id, text}),
+      shown: 'GET /v1/orders/{orderId} POST /api/v1/orders GET /carts/{id} DELETE  /carts PUT /books/{id} PATCH /books POST /paid orders letters'})
+    const lost = said.map((x) => x.text.match(/endpoint (\S+ \S+)|but the code has (\S+ \S+)/)?.slice(1).find(Boolean)).sort().join(', ')
+    if (lost !== 'GET /paid, GET /paid, POST /pay') fail('endpoints the PDF forgot or changed', `got ${lost}`, said)
+
+    // Typography: the quotes and the dash of the language, and a font that cannot write it.
+    if (typograph('"x" - y...', 'ru') !== '«x»\u00a0— y…' || typograph("it's \"x\" - 5 files", 'en') !== 'it’s “x”\u00a0– 5\u00a0files') fail('typewriter quotes and dashes', typograph('"x" - y...', 'ru') + ' | ' + typograph("it's \"x\" - 5 files", 'en'))
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'kt-font-')), heard = []
+    fs.writeFileSync(path.join(folder, 'theme.css'), "@font-face { font-family: 'Thin Sans'; font-weight: 400; src: url(a.woff2); unicode-range: U+0000-00FF, U+2000-206F; }\n@font-face { font-family: 'Thin Mono'; font-weight: 400 700; src: url(b.woff2); }")
+    checkFonts({work: folder, fonts: ['Thin Sans', 'Thin Mono'], language: 'ru', say: (id, text) => heard.push({id, text})})
+    fs.rmSync(folder, {recursive: true})
+    if (heard.length !== 2 || !heard[0].text.includes('no bold face') || !heard[1].text.includes('no letters for the language')) fail('a font without bold and without the letters of the language', '', heard)
+
+    // The guide names the step from what the folder holds.
+    const start = await next(work)
+    if (start.step !== 2) fail('the guide on an untouched folder', start.text)
+    fs.writeFileSync(path.join(work, 'pages.mjs'), files['pages.mjs'].replace("'`OrderService`: the main path'", "'`OrderServise`: the main path'"))
+    const wrong = await next(work)
+    // The placeholder look comes first, the wrong name is counted for the step after it.
+    if (wrong.step !== 1 || !wrong.text.includes('make it true (1)')) fail('the guide after a wrong name', wrong.text)
+    restore()
+    const kept = path.join(work, 'out/result.pdf')
+    fs.writeFileSync(kept, 'made before')
+    await next(work)
+    if (!fs.existsSync(kept)) fail('the guide must not remove a finished PDF', '')
+    fs.rmSync(kept, {force: true})
+  }
+
   // The palette keeps its promises for any brand colour, on light and dark pages.
   if (part_ === 1) for (const page of [undefined, '#faf8f3', '#0f1115']) for (let h = 0; h < 216; h++) {
     const brand = '#' + [h % 6, Math.floor(h / 6) % 6, Math.floor(h / 36)].map((v) => (v * 51).toString(16).padStart(2, '0')).join(''), found = []
@@ -172,5 +225,5 @@ try {
   await checkLinks(new Map([['https://no-such-site.invalid/', 'Nothing']]), (id, text) => gone.push({id, text}))
   if (!gone.length) fail('a link to a site that does not exist', '')
 } finally { restore() }
-console.log(`Part ${part_} of ${parts}, ${cases.length + 2} planted mistakes in all, ${wrong} not caught`)
+console.log(`Part ${part_} of ${parts}, ${cases.length + 10} planted mistakes in all, ${wrong} not caught`)
 process.exit(wrong ? 1 : 0)

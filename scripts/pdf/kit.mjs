@@ -1,6 +1,7 @@
 // The blocks a page is built from. pages.mjs gets them as arguments and cannot put anything else on a page.
 // Nothing here throws on a mistake in the content: every mistake is collected and reported with its page.
 import {COLORS, contrast, rgb} from './colors.mjs'
+import {typograph} from './typography.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import {createRequire} from 'node:module'
@@ -42,7 +43,7 @@ export function makeKit({work, project, source, colors}) {
   const require = createRequire(path.join(work, 'package.json'))
   const {words, logos} = project
   const pages = [], questions = [], used = {icons: new Set(), arts: [], facts: new Set(), proofs: new Set(), lines: new Set(), web: new Map(), stack: null}
-  let pending = [], texts = [], chapterNow = 0, full = null
+  let pending = [], texts = [], chapterNow = 0, full = null, now = ''
   const versions = project.versions ?? ['full', 'short']
   const problem = (id, text) => { pending.push({id, text}) }
   const claims = makeClaims({project, source, problem})
@@ -104,10 +105,10 @@ export function makeKit({work, project, source, colors}) {
     const parts = s.split(/(`[^`]+`)/)
     const code = (part) => part[0] === '`' && part.length > 2
     const filled = parts.map((part) => code(part) ? part : facts(part))
-    texts.push({raw: s, text: filled.join('')})
+    texts.push({raw: s, text: filled.join(''), kind: now})
     return filled.map((part) => code(part)
       ? `<code>${esc(part.slice(1, -1))}</code>`
-      : (brands ? esc(part).replace(brands, '\u0001$1\u0002') : esc(part))
+      : (brands ? esc(typograph(part, project.language)).replace(brands, '\u0001$1\u0002') : esc(typograph(part, project.language)))
         .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
         .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, goal) => {
           if (!/^(#[\w-]+|https:\/\/\S+)$/.test(goal)) problem('link', `the link "${goal}" is neither #id nor https://`)
@@ -120,7 +121,8 @@ export function makeKit({work, project, source, colors}) {
     const seen = new Set()
     return html.replace(/\u0001(.*?)\u0002/g, (_, name) => seen.has(name) ? name : (seen.add(name), `<span class="brand">${icon('logo:' + name, 20)}${name}</span>`))
   }
-  const p = (s) => (s ? `<p>${rich(s)}</p>` : '')
+  /** A paragraph: the running text of a block, as opposed to its titles and labels. */
+  const p = (s) => { if (!s) return ''; const html = rich(s); texts.at(-1).body = true; return `<p>${html}</p>` }
 
   /** Checks the names of the options, so that a typo is not silently ignored. */
   const take = (block, given, needed, optional = []) => {
@@ -187,6 +189,7 @@ export function makeKit({work, project, source, colors}) {
         const say = ([a, b]) => (a === b ? a : `${a} to ${b}`)
         problem('size', `${block.kind} is ${w}x${h}, allowed ${say(ws)} columns by ${say(hs)} rows`)
       }
+      now = block.kind
       return `<div class="block" data-kind="${block.kind}" data-size="${w}x${h}" style="grid-area:span ${h}/span ${w}">${block.render(w, h)}</div>`
     }).join('')
     const kinds = good.map((b) => b[2].kind)
@@ -198,7 +201,8 @@ export function makeKit({work, project, source, colors}) {
     else if (o.proof) problem('proof', `"proof" is only for pages with from: ['run']`)
     if (kinds.includes('code') !== kinds.includes('notes')) problem('notes', 'code and notes go together on one page')
     if (kinds.includes('matrix') && !kinds.includes('key')) problem('block', 'a matrix needs its key on the same page')
-    add({id: o.id, title, kinds, explains: [].concat(o.explains ?? []), kind: main?.kind ?? 'empty', from: origins.filter((x) => ORIGINS[x]), html: `<h1>${rich(title)}</h1>${o.sub ? `<div class="sub">${rich(o.sub)}</div>` : ''}<div class="body">${html}</div>`})
+    add({id: o.id, title, kinds, explains: [].concat(o.explains ?? []), kind: main?.kind ?? 'empty', from: origins.filter((x) => ORIGINS[x]), html: `<h1>${(now = 'title', rich(title))}</h1>${o.sub ? `<div class="sub">${(now = 'sub', rich(o.sub))}</div>` : ''}<div class="body">${html}</div>`})
+    now = ''
   }
   // ---- the short version
 
@@ -544,7 +548,7 @@ export function makeKit({work, project, source, colors}) {
     else if (o.grade === 'change' && o.from !== 'run') problem('claim', `"${o.title}" says something should change but shows no evidence. Add at: 'File.java#method', 'File.java:31' or 'https://...', or prove it with a run`)
     const [name, t] = grades[o.grade] ?? grades.good
     return new Block('judge', [[4, 4], [3, 3]], () =>
-      `<div class="panel judge t-${t}"><header><span class="tag t-${t}">${icon(name, 20)}${esc(words[o.grade] ?? '')}</span>${origin(ORIGINS[o.from] ? o.from : 'read')}</header><h2>${rich(o.title)}</h2>${p(o.text)}<div class="do">${icon('arrow-right', 28)}${p(o.todo)}</div></div>`)
+      `<div class="panel judge t-${t}"><header><span class="tag t-${t}">${icon(name, 20)}${esc(words[o.grade] ?? '')}</span>${origin(ORIGINS[o.from] ? o.from : 'read')}</header><h2>${rich(o.title)}</h2>${p(o.text)}<div class="do">${icon('arrow-right', 28)}<p>${rich(o.todo)}</p></div></div>`)
   }
   /** One question to the reader, 12x2, three on a page. answer: [short, why]. Numbers and the pages with answers appear by themselves. */
   const ask = (options) => {

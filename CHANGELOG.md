@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0
+
+- `kt.mjs survey` finds the endpoints, tables, settings and tests of the module. The PDF must show every endpoint and table, or give a reason.
+- `kt.mjs next` names the one step to do now, from what the work folder holds, and knows which pages changed since they were last looked at.
+- Typography: a fixed scale of seven sizes and three weights, quotes, dashes and non-breaking spaces set by a script, fonts checked for a file, a bold face and the letters of the language.
+- New text checks with a way out by a reason (`style`): titles that name a topic, mixed endings, too many names from the code in a sentence. Abbreviations need an explanation.
+- The rule for all checks is written down: truth, reading and completeness without exception, form as a default with a way out.
+- `{files}`, `{lines}`, `{endpoints}` and `{tables}` are counted without a command.
+
 ## 0.8.0
 
 - Colours are worked out, not chosen: from one brand colour comes the whole palette, always the same one. It keeps the hues apart and equally strong, the text readable, and the parts different for colour-blind people. Light and dark backgrounds both work.

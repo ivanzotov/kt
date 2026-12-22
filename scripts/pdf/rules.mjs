@@ -1,6 +1,8 @@
 // Rules for the settings, the look, the texts and the completeness of a PDF. Every rule names the way out.
 import fs from 'node:fs'
 import path from 'node:path'
+import {checkSurvey} from './survey.mjs'
+import {checkFonts} from './typography.mjs'
 import {COLORS, SIGHT, apart, contrast, mix, rgb} from './colors.mjs'
 import {ICONS, TONES, nearest} from './kit.mjs'
 import {EXPECTED, SHORT} from './patterns.mjs'
@@ -9,12 +11,12 @@ const same = (a, b) => fs.existsSync(a) && fs.existsSync(b) && fs.readFileSync(a
 
 export function checkSettings({project, say, template, work}) {
   const model = JSON.parse(fs.readFileSync(path.join(template, 'project.json'), 'utf8'))
-  const optional = ['web', 'keywords', 'numbers', 'notInCode', 'notInIndex', 'leaveOut', 'facts', 'icons', 'ownDesign', 'indirect', 'notInStack', 'noLogo', 'versions']
+  const optional = ['web', 'keywords', 'numbers', 'notInCode', 'notInIndex', 'leaveOut', 'facts', 'icons', 'ownDesign', 'indirect', 'notInStack', 'noLogo', 'versions', 'style']
   for (const k of Object.keys(project)) if (!(k in model) && !optional.includes(k)) say('settings', `project.json: there is no setting "${k}". Close: ${nearest(k, [...Object.keys(model), ...optional])}`)
   for (const k of Object.keys(model)) if (!optional.includes(k) && (project[k] === undefined || project[k] === '')) say('settings', `project.json: "${k}" is missing`)
   for (const k of Object.keys(model.words)) if (!project.words?.[k]) say('settings', `project.json: words.${k} is missing`)
   if (!Array.isArray(project.scope) || !project.scope.length) say('settings', 'project.json: scope is a list of folders or files the PDF explains')
-  for (const k of ['notInCode', 'numbers', 'leaveOut', 'icons', 'ownDesign', 'indirect', 'notInStack', 'noLogo']) for (const [name, why] of Object.entries(project[k] ?? {})) if (typeof why !== 'string' || why.trim().length < 8) say('settings', `project.json: ${k}["${name}"] needs a reason in words`)
+  for (const k of ['notInCode', 'numbers', 'leaveOut', 'icons', 'ownDesign', 'indirect', 'notInStack', 'noLogo', 'style']) for (const [name, why] of Object.entries(project[k] ?? {})) if (typeof why !== 'string' || why.trim().length < 8) say('settings', `project.json: ${k}["${name}"] needs a reason in words`)
   for (const k of Object.keys(project.icons ?? {})) if (k in ICONS) say('settings', `project.json: the icon "${k}" is in the set already and means "${ICONS[k]}". Remove it from icons`)
   for (const k of Object.keys(project.ownDesign ?? {})) if (!EXPECTED.includes(k)) say('settings', `project.json: ownDesign["${k}"]: there is no such ready page. Close: ${nearest(k, EXPECTED)}`)
   for (const [word, x] of Object.entries(project.terms ?? {})) {
@@ -85,6 +87,8 @@ export function checkTheme({work, project, say, template, mode, untouched, color
   const model_ = JSON.parse(fs.readFileSync(path.join(template, 'project.json'), 'utf8')).colors
   if (!untouched && ['build', 'sample'].includes(mode) && project.colors?.from === model_.from) say('theme', 'project.json: colors still has the placeholder of the sample. Take the brand colour from the project and say in from where it was found')
   checkPalette(colors, [...new Set(Object.values(project.parts ?? {}).map((x) => x.tone))], say)
+  if (mine.radius && !(/^\d+(\.\d+)?px$/.test(mine.radius) && parseFloat(mine.radius) <= 24)) say('theme', `theme.css: --radius is ${mine.radius}, it must be from 0px to 24px`)
+  if (mine.font && mine.mono) checkFonts({work, fonts: ['font', 'mono'].map((k) => mine[k].split(',')[0].replace(/['"]/g, '').trim()), language: project.language, say})
   return ['font', 'mono'].map((k) => (mine[k] ?? '').split(',')[0].replace(/['"]/g, '').trim())
 }
 
@@ -94,7 +98,10 @@ const SECRETS = [[/AKIA[0-9A-Z]{16}/, 'an AWS key'], [/-----BEGIN [A-Z ]*PRIVATE
 const HTTP = new Set([200, 201, 202, 204, 301, 302, 303, 304, 307, 308, 400, 401, 402, 403, 404, 405, 409, 410, 412, 413, 415, 422, 423, 429, 500, 501, 502, 503, 504])
 const ALPHABET = {ru: /\p{Script=Cyrillic}/u, uk: /\p{Script=Cyrillic}/u, bg: /\p{Script=Cyrillic}/u, sr: /\p{Script=Cyrillic}/u, el: /\p{Script=Greek}/u, he: /\p{Script=Hebrew}/u, ar: /\p{Script=Arabic}/u, ja: /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u, zh: /\p{Script=Han}/u, ko: /\p{Script=Hangul}/u}
 const WORDING = JSON.parse(fs.readFileSync(new URL('./wording.json', import.meta.url), 'utf8'))
-const LONGEST = 20
+const LONGEST = 20, NAMES = 3
+// Blocks whose texts are labels, not sentences.
+const LABELS = ['title', 'sub', 'code', 'example', 'map', 'sequence', 'drawing', 'endpoint', 'matrix', 'key', 'stat', 'bars', 'shot', '']
+const words_ = (text) => text.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w))
 const strip = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
 
 export function checkTexts({page, project, source, lines, say}) {
@@ -104,7 +111,29 @@ export function checkTexts({page, project, source, lines, say}) {
   if (!page.texts) return
   const letters = ALPHABET[project.language?.slice(0, 2)]
   const from = new Set()
-  for (const {raw, text} of page.texts) {
+  const excused = (raw) => raw in (project.style ?? {})
+  const EXIT = 'If the page is better this way, give the reason in style of project.json, with the whole text as the name'
+  // A title says the thought of the page. Covers, chapters and pages the engine makes are named, not told.
+  const title = page.texts.find((t) => t.kind === 'title')?.raw
+  if (title && !['cover', 'opener', 'answers', 'contents', 'index'].includes(page.kind)) {
+    const said = words_(title.replace(/`/g, '')).map((w) => w.toLowerCase().replace(/[^\p{L}\d]/gu, ''))
+    const topics = WORDING.topics[project.language?.slice(0, 2)] ?? []
+    if ((said.length < 3 || said.every((w) => topics.includes(w))) && !excused(title)) say('style', `the title "${title}" names a topic. Say the main thought of the page, like "The order is saved only after the payment". ${EXIT}`)
+    if (/(?<![.…])\.$/.test(title.trim())) say('typography', `the title "${title}" ends with a period. Titles have none`)
+  }
+  // Inside one kind of block, the running texts end the same way. Titles, labels and list items are left alone.
+  const ends = {}
+  for (const {raw, kind, body} of page.texts.filter((t) => t.body)) {
+    const flat = raw.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[*`]/g, '').trim()
+    if (!LABELS.includes(kind) && words_(flat).length > 4) (ends[kind] ??= []).push([/[.!?…:;]["»”’)]*$/.test(flat), raw])
+  }
+  for (const [kind, list] of Object.entries(ends)) {
+    const open = list.filter((x) => !x[0]), closed = list.filter((x) => x[0])
+    const few = (open.length <= closed.length ? open : closed).filter((x) => !excused(x[1]))
+    if (open.length && closed.length && few.length) say('style', `${kind}: ${closed.length} texts end with a period and ${open.length} without. End them the same way. ${few === open || open.length <= closed.length ? 'Without' : 'With'}: "${few[0][1].slice(0, 60)}". ${EXIT}`)
+  }
+  const short = new Set()
+  for (const {raw, text, kind} of page.texts) {
     for (const [, name] of text.matchAll(/`([^`]+)`/g)) source.checkName(name, say)
     source.checkText(text, say)
     const open = text.replace(/`[^`]*`/g, ' ').replace(/\]\([^)]*\)/g, ' ')
@@ -114,16 +143,25 @@ export function checkTexts({page, project, source, lines, say}) {
     if (emoji) say('icon', `"${emoji[0]}" in a text. Use an icon of the block`)
     // What a screen says is quoted as it is.
     const own = open.replace(/«[^»]*»|"[^"]*"/g, '')
+    // An abbreviation is explained like any other word.
+    for (const [abbr] of own.matchAll(/(?<![\p{L}\d_])\p{Lu}{2,6}(?![\p{L}\d_])/gu)) {
+      if (short.has(abbr) || WORDING.everyday.includes(abbr) || abbr in (project.terms ?? {}) || source.words.has(abbr) || /^[IVXLC]+$/.test(abbr) || Object.keys(project.logos ?? {}).some((n) => n.split(/[\s.-]/).includes(abbr))) continue
+      short.add(abbr)
+      say('terms', `the abbreviation "${abbr}" is not explained. Add it to terms in project.json and explain it on a page, or write it out in words`)
+    }
     if (letters && own.replace(/[^\p{L}]/gu, '').length > 24 && !letters.test(own)) say('language', `not in the language of the PDF: "${open.slice(0, 50)}"`)
     // Long sentences and officialese.
-    for (const [bad, better] of Object.entries(WORDING[project.language?.slice(0, 2)] ?? {})) {
+    for (const [bad, better] of Object.entries(WORDING.officialese[project.language?.slice(0, 2)] ?? {})) {
       const hit = own.match(new RegExp(`(?<!\\p{L})(?:${bad})(?!\\p{L})`, 'iu'))
       if (hit) say('wording', `"${hit[0]}": ${better}. In: "${text.slice(0, 50)}"`)
     }
-    const spoken = text.replace(/`[^`]*`/g, 'X').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*/g, '')
+    const spoken = text.replace(/`[^`]*`/g, 'X\u0003').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*/g, '')
     for (const sentence of spoken.split(/(?<=[.!?…]["»”)]*)\s+(?=["«“(]*[\p{Lu}\d])|(?<=\p{L}{3}[.!?…])\s+/u)) {
       const length = sentence.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length
-      if (length > LONGEST) say('wording', `a sentence of ${length} words, at most ${LONGEST}. Make two of it: "${sentence.slice(0, 60)}"`)
+      if (length > LONGEST) say('wording', `a sentence of ${length} words, at most ${LONGEST}. Make two of it: "${sentence.replace(/\u0003/g, '').slice(0, 60)}"`)
+      // Names listed one after another read as one list.
+      const names = sentence.replace(/X\u0003(?:\s*(?:[,/]|,?\s+(?:and|or|и|или|та|і|und|oder))\s*X\u0003)+/g, 'X\u0003').match(/\u0003/g)?.length ?? 0
+      if (names > NAMES && !LABELS.includes(kind) && kind !== 'table' && !excused(raw)) say('style', `${names} names from the code in one sentence, at most ${NAMES} read well: "${raw.slice(0, 60)}". Say first what happens, then name the code. ${EXIT}`)
     }
     // A number typed by hand must be small, a time, an HTTP code, a number from the code or explained in project.json.
     const typed = raw.replace(page.id?.startsWith('answers') ? /^\d+\.\d+ / : /^$/, '').replace(/`[^`]*`|\{[\w-]+\}|\]\([^)]*\)|https?:\S+/g, ' ').replace(/\d{1,2}:\d{2}(:\d{2})?/g, ' ')
@@ -189,7 +227,7 @@ export function checkShort({kit, project, say, template}) {
 
 // ---- nothing is forgotten
 
-export function checkComplete({kit, project, work, source, say, template}) {
+export function checkComplete({kit, project, work, source, say, template, found}) {
   const {pages, used} = kit
   const chapters = pages.filter((p) => p.kind === 'opener').map((o) => ({opener: o, pages: pages.filter((p) => p.chapter === o.chapter && p !== o)}))
   if (chapters.length !== 7) say('chapters', `the PDF has ${chapters.length} chapters, seven are needed: purpose and size, user scenarios, black box, internals, rules and failures, reading the code, practice`)
@@ -229,6 +267,8 @@ export function checkComplete({kit, project, work, source, say, template}) {
   const everything = pages.map((p) => strip(p.html)).join(' ')
   const lost = files.filter((f) => !new RegExp(`(?<![\\w])${path.basename(f).replace(/\.[^.]+$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w])`).test(everything))
   for (const f of lost) say('coverage', `the PDF never mentions ${f}. Name it, or explain in leaveOut of project.json why not`)
+  // Nor an endpoint or a table that a script can find.
+  if (found) checkSurvey({found, shown: everything, project, say})
   const least = Math.round(Math.min(68, files.length <= 15 ? 28 : 28 + (files.length - 15) * 1.3))
   if (pages.length < least) say('coverage', `${pages.length} pages are too few for ${files.length} files, at least ${least} are expected`)
 }

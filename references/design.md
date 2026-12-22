@@ -134,6 +134,37 @@ The check names the page and the block that break a rule. The options of every b
 - Standards have logos too: OAuth, OpenID, JSON Web Tokens, OpenAPI, GraphQL.
 - Never draw or distort a logo, and never put the logo of one product on another. If there really is none, use an icon and give the reason in `noLogo`.
 
+## Typography
+
+The sizes are fixed in the engine, and `theme.css` gives only the two fonts and the corner radius (0 to 24 px).
+
+| Name | Size / line, px | Used for |
+|---|---|---|
+| cover | 104 / 104 | The title on the cover |
+| opener | 56 / 60 | The title of a chapter |
+| title | 40 / 48 | The title of a page, big numbers |
+| lead | 24 / 32 | Headings inside blocks, questions |
+| text | 20 / 28 | Running text |
+| small | 17 / 24 | Labels, table heads, the footer |
+| code | 16 / 24 | Code |
+
+Three weights: 500 for code, 600 for labels, 650 for titles. Nothing is smaller than 16 px.
+
+**The fonts** come as files: a package like `@fontsource-variable/inter` imported in `theme.css`, or `@font-face` with a file of the work folder. A font of the computer is refused, because another computer would make another PDF. The text font needs a bold face (a variable font has one) and the letters of the PDF's language.
+
+**A script sets the small things**, so type plain characters:
+
+- `"word"` becomes the quotes of the language: «word» in Russian, “word” in English.
+- ` - ` between words becomes a dash, `...` an ellipsis.
+- A number stays on one line with the word after it. In Russian a short word stays with the next one.
+- A real `«`, `—` or non-breaking space that you type is kept.
+
+**What you watch yourself**, and the check names:
+
+- A title says the thought of the page in at least three words and has no period.
+- Running texts in one kind of block all end with a period, or none does.
+- At most three names from the code in a sentence. A list of names counts as one.
+
 ## Colours
 
 Nobody picks colours by eye. `colors` in `project.json` gives what belongs to the project, and `colors.mjs` works out the rest:
