@@ -1,10 +1,10 @@
 # Design reference
 
-Contents: [Basics](#basics) · [Skills](#skills) · [Grid and composition](#grid-and-composition) · [Diagrams](#diagrams) · [Code](#code) · [Endpoints](#endpoints) · [Logos](#logos) · [Illustrations](#illustrations)
+Contents: [Basics](#basics) · [Skills](#skills) · [Icons](#icons) · [Grid and composition](#grid-and-composition) · [Diagrams](#diagrams) · [Code](#code) · [Endpoints](#endpoints) · [Logos](#logos) · [Illustrations](#illustrations)
 
 ## Basics
 
-- Use the company's design system if there is one. Otherwise pick one palette, one text font, one code font (both must support the PDF's language) and one icon set.
+- Use the company's design system if there is one. Otherwise pick one palette, one text font and one code font (both must support the PDF's language).
 - One page carries one idea, and the title states it.
 - Each part of the module has its own colour, the same throughout the PDF.
 - Prefer infographics to lists: system map, sequence, states, table relations, timeline, matrix, bars drawn to scale.
@@ -28,6 +28,25 @@ Each skill has its own job:
 - When rules conflict, the order is: this skill, the company's design system, the other skill. Ignore website rules (animation, mobile, hero section, photos).
 - Run impeccable (detect), hallmark (sloplint) and diagram-design (verify_geometry). Fix what a reader would see.
 - If a skill is missing, ask for permission to install it and read its scripts first.
+
+## Icons
+
+- Use **Phosphor Icons** (phosphoricons.com, MIT licence) for the whole PDF, even if the project has no icons or uses another set. The only exception is a company design system that prescribes its own icon set.
+- Take the SVG files from the npm package `@phosphor-icons/core`: `assets/regular/<name>.svg`, `assets/fill/<name>-fill.svg`, `assets/bold/<name>-bold.svg`. Download it into a temporary folder, not into the project's dependencies: `npm pack @phosphor-icons/core`.
+- Embed icons as inline SVG so they stay vector and take the text colour (`fill="currentColor"`).
+- Weight: `regular` everywhere. `fill` only for the state of a step (done, failed), `bold` only for small check marks.
+- Size: 16–18 px in labels, 20–24 px in tables and notes, 26 px in diagram blocks, 32–56 px as the main icon of a column.
+- One meaning, one icon, in every chapter. Never draw icons yourself, never use emoji, never mix sets. Brands get their logo, not an icon.
+
+| Meaning | Icon |
+|---|---|
+| Browser, database, queue | `browser`, `database`, `tray` |
+| Endpoint, event, background work | `plugs-connected`, `broadcast`, `gear-six` |
+| Another module, a team, a company | `cube`, `users-three`, `buildings` |
+| Good, could be better, should change | `check-circle`, `wrench`, `warning` |
+| Team plan, documented, suggestion, confirmed by running | `flag`, `file-text`, `lightbulb`, `flask` |
+| Failure, retry, waiting, wrong order | `warning-circle`, `arrow-clockwise`, `hourglass-medium`, `arrows-down-up` |
+| Find, explain, change | `magnifying-glass`, `chat-circle-text`, `wrench` |
 
 ## Grid and composition
 
