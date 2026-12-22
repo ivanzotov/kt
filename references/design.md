@@ -11,7 +11,7 @@ Contents: [Basics](#basics) · [Skills](#skills) · [Icons](#icons) · [Grid and
 - Each part of the module has its own colour, the same throughout the PDF.
 - Prefer infographics to lists: system map, sequence, states, table relations, timeline, matrix, bars drawn to scale.
 - Screenshots are real and use demo data. Crop only along the edge of a row or block, never through text or a button.
-- The footer shows the chapter, the progress, a link to the contents and the page number.
+- Links in running text are underlined. In the footer, contents and index the place itself shows that they are links.
 
 ## Skills
 
@@ -34,10 +34,8 @@ Each skill has its own job:
 ## Icons
 
 - Use **Phosphor Icons** (phosphoricons.com, MIT licence) for the whole PDF or video, even if the project has no icons or uses another set. The only exception is a company design system that prescribes its own icon set.
-- Take the SVG files from the npm package `@phosphor-icons/core`: `assets/regular/<name>.svg`, `assets/fill/<name>-fill.svg`, `assets/bold/<name>-bold.svg`. Download it into a temporary folder, not into the project's dependencies: `npm pack @phosphor-icons/core`.
-- Embed icons as inline SVG so they stay vector and take the text colour (`fill="currentColor"`).
+- Both templates bring the set with them, as `@phosphor-icons/core`. The names are the files in `assets/regular`.
 - Weight: `regular` everywhere. `fill` only for the state of a step (done, failed), `bold` only for small check marks.
-- Size: 16–18 px in labels, 20–24 px in tables and notes, 26 px in diagram blocks, 32–56 px as the main icon of a column.
 - One meaning, one icon, in every chapter. Never draw icons yourself, never use emoji, never mix sets. Brands get their logo, not an icon.
 
 | Meaning | Icon |
@@ -52,32 +50,68 @@ Each skill has its own job:
 
 ## Grid and composition
 
-- Page 1280×720, margins 64 px, 12 columns, gap 24 px. Vertical spacing and block heights are multiples of 8 px.
-- The title sits at the same point on every page. Content starts at the same height.
-- Block edges sit exactly on column lines. Blocks with the same meaning have the same size and equal gaps. In a chain of blocks the outer ones sit on the grid and the rest follow at an equal step.
-- A note sits at the same height as what it explains.
-- No small labels above titles, no cards inside cards.
-- Build the PDF only from ready templates: cover, contents, chapter opener, table, diagram, sequence, screenshots with notes, endpoints, code walkthrough, failure, assessment, questions, index.
-- Lists and assessments are rows with thin lines, not cards. Only diagram blocks get a frame, only an important remark gets a filled box.
-- The contents and the index are plain rows in three columns, at least 14 px, the number at the right edge of the column. Chapters are bold with a line below. A chapter name never stays alone at the bottom of a column.
-- Links in running text are underlined. In the footer, contents and index the place itself shows that they are links.
-- Pages are filled with purpose: no empty bottom third, no stretched empty cards. If there is little content, enlarge it or merge pages.
-- Body text is at least 16 px, captions and code at least 14 px. Text contrast is at least 4.5:1.
+Every PDF is built on one grid, from the template in `<skill>/assets/pdf`. Never write a page's layout by hand.
+
+**The grid.** The page is 1536×864 with margins of 72. The content area always starts at 168 and has **12 columns and 6 rows**, 72 modules, all gaps 24. A block takes whole modules, and the blocks of a page fill all 72:
+
+| Rows | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| Height, px | 72 | 168 | 264 | 360 | 456 | 552 |
+
+**The vertical rhythm** is 4/24. The page is 36 beats of 24 px: margin 3, title 2, gap 2, content 23, gap 2, footer 1, margin 3.
+
+- Every block starts and ends on a 24 px line.
+- Every baseline, row, icon square and frame inside a block sits on a 4 px line, so texts in neighbouring blocks stand on common lines.
+- Every line height is a multiple of 4. A line of code is exactly one beat.
+- `rhythm.js` moves each text the last pixel or two onto its line, whatever font the project has. Do not correct positions by hand.
+
+**Distances** inside a block: 8 px in a pair, 16 px in a group, 24 px to the edge of a panel.
+
+**Type**, size/line height, nothing in between: 104/104 cover, 56/60 chapter, 40/48 title and numbers, 24/32 heading, 20/28 text, 17/24 captions, 16/24 code.
+
+**Choose the block by what the page says**, not by what is quickest:
+
+| The page says | Blocks | Columns × rows |
+|---|---|---|
+| Who talks to whom | `map`, `note` | 12×5, 12×1 |
+| In what order | `sequence`, two `tile` | 8×6, 4×3 each |
+| What happens over time, a failure | `steps`, three `tile` | 12×3, 4×3 each |
+| Terms, limits, patterns, files | six `tile`; five are 4×3 three times and 6×3 twice | 4×3 each |
+| Before and after, safe and not safe | two `panel` with a `list`, `note` | 6×5 each, 12×1 |
+| How big it is | three or four `stat`, `bars` | 4×2 or 3×2 each, 12×4 |
+| Who does what to what | `matrix`, `key` | 12×5, 12×1 |
+| What a method does | `code`, `notes`, two wide `tile` | 8×4, 4×4, 6×2 each |
+| One endpoint | `endpoint`, two `code`, `panel` | 12×1, 6×2 and 6×3, 6×5 |
+| What the user sees | `shot`, `panel`, `note` | 8×5, 4×5, 12×1 |
+| What is good and what is not | six `judge` | 4×3 each |
+| Questions to the reader | three `ask` | 12×2 each |
+| Facts the reader compares by column | `table` | 12×6 |
+
+Other combinations are fine as long as they fill the grid.
+
+- **A table is the last choice.** Use it only when the reader compares values by column, at most 8 rows, with an icon in the first column. At most a quarter of the pages are tables.
+- **Every page has something to look at** besides text: a diagram, a screenshot, code, a number or at least three icons. An icon stands in a tinted square at the start of a tile, step, row or diagram block.
+- Never three pages of the same kind in a row. A map, a screenshot or a code page breaks up a series of tiles.
+- Blocks with the same meaning have the same size. No panels inside panels, no small labels above titles.
+- **Too much text? Split the page, do not drop facts** and do not shrink the type. Too little? Take fewer rows and add the block the page lacks: an example, a number, a consequence.
+
+The template checks all of this and names the page and the block that break a rule. `npm run grid` prints the columns, the 24 px beat and the 4 px lines over the pages; look at it once after changing the font.
 
 ## Diagrams
 
 - For the order of actions between systems use a sequence diagram: time runs down, each system has its own vertical line.
+- In the PDF use `map` and `sequence` from the template: their blocks stand on the page grid. For another type of diagram, draw an SVG of the size of its block and mark it with `data-visual`.
 - Up to 9 blocks and 12 arrows. Beyond that, split into an overview and a detail diagram.
 - Arrows are straight or right-angled, each with its own point on the block's edge. The label sits beside the line, not on it. Lines do not pass behind blocks.
 - Calls are solid lines, responses and events are dashed. Only the main result gets a bright colour.
 
 ## Code
 
-- Highlight all code, JSON, SQL and commands with a real library (Shiki or Prism), not homemade regular expressions.
+- Highlight all code, JSON, SQL and commands with a real library (the templates use Prism), not homemade regular expressions.
 - Keywords, types, methods, strings, numbers and comments have different colours. Method, table and field names inside text are monospaced.
 - A block shows the file name, the language and line numbers. Important lines have a background and a number, and the note with the same number stands beside them.
 - Keep the project's indentation and mark omissions with an ellipsis.
-- One method per page, up to 22 lines and 5 notes. A note is a short heading and one or two sentences, level with its line.
+- One method per page, up to 20 lines and 5 notes. A note is a short heading and one or two sentences, level with its line. If notes push each other away from their lines, make them shorter.
 
 ## Endpoints
 

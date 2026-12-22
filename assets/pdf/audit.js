@@ -1,0 +1,160 @@
+// Runs in the browser after rhythm.js. Looks for pages that break the grid or the rhythm, or say nothing at a glance.
+document.fonts.ready.then(() => {
+  const found = []
+  const round = Math.round
+  const box = (e) => e.getBoundingClientRect()
+  const words = (e) => e.textContent.trim().replace(/\s+/g, ' ').slice(0, 40)
+  // The space really taken by letters, icons and pictures, not by the boxes around them.
+  const inked = (root) => {
+    const rects = []
+    const skip = (e) => e.closest('.next')
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    while (walk.nextNode()) {
+      if (!walk.currentNode.nodeValue.trim() || skip(walk.currentNode.parentElement)) continue
+      const range = document.createRange()
+      range.selectNodeContents(walk.currentNode)
+      rects.push(...range.getClientRects())
+    }
+    root.querySelectorAll('svg, img, .bars i').forEach((e) => skip(e) || rects.push(box(e)))
+    return rects.filter((r) => r.width && r.height)
+  }
+
+  setRhythm()
+  document.querySelectorAll('.notes li').forEach((li) => {
+    if (!li.closest('.body').querySelector(`.code [data-mark="${li.dataset.note}"]`)) found.push(`page ${[...document.querySelectorAll('section')].indexOf(li.closest('section')) + 1}: note ${li.dataset.note} has no line in the code`)
+  })
+
+  const stats = []
+  document.querySelectorAll('section').forEach((page, i) => {
+    const say = (text) => found.push(`page ${i + 1} (${words(page.querySelector('h1'))}): ${text}`)
+    const at = box(page)
+    page.querySelectorAll('*').forEach((e) => {
+      const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim())
+      if (!own || e.closest('svg')) return
+      const size = parseFloat(getComputedStyle(e).fontSize)
+      if (size < 16.9 && !e.closest('code, .code, .dot') || size < 15) say(`text of ${size}px: "${words(e)}"`)
+    })
+    // The rhythm: line heights and boxes on 4, baselines on 4, blocks on 24.
+    const lost = (y, step = LINE) => Math.abs(off(y - at.top, step)) > .3
+    for (const e of runs(page)) {
+      const leading = parseFloat(getComputedStyle(e).lineHeight)
+      if (off(leading)) say(`a line height of ${leading}px is not a multiple of 4: "${words(e)}"`)
+      if (Math.abs(off(baseline(e))) > .3) say(`the baseline is ${Math.abs(off(baseline(e))).toFixed(1)}px off the 4 px line: "${words(e)}"`)
+      const lines = Math.round(e.clientHeight / leading)
+      if (e.clientHeight && !e.querySelector('h2, p, small, b, div') && Math.abs(e.clientHeight - lines * leading) > .6) say(`something makes a line higher than ${leading}px: "${words(e)}"`)
+    }
+    // Texts of one size side by side share a baseline.
+    const side = runs(page).filter((e) => e.clientHeight < 40).map((e) => ({e, b: box(e), y: baseline(e), size: parseFloat(getComputedStyle(e).fontSize)}))
+    side.forEach((a, n) => side.slice(n + 1).forEach((c) => {
+      const gap = Math.abs(a.y - c.y)
+      if (a.e.parentElement === c.e.parentElement && a.size === c.size && gap > .5 && gap < 9 && (a.b.right <= c.b.left || c.b.right <= a.b.left)) say(`"${words(a.e)}" and "${words(c.e)}" stand side by side on different baselines`)
+    }))
+    page.querySelectorAll('.notes li').forEach((li) => {
+      const line = page.querySelector(`.code [data-mark="${li.dataset.note}"]`)
+      if (line && Math.abs(box(line).top - box(li).top) > 48) say(`note ${li.dataset.note} is ${round(Math.abs(box(line).top - box(li).top) / 24)} lines away from its code: shorten the notes`)
+    })
+    page.querySelectorAll('.panel, .sheet, .note, .endpoint, .code, .node, .who, .shot > div, .chip, .list.even li, .body tr, .bars i').forEach((e) => {
+      const b = box(e)
+      if (lost(b.top) || lost(b.bottom)) say(`a box is off the 4 px lines: "${words(e) || e.className}"`)
+    })
+    page.querySelectorAll('.block').forEach((e) => (lost(box(e).top, BEAT) || lost(box(e).bottom, BEAT)) && say(`block ${e.dataset.size} is off the 24 px beat: "${words(e)}"`))
+    const title = page.querySelector('h1')
+    if (title.scrollWidth > title.clientWidth + 1) say('the title does not fit on one line')
+    const sub = page.querySelector('.sub')
+    if (sub && sub.scrollWidth > sub.clientWidth + 1) say('the line under the title does not fit')
+
+    if (page.matches('.cover, .opener')) {
+      const w = box(page.querySelector('.words'))
+      if (inked(page.querySelector('.words')).some((r) => r.bottom > w.bottom + 1 || r.top < w.top - 1)) say('too much text beside the illustration')
+      const art = page.querySelector('.art svg'), a = art.getBBox(), v = art.viewBox.baseVal
+      if (v.width && (a.x < v.x - 1 || a.y < v.y - 1 || a.x + a.width > v.x + v.width + 1 || a.y + a.height > v.y + v.height + 1)) say('the illustration is cut off at its edge')
+      return
+    }
+    const listed = page.matches('.contents, .index')
+    const body = page.querySelector('.body')
+    const area = box(body)
+    let taken = 0
+    body.querySelectorAll(':scope > *').forEach((block) => {
+      const b = box(block), size = block.dataset.size
+      const [w, h] = size ? size.split('x').map(Number) : [0, 0]
+      taken += w * h
+      const left = (b.left - area.left) / 118, top = (b.top - area.top) / 96
+      if (!size) say(`a block without a size: "${words(block)}"`)
+      if (Math.abs(left - round(left)) > .02 || Math.abs(top - round(top)) > .02 || Math.abs(b.width - (w * 118 - 24)) > 1 || Math.abs(b.height - (h * 96 - 24)) > 1 || b.bottom > area.bottom + 1 || b.right > area.right + 1) say(`block ${size} is off the grid: "${words(block)}"`)
+      const ink = inked(block)
+      if (!ink.length) return listed || say(`block ${size} is empty`)
+      const over = Math.max(...ink.map((r) => r.bottom)) - b.bottom, wide = Math.max(...ink.map((r) => r.right)) - b.right
+      if (over > 1) say(`block ${size} is ${round(over)}px too full: "${words(block)}"`)
+      else if (wide > 1) say(`block ${size} is ${round(wide)}px too wide: "${words(block)}"`)
+      block.querySelectorAll('.panel, .sheet, .note, .endpoint').forEach((frame) => {
+        const f = box(frame), inside = inked(frame)
+        if (!inside.length) return
+        const low = f.bottom - Math.max(...inside.map((r) => r.bottom)), side = f.right - Math.max(...inside.map((r) => r.right))
+        if (over <= 1 && low < 6) say(`text touches the lower edge of its frame: "${words(frame)}"`)
+        if (side < 6) say(`text touches the right edge of its frame: "${words(frame)}"`)
+        if (frame.matches('.panel') && low > 96 && low > f.height * .4) say(`a panel is ${round(low / f.height * 100)}% empty, take fewer rows: "${words(frame)}"`)
+      })
+      const code = block.querySelector('.code')
+      if (code) {
+        const low = b.bottom - Math.max(...ink.map((r) => r.bottom))
+        if (low > 108) say(`the code leaves ${round(low)}px empty: take ${Math.floor(low / 96)} rows less`)
+      }
+      if (!block.querySelector('.panel, .sheet, .note, .endpoint, .map, .seq, .shot, .code, .notes') && h > 1 && !listed) {
+        const low = b.bottom - Math.max(...ink.map((r) => r.bottom))
+        if (low > 96) say(`block ${size} leaves ${Math.floor(low / 96)} rows empty: "${words(block)}"`)
+      }
+      block.querySelectorAll('td, .node, .who').forEach((c) => {
+        const f = box(c)
+        if (inked(c).some((r) => r.right > f.right + 1 || r.bottom > f.bottom + 1 || r.top < f.top - 1)) say(`text leaves its box: "${words(c)}"`)
+      })
+      block.querySelectorAll('.list.even li, table tr:not(:first-child)').forEach((li) => {
+        const f = box(li), r = inked(li)
+        if (r.length && Math.min(Math.min(...r.map((x) => x.top)) - f.top, f.bottom - Math.max(...r.map((x) => x.bottom))) < 6) say(`a row is squeezed, take fewer items or shorter text: "${words(li)}"`)
+      })
+      block.querySelectorAll('.shot img').forEach((img) => {
+        const f = box(img), [x, y, w, h] = JSON.parse(img.dataset.crop)
+        const iw = img.naturalWidth * w / 100, ih = img.naturalHeight * h / 100
+        if (!iw) return say(`no picture ${img.getAttribute('src')}`)
+        const scale = Math.min(f.width / iw, f.height / ih)
+        if (iw * scale < f.width * .9 || ih * scale < f.height * .9) say(`the screenshot leaves empty edges: crop it to ${(f.width / f.height).toFixed(2)} (width to height), now ${(iw / ih).toFixed(2)}`)
+        if (iw / f.width > 2.8) say('the screenshot is too small to read: crop it to the part that matters')
+      })
+      const labels = [...block.querySelectorAll('.on')], boxes = [...block.querySelectorAll('.node, .who')]
+      const meet = (a, c) => a.left < c.right - 1 && a.right > c.left + 1 && a.top < c.bottom - 1 && a.bottom > c.top + 1
+      labels.forEach((l, n) => [...boxes, ...labels.slice(n + 1)].forEach((o) => meet(box(l), box(o)) && say(`"${words(l)}" covers "${words(o)}"`)))
+      block.querySelectorAll('.map .wire').forEach((w) => {
+        const base = box(w.ownerSVGElement), length = w.getTotalLength()
+        for (let t = 8; t < length - 10; t += 6) {
+          const q = w.getPointAtLength(t), hit = boxes.find((n) => { const r = box(n); return q.x + base.left > r.left + 1 && q.x + base.left < r.right - 1 && q.y + base.top > r.top + 1 && q.y + base.top < r.bottom - 1 })
+          if (hit) { say(`an arrow runs through "${words(hit)}"`); break }
+        }
+      })
+      const items = [...block.querySelectorAll('.notes li')]
+      if (items.length && box(items[0]).top < b.top - 4) say('the notes do not fit beside the code')
+      const rows = Number(block.querySelector('table')?.dataset.rows ?? 0)
+      if (rows > 8) say(`a table with ${rows} rows: split it or keep the 8 that matter`)
+    })
+    if (taken !== 72) say(taken < 72 ? `${72 - taken} of 72 modules are empty` : `the blocks need ${taken} modules, the page has 72`)
+
+    if (listed) return
+    const visual = !!page.querySelector('[data-visual]')
+    const icons = page.querySelectorAll('.body svg.i').length
+    const letters = [...body.querySelectorAll('.block')].filter((b) => !b.querySelector('.code')).reduce((n, b) => n + b.textContent.trim().length, 0)
+    if (!visual && icons < 3) say(`text only: ${icons} icons and no picture. Use tiles, steps, a map or a screenshot`)
+    if (letters > 1100) say(`${letters} characters are too much for one page: split it`)
+    stats.push({n: i + 1, kind: page.dataset.kind, visual, table: !!page.querySelector('.sheet:not(.matrix)')})
+  })
+
+  stats.forEach((s, i) => {
+    if (i > 1 && s.kind !== 'code' && s.kind === stats[i - 1].kind && s.kind === stats[i - 2].kind && s.n - stats[i - 2].n === 2) found.push(`pages ${s.n - 2} to ${s.n}: three pages of the kind "${s.kind}" in a row`)
+  })
+  const tables = stats.filter((s) => s.table).length, plain = stats.filter((s) => !s.visual).length
+  if (stats.length > 9 && tables > stats.length / 4) found.push(`${tables} of ${stats.length} pages are tables. Keep it under a quarter: show the rest as tiles, steps, a matrix or a map`)
+  if (stats.length > 9 && plain > stats.length / 2) found.push(`${plain} of ${stats.length} pages have no diagram, picture, code or number. Keep it under a half`)
+  const out = document.createElement('pre')
+  out.id = 'audit'
+  out.hidden = true
+  out.textContent = JSON.stringify({found, summary: `${stats.length} pages with content: ${stats.length - plain} with a picture, diagram, code or number, ${tables} with a table`})
+  document.body.append(out)
+  if (document.body.matches('.show-grid')) drawRhythm()
+})

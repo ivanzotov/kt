@@ -65,7 +65,11 @@ Or just ask: "make a knowledge transfer about the billing module".
 
 Afterwards the developer can explain why the module exists, find the right place from a user complaint, predict what a failure does, change something small, and name the weak spots.
 
-![Four scenes of the sample: a map of who talks to whom, what happens on a failure, an assessment, and a question with its answer](.github/assets/scenes.jpg)
+![Six pages of the sample PDF: the cover, a map of who talks to whom, the size of the module, a code walkthrough, a failure step by step, and an assessment](.github/assets/pages.jpg)
+
+<sub>Pages of the sample PDF. Every page stands on the same grid and vertical rhythm, and the check fails when something leaves them.</sub>
+
+![Four scenes of the sample video: a map of who talks to whom, what happens on a failure, an assessment, and a question with its answer](.github/assets/scenes.jpg)
 
 ## How it works
 
@@ -73,13 +77,13 @@ Afterwards the developer can explain why the module exists, find the right place
 2. **Finds the project's style**: colours, fonts and logo come from your project, not from this skill.
 3. **Shows a sample** and waits for your answer.
 4. **Builds** everything around one example, a person and their data.
-5. **Checks** the result against the code: code lines, names, endpoints and numbers. In a video it also compares the recorded voice with the script.
+5. **Checks** the layout against the grid, and the text against the code: code lines, names, endpoints and numbers. In a video it also compares the recorded voice with the script.
 
 It never changes the code it explains.
 
 ## Requirements
 
-- **PDF:** Chrome or another Chromium browser, and [uv](https://docs.astral.sh/uv/).
+- **PDF:** Chrome or another Chromium browser, Node.js and [uv](https://docs.astral.sh/uv/).
 - **Video:** a Mac with Apple silicon and macOS 26 or newer, Node.js, Python 3, [uv](https://docs.astral.sh/uv/), ffmpeg and the Xcode command line tools.
 
 The voice is [Caramel-2](https://cloudy.so/caramel). It is free and runs on your Mac, so the script is not sent to a voice service. The skill downloads it once, about 2.4 GB, which takes about 4 GB on disk.
@@ -92,6 +96,7 @@ references/pdf.md     chapters, length and checks of the PDF
 references/video.md   story, narration, scenes, voice and checks of the video
 references/design.md  grid, diagrams, icons, code, logos, illustrations
 scripts/              adds bookmarks to the PDF and checks its links
+assets/pdf/           the PDF template: a 12 by 6 grid, a vertical rhythm, ready blocks and a layout check
 assets/video/         the Remotion template with the sample
 ```
 

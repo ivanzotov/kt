@@ -6,13 +6,22 @@ Contents: [Steps](#steps) · [Structure](#structure) · [Navigation](#navigation
 
 ## Steps
 
-1. **Plan the pages.** List every page: its title, its template and what it shows. Read the titles in a row. They should tell the whole story on their own.
-2. **Agree on the style.** Read [design.md](design.md) first.
+1. **Plan the pages.** List every page: its title, what it says and its blocks from the table in [design.md](design.md#grid-and-composition). Read the titles in a row: they should tell the whole story on their own. Then read the blocks in a row: if most pages are tables and lists, plan again.
+2. **Copy the template** to a folder outside the project's code, never build inside the skill:
+   ```bash
+   cp -R <skill>/assets/pdf <work folder> && cd <work folder> && npm install
+   ```
+   - `theme.css`: the project's colours, fonts and shapes. The only file with style.
+   - `project.json`: title, author, language, logos (name in the text: name in simple-icons), all fixed words in the language of the PDF. `code` is the web address of the repository at the described commit, `repo` is its local folder: with it, every code line is compared with the file.
+   - `pages.mjs`: the pages. The sample in it shows one page of every kind; replace all of it.
+   - `art/`: the illustrations, one SVG of 802×696 for the cover and each chapter.
+   - `kit.mjs`, `layout.css`, `rhythm.js`, `audit.js`: the blocks, the grid, the vertical rhythm and the check. Do not change them to silence a problem; change the page.
+3. **Agree on the style.** Read [design.md](design.md) first.
    - No reference: build a 5-page sample with a chapter opener and its illustration, a diagram, the endpoint list, one endpoint in detail and a code walkthrough. Show it and **wait for the answer**.
    - Reference PDF given: take the style from it and skip the sample.
-3. **Build** the chapters, the contents and the index. Print with Chrome as a tagged PDF.
-4. **Finish**: run `<skill>/scripts/finish_pdf.py`, see [Navigation](#navigation).
-5. **Check**, then hand over.
+4. **Build** chapter by chapter. After each one run `npm run check` and fix every problem it lists. The template makes the contents, the index, the footer and all page numbers.
+5. **Print and finish**: `npm run build`, then `<skill>/scripts/finish_pdf.py`, see [Navigation](#navigation).
+6. **Check**, then hand over.
 
 ## Structure
 
@@ -35,7 +44,7 @@ The cover, the contents, seven chapters, the answers to all questions, the index
 Every chapter has:
 
 - **An opener.** On the left the title, the chapter's one idea and three things the reader will be able to do; on the right the illustration.
-- **An honest assessment** as the second-to-last page, 4–5 rows. Each row has a verdict (good / could be better / should change), the consequence, what to do and whose opinion it is. In chapter 7 the priority list replaces it.
+- **An honest assessment** as the second-to-last page, 6 findings. Each has a verdict (good / could be better / should change), the consequence, what to do and whose opinion it is. In chapter 7 the priority list replaces it.
 - **Three questions** as the last page. They test applying the material, not remembering it.
 
 ## Navigation
@@ -43,22 +52,22 @@ Every chapter has:
 Nobody reads 80 pages in a row twice. The second time the reader looks for one thing, so everything leads somewhere:
 
 - **Cover**: the title, the project, the date and the commit the PDF describes. The code moves on, and the reader must see how old the text is.
-- **Contents** right after the cover: every chapter and every page title with its number, all clickable. One page for a short PDF, two for a long one.
+- **Contents** right after the cover: every chapter and every page title with its number, all clickable.
 - **Bookmarks** in the side panel of the PDF viewer: chapters, with their pages inside.
 - **Footer** on every page: the chapter name leads to the chapter opener, the word "Contents" leads back to the contents, then the page number. Count the cover as page 1, so the printed number equals the one in the viewer.
 - **Links in the text**: "see chapter 4", the questions and their answers in both directions, web addresses. The file name above a code block opens that file in the repository at the described commit, if the repository has a web page.
 - **Index** at the end: classes, endpoints, tables and other names from the code, in alphabetical order, with clickable page numbers.
 - **Document details**: title, author, subject with the date and commit, language.
 
-Generate the contents, bookmarks, index and all page numbers from the list of pages. Never type a page number by hand: it goes wrong as soon as a page is added.
+The template makes the contents, index, footer and page numbers. Never type a page number by hand: it goes wrong as soon as a page is added. In a text, link to a chapter with `[chapter 4](#ch4)` and to a page with the `id` you gave it.
 
-Chrome keeps the links (`<a href="#p12">` to `id="p12"`). The script adds the bookmarks and details, and checks the result:
+The script adds the bookmarks and details, and checks the result:
 
 ```bash
-uv run <skill>/scripts/finish_pdf.py printed.pdf info.json result.pdf
+uv run <skill>/scripts/finish_pdf.py out/printed.pdf out/info.json out/result.pdf
 ```
 
-The beginning of the script shows what goes into `info.json`. Fix every problem it lists, then give the user `result.pdf`, not the printed file.
+The template writes `info.json`. Fix every problem it lists, then give the user `result.pdf`, not the printed file.
 
 ## Length
 
@@ -66,7 +75,7 @@ Up to 15 files, 30–40 pages; around 40 files, 70–85 pages; scale in proporti
 
 ## Check
 
-- **Layout, by script:** nothing overflows or overlaps, no line runs under a label or through a block, edges sit on the grid, the bottom third is never empty, every brand has its logo, all code is highlighted.
+- **Layout, by script:** `npm run check` reports no problems. It finds blocks off the grid, baselines and boxes off the vertical rhythm, empty modules, half-empty panels, text that overflows or touches an edge, arrows through blocks, unreadable screenshots, pages without anything to look at, too many tables and code that differs from the project.
 - **Navigation, by script:** `finish_pdf.py` reports no problems. It finds broken links, links that do not fit on the page, pages without a bookmark or a line in the contents, bookmarks that lead to the wrong page, fonts that are not embedded and text that cannot be copied.
 - **Facts, by script:** compare every code line, every class, method, table and field name, every endpoint path and every number with the project.
-- **By eye:** look at every page at full size, not as a thumbnail. After fixes, look at the changed pages again.
+- **By eye:** look at every page at full size, not as a thumbnail. Then look at all pages together, 12 on a sheet: do they differ from each other, is there air, does the eye find the main thing? After fixes, look at the changed pages again.

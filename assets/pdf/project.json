@@ -1,0 +1,24 @@
+{
+  "title": "Book shop: how an order is paid",
+  "footer": "Sample book shop",
+  "author": "Sample team",
+  "subject": "Code as of 2026-01-31, commit 1a2b3c4",
+  "language": "en",
+  "logos": {"Stripe": "stripe", "PostgreSQL": "postgresql"},
+  "code": "",
+  "notInIndex": [],
+  "words": {
+    "contents": "Contents",
+    "index": "Index of names from the code",
+    "chapter": "Chapter",
+    "goals": "After this chapter you can",
+    "run": "confirmed by running",
+    "read": "read in the code",
+    "doc": "documented",
+    "plan": "team plan",
+    "idea": "suggestion",
+    "good": "Good",
+    "better": "Could be better",
+    "change": "Should change"
+  }
+}
