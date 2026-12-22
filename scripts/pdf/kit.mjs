@@ -1,0 +1,487 @@
+// The blocks a page is built from. pages.mjs gets them as arguments and cannot put anything else on a page.
+// Nothing here throws on a mistake in the content: every mistake is collected and reported with its page.
+import fs from 'node:fs'
+import path from 'node:path'
+import {createRequire} from 'node:module'
+import {fileURLToPath} from 'node:url'
+import {makePatterns} from './patterns.mjs'
+
+const COL = 118, ROW = 96, GAP = 24
+export const TONES = ['accent', 'good', 'warn', 'bad', 'none', 'a', 'b', 'c', 'd']
+export const ORIGINS = {run: 'flask', read: 'code', doc: 'file-text', plan: 'flag', idea: 'lightbulb'}
+const LANGUAGES = {java: 'java', kt: 'kotlin', kts: 'kotlin', js: 'javascript', mjs: 'javascript', jsx: 'jsx', ts: 'typescript', tsx: 'tsx', py: 'python', go: 'go', rs: 'rust', rb: 'ruby', php: 'php', cs: 'csharp', swift: 'swift', scala: 'scala', c: 'c', h: 'c', cpp: 'cpp', sql: 'sql', sh: 'bash', yml: 'yaml', yaml: 'yaml', json: 'json', xml: 'markup', html: 'markup', vue: 'markup', svelte: 'markup', css: 'css', scss: 'scss', gradle: 'groovy', properties: 'properties', toml: 'toml', graphql: 'graphql', proto: 'protobuf', tf: 'hcl', dockerfile: 'docker'}
+export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+/** The word closest to a mistyped one. */
+export function nearest(word, list) {
+  const distance = (a, b) => {
+    let row = Array.from({length: b.length + 1}, (_, i) => i)
+    for (let i = 1; i <= a.length; i++) {
+      let last = row[0]
+      row[0] = i
+      for (let j = 1; j <= b.length; j++) [last, row[j]] = [row[j], Math.min(row[j] + 1, row[j - 1] + 1, last + (a[i - 1] === b[j - 1] ? 0 : 1))]
+    }
+    return row[b.length]
+  }
+  const near = list.filter((x) => x.includes(word) || word.includes(x) && x.length > 3)
+  return [...new Set([...near.sort((a, b) => a.length - b.length).slice(0, 3), ...[...list].map((x) => [distance(word, x), x]).sort((a, b) => a[0] - b[0]).slice(0, 3).map((x) => x[1])])].slice(0, 4).join(', ')
+}
+
+/** The fixed set: one meaning, one icon, the same in every PDF. */
+export const ICONS = Object.assign({}, ...Object.values(JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'icons.json'), 'utf8'))))
+
+class Block {
+  constructor(kind, sizes, render, data = {}) { Object.assign(this, {kind, sizes, render, ...data}) }
+}
+
+/** work: the folder with the content. source: what the project's code really has, see facts.mjs. */
+export function makeKit({work, project, source}) {
+  const require = createRequire(path.join(work, 'package.json'))
+  const {words, logos} = project
+  const pages = [], questions = [], used = {icons: new Set(), arts: [], facts: new Set(), proofs: new Set(), lines: new Set()}
+  let pending = [], texts = [], chapterNow = 0
+  const problem = (id, text) => { pending.push({id, text}) }
+
+  // ---- icons, logos, text
+
+  const iconFolder = path.join(work, 'node_modules/@phosphor-icons/core/assets/regular')
+  const iconNames = fs.readdirSync(iconFolder).map((f) => f.slice(0, -4))
+  const files = {}
+  const icon = (name, size = 24) => {
+    if (typeof name !== 'string') { problem('icon', `an icon is missing (got ${JSON.stringify(name)})`); name = 'question' }
+    if (name.startsWith('logo:')) {
+      const brand = logos[name.slice(5)] && require('simple-icons')['si' + logos[name.slice(5)].replace(/^./, (c) => c.toUpperCase())]
+      if (brand) return `<svg class="i" width="${size}" height="${size}" viewBox="0 0 24 24"><path fill="#${brand.hex}" d="${brand.path}"/></svg>`
+      problem('logo', `no logo "${name.slice(5)}". Add "${name.slice(5)}": "<its name in simple-icons>" to logos in project.json, or use an icon`)
+      name = 'question'
+    }
+    if (!iconNames.includes(name)) { problem('icon', `there is no icon "${name}". Close: ${nearest(name, iconNames)}`); name = 'question' }
+    else if (!(name in ICONS)) {
+      if (name in (project.icons ?? {})) used.icons.add(name)
+      else problem('icon', `the icon "${name}" is not in the set. Close in the set: ${nearest(name, Object.keys(ICONS))}. All of them with their meaning: scripts/pdf/icons.json. If the project has a thing of its own that none of them shows, add "${name}": "<what it means>" to icons in project.json`)
+    }
+    files[name] ??= fs.readFileSync(path.join(iconFolder, name + '.svg'), 'utf8').replace(/<\/?svg[^>]*>/g, '')
+    return `<svg class="i" data-icon="${name}" width="${size}" height="${size}" viewBox="0 0 256 256" fill="currentColor">${files[name]}</svg>`
+  }
+  const tone = (name) => {
+    if (TONES.includes(name)) return name
+    problem('tone', `there is no tone "${name}". Use one of: ${TONES.join(', ')}`)
+    return 'none'
+  }
+  const chip = (name, t = 'accent', small = false) => `<div class="chip ${small ? 's' : ''} t-${tone(t)}">${icon(name, small ? 24 : 32)}</div>`
+
+  /** A part of the module has the same icon and colour wherever its name is the heading. */
+  const part = (title, name, t) => {
+    const mine = project.parts?.[String(title).replace(/`/g, '')]
+    if (mine && !String(name).startsWith('logo:') && (name !== mine.icon || t !== mine.tone)) problem('parts', `"${title}" has the icon ${name} and the tone ${t}, but project.json gives this part ${mine.icon} and ${mine.tone}`)
+  }
+
+  const names = Object.keys(logos)
+  const brands = names.length ? new RegExp(`(?<![\\w./@-])(${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\w/-])`, 'g') : null
+  /** {name} in a text is a number the computer counted, see facts in project.json. */
+  const facts = (s) => s.replace(/\{([a-z][\w-]*)\}/gi, (all, name) => {
+    if (name in source.facts) { used.facts.add(name); return source.facts[name] }
+    problem('fact', `there is no fact ${all}. Facts in project.json: ${Object.keys(source.facts).join(', ') || 'none'}`)
+    return all
+  })
+  /** `code`, **bold**, [text](https://...), [text](#id of a page), [text](#ch4), {fact}. Brands get their logo once per page. */
+  const rich = (s) => {
+    if (typeof s === 'number') s = String(s)
+    if (typeof s !== 'string') { problem('text', `expected a text, got ${s instanceof Block ? 'a block' : JSON.stringify(s)}`); return '' }
+    if (/<\/?[a-z][^>]*>/i.test(s.replace(/`[^`]*`/g, ''))) problem('html', `HTML in a text: "${s.slice(0, 60)}". Use **bold**, \`code\` and [links](#id)`)
+    const parts = s.split(/(`[^`]+`)/)
+    const code = (part) => part[0] === '`' && part.length > 2
+    const filled = parts.map((part) => code(part) ? part : facts(part))
+    texts.push({raw: s, text: filled.join('')})
+    return filled.map((part) => code(part)
+      ? `<code>${esc(part.slice(1, -1))}</code>`
+      : (brands ? esc(part).replace(brands, '\u0001$1\u0002') : esc(part))
+        .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, goal) => {
+          if (!/^(#[\w-]+|https:\/\/\S+)$/.test(goal)) problem('link', `the link "${goal}" is neither #id nor https://`)
+          return `<a href="${goal}">${label}</a>`
+        })).join('')
+  }
+  /** A title next to an icon that already is a logo. */
+  const bare = (name, title) => String(name).startsWith('logo:') ? (rich(title), esc(title)) : rich(title)
+  const withLogos = (html) => {
+    const seen = new Set()
+    return html.replace(/\u0001(.*?)\u0002/g, (_, name) => seen.has(name) ? name : (seen.add(name), `<span class="brand">${icon('logo:' + name, 20)}${name}</span>`))
+  }
+  const p = (s) => (s ? `<p>${rich(s)}</p>` : '')
+
+  /** Checks the names of the options, so that a typo is not silently ignored. */
+  const take = (block, given, needed, optional = []) => {
+    if (!given || typeof given !== 'object' || Array.isArray(given) || given instanceof Block) { problem('options', `${block}: expected {${needed.join(', ')}}`); given = {} }
+    for (const key of Object.keys(given)) if (![...needed, ...optional].includes(key)) problem('options', `${block}: there is no option "${key}". Options: ${[...needed, ...optional].join(', ')}`)
+    for (const key of needed) if (given[key] === undefined || given[key] === '') problem('options', `${block}: "${key}" is missing`)
+    return given
+  }
+  const count = (block, items, least, most, what) => {
+    if (!Array.isArray(items)) { problem('count', `${block}: expected a list of ${what}`); return [] }
+    if (items.length < least || items.length > most) problem('count', `${block}: ${items.length} ${what}, allowed ${least === most ? least : `${least} to ${most}`}`)
+    return items
+  }
+
+  // ---- pages
+
+  const add = (page) => {
+    pages.push({chapter: chapterNow, ...page, title: typeof page.title === 'string' ? facts(page.title) : '', problems: pending, texts})
+    pending = []; texts = []
+  }
+  const art = (file) => {
+    const full = path.join(work, String(file))
+    if (!fs.existsSync(full)) { problem('art', `no illustration ${file}`); return '<svg viewBox="0 0 802 696"></svg>' }
+    used.arts.push({file, chapter: chapterNow})
+    const svg = fs.readFileSync(full, 'utf8')
+    if (/<script|<foreignObject|<image|href="(?!#)/i.test(svg)) problem('art', `${file}: only vector shapes and text are allowed, no scripts, pictures or outside links`)
+    return svg.slice(svg.indexOf('<svg'))
+  }
+
+  /** The date and the commit appear under the text by themselves. */
+  const cover = (options) => {
+    const o = take('cover', options, ['title', 'text', 'art'], ['logo'])
+    if (pages.length) problem('order', 'the cover must be the first page')
+    if (o.logo && !fs.existsSync(path.join(work, o.logo))) problem('art', `no logo file ${o.logo}`)
+    add({kind: 'cover', title: o.title, html: `<div class="words">${o.logo ? `<img class="logo" src="../${esc(o.logo)}" alt="">` : ''}<h1>${rich(o.title)}</h1>${p(o.text)}<small>${rich(project.footer)}. ${esc(source.asOf)}</small></div><div class="art">${art(o.art)}</div>`})
+  }
+
+  /** goals: [[icon, text], ...], three of them. Chapters get their numbers by themselves. */
+  const chapter = (title, options) => {
+    const o = take(`chapter "${title}"`, options, ['icon', 'text', 'goals', 'art'])
+    chapterNow++
+    const goals = count('chapter', o.goals, 3, 3, 'goals')
+    add({kind: 'opener', id: 'ch' + chapterNow, title, icon: (icon(o.icon), iconNames.includes(o.icon) ? o.icon : 'question'), html: `<div class="words"><h1>${rich(title)}</h1>${p(o.text)}<h2>${esc(words.goals)}</h2>${list(goals).render()}</div><div class="art">${art(o.art)}</div>`})
+  }
+
+  /** page('Title that states the thought', {from: ['run'], proof: 'tests', id, sub}, [8, 6, block], [4, 3, block], ...) */
+  const page = (title, options, ...blocks) => {
+    const o = take(`page "${title}"`, options, [], ['from', 'proof', 'id', 'sub'])
+    if (!chapterNow && pages.length === 0) problem('order', 'the first page must be the cover')
+    const good = blocks.filter((b, i) => {
+      if (!Array.isArray(b) || b.length !== 3 || !(b[2] instanceof Block)) { problem('block', `item ${i + 1} is not [columns, rows, block]. HTML and texts must go through a block`); return false }
+      return true
+    })
+    const html = good.map(([w, h, block]) => {
+      const [ws, hs] = block.sizes
+      if (w < ws[0] || w > ws[1] || h < hs[0] || h > hs[1]) {
+        const say = ([a, b]) => (a === b ? a : `${a} to ${b}`)
+        problem('size', `${block.kind} is ${w}x${h}, allowed ${say(ws)} columns by ${say(hs)} rows`)
+      }
+      return `<div class="block" data-kind="${block.kind}" data-size="${w}x${h}" style="grid-area:span ${h}/span ${w}">${block.render(w, h)}</div>`
+    }).join('')
+    const kinds = good.map((b) => b[2].kind)
+    const main = [...good].sort((a, b) => b[0] * b[1] - a[0] * a[1])[0]?.[2]
+    const origins = [].concat(o.from ?? [])
+    for (const name of origins) if (!ORIGINS[name]) problem('origin', `from: there is no "${name}". Use: ${Object.keys(ORIGINS).join(', ')}`)
+    if (!origins.length && !kinds.some((k) => k === 'ask' || k === 'judge')) problem('origin', `say where the page comes from, for example from: ['read']. Use: ${Object.keys(ORIGINS).join(', ')}`)
+    if (origins.includes('run')) proof(o.proof, 'the page')
+    else if (o.proof) problem('proof', `"proof" is only for pages with from: ['run']`)
+    if (kinds.includes('code') !== kinds.includes('notes')) problem('notes', 'code and notes go together on one page')
+    if (kinds.includes('matrix') && !kinds.includes('key')) problem('block', 'a matrix needs its key on the same page')
+    add({id: o.id, title, kinds, kind: main?.kind ?? 'empty', from: origins.filter((x) => ORIGINS[x]), html: `<h1>${rich(title)}</h1>${o.sub ? `<div class="sub">${rich(o.sub)}</div>` : ''}<div class="body">${html}</div>`})
+  }
+  /** "Confirmed by running" needs a recorded run: node kt.mjs prove <name> -- <command> */
+  const proof = (given, what) => {
+    const list = [].concat(given ?? [])
+    if (!list.length) problem('proof', `${what} says "run" but names no proof. Record one: kt.mjs prove <name> -- <command>, then write proof: '<name>'`)
+    for (const name of list) {
+      const run = source.proofs[name]
+      used.proofs.add(name)
+      if (!run) problem('proof', `there is no recorded run "${name}". Recorded: ${Object.keys(source.proofs).join(', ') || 'none'}`)
+      else if (run.exit !== 0) problem('proof', `the run "${name}" failed with code ${run.exit}`)
+      else if (run.commit !== source.commit) problem('proof', `the run "${name}" was made on commit ${run.commit.slice(0, 8)}, the PDF describes ${source.commit.slice(0, 8)}. Run it again`)
+    }
+  }
+
+  // ---- blocks for ideas and lists
+
+  /** 3-6 x 3, or wide: true for 6-12 x 2 with the icon beside the text. */
+  const tile = (options) => {
+    const o = take('tile', options, ['icon', 'title', 'text'], ['tone', 'small', 'wide', 'tint'])
+    const t = tone(o.tone ?? 'accent')
+    part(o.title, o.icon, t)
+    return new Block('tile', o.wide ? [[6, 12], [2, 2]] : [[3, 6], [3, 3]], () =>
+      `<div class="panel tile ${o.wide ? 'wide' : ''} ${o.tint ? 'tint' : ''} t-${t}">${chip(o.icon, t)}<div class="in"><h2>${rich(o.title)}</h2>${p(o.text)}${o.small ? `<small>${rich(o.small)}</small>` : ''}</div></div>`)
+  }
+
+  /** items: [[icon, text, tone], ...] or [[icon, {title, text, right}, tone], ...]. even: rows of equal height that fill the panel. */
+  const list = (items, options = {}) => {
+    const {tone: t = 'accent', even} = take('list', options, [], ['tone', 'even'])
+    return new Block('list', [[4, 12], [2, 6]], () => `<ul class="list ${even ? 'even' : ''}">${count('list', items, 2, 7, 'items').map(([name, item, own]) => {
+      const it = typeof item === 'string' ? {text: item} : take('list item', item, ['title'], ['text', 'right'])
+      const mine = tone(own ?? t)
+      part(it.title, name, mine)
+      return `<li class="t-${mine}">${even ? chip(name, mine, true) : icon(name, 28)}<div>${it.title ? `<b>${rich(it.title)}</b>` : ''}${p(it.text)}</div>${it.right ? `<small>${rich(it.right)}</small>` : ''}</li>`
+    }).join('')}</ul>`)
+  }
+
+  /** A panel with a heading and a list or a text inside. Two side by side compare: before and after, safe and not safe. */
+  const panel = (options, inner) => {
+    const o = take('panel', options, ['title'], ['icon', 'tone', 'tint'])
+    const t = tone(o.tone ?? 'accent')
+    if (o.icon) part(o.title, o.icon, t)
+    if (!(inner instanceof Block) || !['list', 'text'].includes(inner.kind)) problem('block', `panel "${o.title}": inside a panel goes list(...) or text(...)`)
+    return new Block('panel', [[4, 12], [3, 6]], () => `<div class="panel ${o.tint ? 'tint' : ''} t-${t}"><header>${o.icon ? chip(o.icon, t) : ''}<h2>${rich(o.title)}</h2></header>${inner instanceof Block ? inner.render() : ''}</div>`)
+  }
+  /** Paragraphs inside a panel. */
+  const text = (...paragraphs) => new Block('text', [[0, 0], [0, 0]], () => paragraphs.map(p).join(''))
+
+  /** One remark, 6-12 x 1. */
+  const note = (name, words_, t = 'accent') => new Block('note', [[6, 12], [1, 1]], () => `<div class="note t-${tone(t)}">${icon(name, 28)}<p>${rich(words_)}</p></div>`)
+
+  // ---- blocks for data
+
+  const cell = (c) => Array.isArray(c) ? `${part(c[1], c[0], c[2] ?? 'accent') ?? ''}<div class="with">${chip(c[0], c[2] ?? 'accent', true)}<span>${rich(c[1])}</span></div>` : rich(c)
+  const rowsOf = (block, head, rows, least, most) => count(block, rows, least, most, 'rows').filter((r, i) => {
+    if (Array.isArray(r) && r.length === head.length) return true
+    problem('count', `${block}: row ${i + 1} has ${r?.length ?? 0} cells, the head has ${head.length}`)
+    return false
+  })
+  /** A cell is a text or [icon, text, tone]; the first column always has icons. widths in percent. */
+  const table = (head, rows, widths) => new Block('table', [[8, 12], [3, 6]], () => {
+    const good = rowsOf('table', head, rows, 3, 8)
+    if (good.some((r) => !Array.isArray(r[0]))) problem('icon', 'table: every cell of the first column needs an icon: [icon, text, tone]')
+    if (!Array.isArray(widths) || widths.length !== head.length || Math.abs(widths.reduce((a, b) => a + b, 0) - 100) > .5) problem('count', `table: give ${head.length} widths that make 100`)
+    return `<div class="sheet"><table data-rows="${good.length}"><colgroup>${(widths ?? []).map((w) => `<col style="width:${Number(w)}%">`).join('')}</colgroup><tr>${head.map((h) => `<th>${rich(h)}</th>`).join('')}</tr>${good.map((r) => `<tr>${r.map((c) => `<td>${cell(c)}</td>`).join('')}</tr>`).join('')}</table></div>`
+  })
+  /** Who does what to what. marks: {name: [icon, tone, meaning]}; a cell is a mark's name or ''. */
+  const matrix = (head, rows, marks, first = 34) => new Block('matrix', [[8, 12], [4, 6]], () =>
+    `<div class="sheet matrix" data-visual><table><colgroup><col style="width:${Number(first)}%">${head.slice(1).map(() => '<col>').join('')}</colgroup><tr>${head.map((h) => `<th>${rich(h)}</th>`).join('')}</tr>${rowsOf('matrix', head, rows, 3, 8).map(([name, ...cells]) => `<tr><td>${cell(name)}</td>${cells.map((c) => {
+      if (c && !marks[c]) problem('options', `matrix: there is no mark "${c}". Marks: ${Object.keys(marks).join(', ')}`)
+      return `<td>${marks[c] ? chip(marks[c][0], marks[c][1], true) : ''}</td>`
+    }).join('')}</tr>`).join('')}</table></div>`)
+  /** The meaning of the marks of a matrix, 12x1. */
+  const key = (marks) => new Block('key', [[12, 12], [1, 1]], () => `<div class="note t-none"><div class="key">${Object.values(marks).map(([name, t, meaning]) => `<span>${chip(name, t, true)}${rich(meaning)}</span>`).join('')}</div></div>`)
+
+  const counted = (block, value) => {
+    const name = /\{([a-z][\w-]*)\}/i.exec(String(value))?.[1]
+    if (!name) problem('counted', `${block}: the number "${value}" is typed by hand. Add a command to facts in project.json and write {its name}`)
+    return name ? Number(String(source.facts[name] ?? '').replace(/[^\d.]/g, '')) : 0
+  }
+  /** One number, 3-4 x 2. The number comes from a fact: '{files}'. */
+  const stat = (name, number, label, t = 'accent') => new Block('stat', [[3, 4], [2, 2]], () => {
+    counted('stat', number)
+    return `<div class="panel stat t-${tone(t)}" data-visual>${chip(name, t)}<div><strong>${rich(number)}</strong><small>${rich(label)}</small></div></div>`
+  })
+  /** Bars drawn to scale: [[icon, label, '{fact}', tone, text at the end], ...] */
+  const bars = (title, items) => new Block('bars', [[6, 12], [3, 6]], () => {
+    const values = count('bars', items, 2, 7, 'bars').map((x) => counted('bars', x[2]))
+    const most = Math.max(...values, 1)
+    for (const x of items ?? []) part(x[1], x[0], x[3] ?? 'accent')
+    return `<div class="panel" data-visual><h2>${rich(title)}</h2><div class="bars" style="flex:1">${items.map(([name, label, number, t = 'accent', end], i) =>
+      `<div class="with">${chip(name, t, true)}<span>${rich(label)}</span></div><i class="t-${tone(t)}" style="width:${values[i] / most * 100}%"></i><small>${rich(end ?? number)}</small>`).join('')}</div></div>`
+  })
+
+  // ---- blocks for order and connections
+
+  const wires = new Set()
+  const head = (t) => (wires.add(t), `marker-end="url(#to-${t})"`)
+  const arrowHeads = () => `<svg width="0" height="0" style="position:absolute"><defs>${[...wires].map((t) =>
+    `<marker id="to-${t}" class="t-${t}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1L9 5L1 9z" fill="var(--tone)"/></marker>`).join('')}</defs></svg>`
+
+  /** What happens one after another, 12x3: [{icon, tone, when, title, text}, ...] */
+  const steps = (items) => new Block('steps', [[12, 12], [3, 3]], () => `<ol class="steps" data-visual>${count('steps', items, 3, 5, 'steps').map((given, i) => {
+    const s = take('step', given, ['icon', 'title', 'text'], ['tone', 'when'])
+    return `<li class="panel t-${tone(s.tone ?? 'accent')}"><header>${chip(s.icon, s.tone)}${s.when ? `<small>${rich(s.when)}</small>` : ''}</header><div class="in"><h2>${rich(s.title)}</h2>${p(s.text)}</div>${i < items.length - 1 ? `<span class="next">${icon('arrow-right', 20)}</span>` : ''}</li>`
+  }).join('')}</ol>`)
+
+  /** Who talks to whom. Nodes stand on the page grid: {id, at: [column, row], size: [3, 1], icon, tone, title, text, main}, counted from 0.
+      Leave a free column or row between connected nodes. edges: {from, to, text, tone, back, shift, down}.
+      An arrow to another row and column leaves sideways; down: true makes it leave from the top or bottom instead. */
+  const map = (nodes, edges) => new Block('map', [[6, 12], [2, 6]], (w, h) => {
+    const box = {}
+    const good = count('map', nodes, 2, 12, 'nodes').map((given) => {
+      const n = take(`map node "${given?.title}"`, given, ['id', 'at', 'icon', 'title'], ['size', 'tone', 'text', 'main'])
+      const [c, r] = n.at ?? [0, 0], [nw, nh] = n.size ?? [3, 1]
+      if (![c, r, nw, nh].every(Number.isInteger) || c < 0 || r < 0 || c + nw > w || r + nh > h) problem('map', `map: "${n.title}" at ${c},${r} size ${nw}x${nh} does not fit into ${w}x${h} whole modules`)
+      if (box[n.id]) problem('map', `map: two nodes have the id "${n.id}"`)
+      box[n.id] = {x: c * COL, y: r * ROW, w: nw * COL - GAP, h: nh * ROW - GAP}
+      return n
+    })
+    const joined = new Set()
+    const lines = count('map', edges, 1, 14, 'arrows').flatMap((given) => {
+      const e = take('map arrow', given, ['from', 'to'], ['text', 'tone', 'back', 'shift', 'down'])
+      const a = box[e.from], b = box[e.to], s = e.shift ?? 0, t = tone(e.tone ?? 'none')
+      if (!a || !b) { problem('map', `map: an arrow goes to "${a ? e.to : e.from}", there is no such node`); return [] }
+      joined.add(e.from).add(e.to)
+      const [ax, ay, bx, by] = [a.x + a.w / 2, a.y + a.h / 2, b.x + b.w / 2, b.y + b.h / 2]
+      let d, lx, ly, mode = 'middle'
+      const beside = a.x + a.w <= b.x || b.x + b.w <= a.x, right = bx > ax, down = by > ay
+      if (Math.abs(ay - by) < 1) {
+        const x1 = right ? a.x + a.w : a.x, x2 = right ? b.x - 6 : b.x + b.w + 6
+        d = `M${x1} ${ay + s}H${x2}`; lx = (x1 + x2) / 2; ly = ay + s - 28
+      } else if (Math.abs(ax - bx) < 1) {
+        const y1 = down ? a.y + a.h : a.y, y2 = down ? b.y - 6 : b.y + b.h + 6
+        d = `M${ax + s} ${y1}V${y2}`; lx = ax + s + 8; ly = (y1 + y2) / 2 - 12; mode = 'start'
+      } else if (beside && e.down) {
+        const y1 = down ? a.y + a.h : a.y, x2 = right ? b.x - 6 : b.x + b.w + 6, r = down ? 8 : -8, q = right ? 8 : -8
+        d = `M${ax + s} ${y1}V${by - r}q0 ${r} ${q} ${r}H${x2}`; lx = (ax + s + x2) / 2; ly = by - 28
+      } else if (beside) {
+        const x1 = right ? a.x + a.w : a.x, y2 = down ? b.y - 6 : b.y + b.h + 6, r = down ? 8 : -8, q = right ? 8 : -8
+        d = `M${x1} ${ay}H${bx + s - q}q${q} 0 ${q} ${r}V${y2}`; lx = (x1 + bx + s) / 2; ly = ay - 28
+      } else { problem('map', `map: "${e.from}" and "${e.to}" need the same row, the same column or separate columns`); return [] }
+      return [{d, t, back: e.back, text: e.text, lx, ly, mode}]
+    })
+    for (const n of good) if (n.id && !joined.has(n.id)) problem('map', `map: no arrow touches "${n.title}"`)
+    return `<div class="map" data-visual><svg class="e" width="100%" height="100%">${lines.map((l) => `<path class="wire t-${l.t} ${l.back ? 'back' : ''}" d="${l.d}" ${head(l.t)}/>`).join('')}</svg>${good.map((n) => {
+      const b = box[n.id], t = tone(n.tone ?? 'none')
+      part(n.title, n.icon, t)
+      return `<div class="node t-${t} ${n.main ? 'main' : ''}" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px">${chip(n.icon, t)}<div><b>${bare(n.icon, n.title)}</b>${n.text ? `<small>${rich(n.text)}</small>` : ''}</div></div>`
+    }).join('')}${lines.filter((l) => l.text).map((l) => `<div class="on" style="left:${l.lx}px;top:${l.ly}px;${l.mode === 'middle' ? 'transform:translateX(-50%)' : ''}">${rich(l.text)}</div>`).join('')}</div>`
+  })
+
+  /** Order of calls, time runs down. people: [[id, title, icon, tone]]; calls: [[from, to, text, 'back' | '', tone]] */
+  const sequence = (people, calls) => new Block('sequence', [[8, 12], [5, 6]], (columns, rows) => {
+    count('sequence', people, 2, 6, 'columns')
+    count('sequence', calls, 3, rows === 6 ? 10 : 8, 'calls')
+    const w = columns * COL - GAP, h = rows * ROW - GAP, cellW = (w + GAP) / people.length, step = Math.floor((h - 96) / calls.length / 4) * 4
+    const x = Object.fromEntries(people.map(([id], i) => [id, i * cellW + (cellW - GAP) / 2]))
+    let lines = people.map(([id]) => `<path class="life" d="M${x[id]} 72V${h}"/>`).join(''), labels = ''
+    calls.forEach(([from, to, words_, back, t = 'none'], i) => {
+      if (!(from in x) || !(to in x) || from === to) return problem('map', `sequence: call ${i + 1} goes from "${from}" to "${to}". Columns: ${Object.keys(x).join(', ')}`)
+      const y = 96 + 4 * Math.round((step * i + step / 2) / 4), dir = x[to] > x[from] ? 1 : -1
+      lines += `<path class="wire t-${tone(t)} ${back ? 'back' : ''}" d="M${x[from]} ${y}H${x[to] - 5 * dir}" ${head(t)}/>`
+      labels += `<div class="on" style="left:${Math.min(x[from], x[to]) + cellW / 2}px;top:${y - 28}px;transform:translateX(-50%)">${rich(words_)}</div>`
+    })
+    return `<div class="seq" data-visual><svg class="e" width="${w}" height="${h}">${lines}</svg>${people.map(([, title, name, t = 'none'], i) =>
+      `<div class="who t-${tone(t)}" style="left:${i * cellW}px;width:${cellW - GAP}px">${icon(name, 28)}<b>${bare(name, title)}</b></div>`).join('')}${labels}</div>`
+  })
+
+  /** Any other diagram: an SVG file from the work folder, drawn for the exact size of its block. */
+  const drawing = (file, alt) => new Block('drawing', [[6, 12], [3, 6]], () => {
+    if (!alt) problem('options', 'drawing: say in words what it shows')
+    return `<div class="drawing" data-visual role="img" aria-label="${esc(alt)}">${art(file)}</div>`
+  })
+
+  // ---- blocks for code and screens
+
+  const Prism = require('prismjs')
+  const load = require('prismjs/components/index.js')
+  load.silent = true
+  const kinds = {keyword: 'key', boolean: 'number', number: 'number', string: 'string', 'template-string': 'string', 'class-name': 'type', annotation: 'type', builtin: 'type', function: 'call', property: 'call', comment: 'comment'}
+  const paint = (tokens, kind) => [].concat(tokens).map((t) => typeof t === 'string'
+    ? (kind ? t.split('\n').map((l) => l && `<span class="k-${kind}">${esc(l)}</span>`).join('\n') : esc(t))
+    : paint(t.content, kinds[t.type] ?? kind)).join('')
+  const listing = ({caption, lang, rows, marks = {}, t, extra = ''}) => {
+    load([lang])
+    const seen = new Set()
+    const painted = paint(Prism.tokenize(rows.map((r) => r.text).join('\n'), Prism.languages[lang] ?? {})).split('\n')
+    return `<figure class="code t-${t}" data-visual><figcaption>${icon('file-code', 20)}<span>${caption}</span><span>${extra || esc(lang)}</span></figcaption><pre>${painted.map((l, i) => {
+      const {n, text: raw} = rows[i], mark = marks[n], first = mark && !seen.has(mark)
+      seen.add(mark)
+      const indent = raw.match(/^ */)[0].length
+      return `<div class="${mark ? 'lit' : ''}" ${first ? `data-mark="${mark}"` : ''}><em>${n ?? ''}</em><i>${first ? `<span class="dot">${mark}</span>` : ''}</i><code style="--indent:${indent + 4}ch">${l || ' '}</code></div>`
+    }).join('')}</pre></figure>`
+  }
+  /** Code of the project. The lines are read from the file, never typed: lines: ['31-36', '40'] with a mark where something is left out.
+      marks: {line number in the file: number of the note}. Lines that fit: 4 in 2 rows, 8 in 3, 12 in 4, 16 in 5, 20 in 6. */
+  const code = (options) => {
+    const o = take('code', options, ['file', 'lines', 'marks'], ['tone', 'lang'])
+    return new Block('code', [[6, 12], [2, 6]], () => {
+      const all = source.read(String(o.file))
+      if (!all) { problem('file', `there is no file ${o.file} in the project. Close: ${nearest(path.basename(String(o.file)), source.files.map((f) => path.basename(f)))}`); return '' }
+      const rows = []
+      let last = 0
+      for (const part of [].concat(o.lines ?? [])) {
+        const [a, b = a] = String(part).split('-').map(Number)
+        if (!(a > last) || !(b >= a) || b > all.length) { problem('lines', `code: lines "${part}" of ${path.basename(o.file)} are wrong. The file has ${all.length} lines, parts go from top to bottom`); continue }
+        if (rows.length) rows.push({text: '…', cut: true})
+        for (let n = a; n <= b; n++) rows.push({n, text: all[n - 1].replace(/\t/g, '    ').trimEnd()})
+        last = b
+      }
+      if (!rows.length) return ''
+      const indent = Math.min(...rows.filter((r) => r.text.trim() && !r.cut).map((r) => r.text.match(/^ */)[0].length), 99)
+      rows.forEach((r) => { r.text = r.cut ? ' '.repeat(2) + '…' : r.text.slice(indent) })
+      for (const n of Object.keys(o.marks ?? {})) if (!rows.some((r) => r.n === Number(n))) problem('lines', `code: line ${n} has a note but is not on the page`)
+      rows.forEach((r) => r.n && used.lines.add(String(r.n)))
+      const name = path.basename(String(o.file)), ext = name.split('.').pop().toLowerCase()
+      const url = project.web ? `${project.web.replace(/\/$/, '')}/${source.commit}/${o.file}#L${rows[0]?.n}` : ''
+      return listing({caption: url ? `<a href="${esc(url)}"><code>${esc(name)}</code></a>` : `<code>${esc(name)}</code>`, lang: o.lang ?? LANGUAGES[ext] ?? 'clike', rows, marks: o.marks, t: tone(o.tone ?? 'accent')})
+    }, {})
+  }
+  /** Code that is not in a file: a request, an answer, a command, a query. Commands say themselves whether they were run. */
+  const example = (options) => {
+    const o = take('example', options, ['title', 'lang', 'text'], ['proof', 'tone'])
+    return new Block('example', [[4, 12], [2, 6]], () => {
+      const body = String(o.text ?? '').replace(/^\n+|\s+$/g, '')
+      source.checkExample(o.lang, body, problem)
+      let extra = ''
+      if (['bash', 'sh', 'shell'].includes(o.lang)) {
+        if (o.proof) {
+          proof(o.proof, 'the command')
+          const flat = (s) => s.replace(/\\\n/g, ' ').replace(/["'\s]+/g, ' ').trim()
+          const run = source.proofs[o.proof]
+          if (run && !flat(run.command).includes(flat(body))) problem('proof', `the run "${o.proof}" recorded another command: ${run.command}`)
+        }
+        extra = esc(o.proof ? words.run : words.unchecked)
+      }
+      return listing({caption: rich(o.title), lang: o.lang === 'sh' || o.lang === 'shell' ? 'bash' : o.lang, rows: body.split('\n').map((l, i) => ({n: i + 1, text: l})), t: tone(o.tone ?? 'accent'), extra})
+    })
+  }
+  /** The notes of the code on the same page, one for every mark. Each one moves next to its line. [[title, text], ...] */
+  const notes = (items, t = 'accent') => new Block('notes', [[4, 6], [3, 6]], () => `<ol class="notes t-${tone(t)}">${count('notes', items, 2, 5, 'notes').map(([title, words_], i) => `<li data-note="${i + 1}"><span class="dot">${i + 1}</span><h2>${rich(title)}</h2>${p(words_)}</li>`).join('')}</ol>`)
+
+  const methods = {GET: 'accent', POST: 'good', PUT: 'warn', PATCH: 'warn', DELETE: 'bad'}
+  /** The headline of an endpoint page, 12x1. */
+  const endpoint = (method, route, words_) => new Block('endpoint', [[12, 12], [1, 1]], () => {
+    if (!methods[method]) problem('options', `endpoint: there is no method "${method}"`)
+    rich('`' + route + '`')
+    return `<div data-visual class="endpoint t-${methods[method] ?? 'none'}"><span class="method">${esc(method)}</span><span><code>${esc(route)}</code></span><span>${rich(words_)}</span></div>`
+  })
+
+  /** A real screenshot. crop: [left, top, width, height] in % of the picture. dots: [[x, y], ...] in % of the block get numbers 1, 2, 3. */
+  const shot = (file, alt, caption, options = {}) => {
+    const {crop = [0, 0, 100, 100], dots = []} = take('shot', options, [], ['crop', 'dots'])
+    return new Block('shot', [[4, 12], [3, 6]], () => {
+      if (!fs.existsSync(path.join(work, String(file)))) problem('file', `no picture ${file}`)
+      if (!alt) problem('options', 'shot: say in words what it shows')
+      return `<figure class="shot t-accent" data-visual><div><img src="../${esc(file)}" alt="${esc(alt)}" data-crop="${JSON.stringify(crop)}" style="object-view-box:inset(${crop[1]}% ${100 - crop[0] - crop[2]}% ${100 - crop[1] - crop[3]}% ${crop[0]}%)">${dots.map(([x, y], i) => `<span class="dot" style="left:${Number(x)}%;top:${Number(y)}%">${i + 1}</span>`).join('')}</div>${caption ? `<small>${rich(caption)}</small>` : ''}</figure>`
+    })
+  }
+
+  // ---- assessment and questions
+
+  const grades = {good: ['check-circle', 'good'], better: ['wrench', 'warn'], change: ['warning', 'bad']}
+  const origin = (name) => `<span class="from">${icon(ORIGINS[name], 20)}${esc(words[name])}</span>`
+  /** One finding, 4x3, six on a page. grade: good, better, change. from: run, read, doc, plan, idea */
+  const judge = (options) => {
+    const o = take('judge', options, ['grade', 'title', 'text', 'todo', 'from'], ['proof'])
+    if (!grades[o.grade]) problem('options', `judge: there is no grade "${o.grade}". Use: ${Object.keys(grades).join(', ')}`)
+    if (!ORIGINS[o.from]) problem('origin', `judge: there is no origin "${o.from}". Use: ${Object.keys(ORIGINS).join(', ')}`)
+    if (o.from === 'run') proof(o.proof, `"${o.title}"`)
+    const [name, t] = grades[o.grade] ?? grades.good
+    return new Block('judge', [[4, 4], [3, 3]], () =>
+      `<div class="panel judge t-${t}"><header><span class="tag t-${t}">${icon(name, 20)}${esc(words[o.grade] ?? '')}</span>${origin(ORIGINS[o.from] ? o.from : 'read')}</header><h2>${rich(o.title)}</h2>${p(o.text)}<div class="do">${icon('arrow-right', 28)}${p(o.todo)}</div></div>`)
+  }
+  /** One question to the reader, 12x2, three on a page. answer: [short, why]. Numbers and the pages with answers appear by themselves. */
+  const ask = (options) => {
+    const o = take('ask', options, ['icon', 'question', 'hint', 'answer'])
+    if (!Array.isArray(o.answer) || o.answer.length !== 2) problem('options', 'ask: answer is [short answer, why]')
+    return new Block('ask', [[12, 12], [2, 2]], () => {
+      const number = `${chapterNow}.${questions.filter((q) => q.chapter === chapterNow).length + 1}`
+      questions.push({chapter: chapterNow, number, icon: o.icon, answer: o.answer ?? ['', '']})
+      return `<div class="panel ask t-accent">${chip(o.icon)}<strong>${number}</strong><p>${rich(o.question)}</p><div><small>${rich(o.hint)}</small><small><a href="#answers${chapterNow}">${esc(words.answer)}</a></small></div></div>`
+    })
+  }
+  /** Two chapters on a page. */
+  const answerPages = () => {
+    const openers = pages.filter((x) => x.kind === 'opener' && questions.some((q) => q.chapter === x.chapter))
+    chapterNow = 0
+    for (let i = 0; i < openers.length; i += 2) {
+      const pair = openers.slice(i, i + 2)
+      const title = words.answers + (openers.length > 2 ? `: ${pair.map((x) => x.chapter).join(', ')}` : '')
+      page(title, {id: 'answers' + pair[0].chapter, from: ['read']}, ...pair.map((x) => [pair.length === 1 ? 12 : 6, 6, panel({icon: x.icon, title: x.title},
+        list(questions.filter((q) => q.chapter === x.chapter).map((q) => [q.icon, {title: `${q.number} ${q.answer[0]}`, text: q.answer[1]}]), {even: true}))]))
+      pages.at(-1).from = []
+      pages.at(-1).kind = 'answers'
+      pages.at(-1).alias = pair.slice(1).map((x) => 'answers' + x.chapter)
+    }
+  }
+
+  const blocks = {cover, chapter, page, tile, list, panel, text, note, table, matrix, key, stat, bars, steps, map, sequence, drawing, code, example, notes, endpoint, shot, judge, ask}
+  return {
+    blocks: {...blocks, ...makePatterns({blocks, words, project, take, count, problem, pages})},
+    pages, questions, used, icon, origin, withLogos, arrowHeads, answerPages, left: () => pending,
+  }
+}

@@ -3,7 +3,7 @@ const LINE = 4, BEAT = 24
 const top0 = (e) => e.closest('section').getBoundingClientRect().top
 const off = (y, step = LINE) => y - Math.round(y / step) * step
 // Labels centred in their own small shape: a number in a circle, a badge.
-const LABELS = '.dot, .tag, .method, .judge header, .next'
+const LABELS = '.dot, .tag, .method, .judge header, .next, .stamp'
 
 /** Every block that holds a line of text, once. */
 function runs(root) {

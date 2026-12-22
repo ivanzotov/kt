@@ -38,6 +38,10 @@ If the user asks for both, do the research once and make the PDF first. The vide
 6. **Check** with scripts and by eye, and fix what they find.
 7. **Hand over**.
 
+If the user wants the skill itself to work or look better, read [references/improving.md](references/improving.md).
+
+A check that fails is fixed in the content. Never change the skill or list a mistake as an exception to get past it.
+
 `<skill>` in the references is the folder of this file. It depends on how the skill was installed, so do not guess it. Never write into it: the results belong to the project.
 
 ## Goal
@@ -89,7 +93,7 @@ Do not create empty sections. If something important does not exist, say so in o
 
 - The code and migrations are the truth. When a document disagrees with them, say so.
 - Mark the source of every claim about problems and plans: team plan / documented / suggestion / confirmed by running. Never present your own ideas as the team's plans.
-- Run the commands you show. Reproduce serious weak spots with a test in a separate copy of the project. Say plainly what you did not check.
+- Run the commands you show and keep the record. In a PDF a claim "confirmed by running" does not pass without one. Reproduce serious weak spots with a test in a separate copy of the project. Say plainly what you did not check.
 - Do not change the module's code. Include no secrets and no real customer data.
 
 ## Writing

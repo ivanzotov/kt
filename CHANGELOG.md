@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+- One command, `scripts/pdf/kt.mjs`, makes the work folder, checks, draws, proves and builds. It writes `result.pdf` only when no problem is left.
+- The blocks and the checks stay in the skill. Pages are made only of ready blocks in allowed sizes, without HTML.
+- Code is read from the files, numbers are counted by commands, names must exist in the project, and "confirmed by running" needs a recorded run on the same commit.
+- The build refuses a PDF with a missing chapter, assessment, question or file, with secrets, real email addresses, a wrong language or pale colours.
+- Ready pages for the 13 topics every PDF has: failures, code walkthroughs, assessments, priorities and others. All other pages are still built freely from blocks.
+- A fixed set of icons, each with one meaning. Every part of the module keeps its icon and colour.
+- `kt.mjs compare` shows which pages look different after a change in the skill, and `references/improving.md` says how to change it.
+- Work folders made with 0.3.0 need their pages rewritten with the new blocks.
+
 ## 0.3.0
 
 - Every PDF is built from a template in `assets/pdf` on one grid of 12 columns and 6 rows, with ready blocks for maps, sequences, steps, tiles, comparisons, code, endpoints and more.

@@ -29,14 +29,12 @@ jobs:
         with:
           node-version: 22
       - uses: astral-sh/setup-uv@v6
-      - name: Copy the template, as the skill does
-        run: cp -R assets/pdf "$RUNNER_TEMP/sample"
+      - name: Make a work folder about the book shop, as the skill does
+        run: sh .github/scripts/sample.sh "$RUNNER_TEMP/sample"
+      - name: Plant mistakes and see that each one is found
+        run: node .github/scripts/test_pdf.mjs "$RUNNER_TEMP/sample/pdf"
       - name: Build and check the sample
-        working-directory: ${{ runner.temp }}/sample
-        run: |
-          npm ci
-          npm run build
-          uv run "$GITHUB_WORKSPACE/scripts/finish_pdf.py" out/printed.pdf out/info.json out/result.pdf
+        run: node scripts/pdf/kt.mjs sample "$RUNNER_TEMP/sample/pdf"
 
   video-template:
     runs-on: ubuntu-latest

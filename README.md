@@ -77,7 +77,9 @@ Afterwards the developer can explain why the module exists, find the right place
 2. **Finds the project's style**: colours, fonts and logo come from your project, not from this skill.
 3. **Shows a sample** and waits for your answer.
 4. **Builds** everything around one example, a person and their data.
-5. **Checks** the layout against the grid, and the text against the code: code lines, names, endpoints and numbers. In a video it also compares the recorded voice with the script.
+5. **Checks.** A PDF is not made while a script finds a mistake: code lines, names and numbers must match the commit, "confirmed by running" needs a recorded run, every file must be explained, every page must stand on the grid. In a video it compares the text with the code and the recorded voice with the script.
+
+No script can tell whether a sentence is true. The agent reads the text against the code again, and a person who knows the module should too.
 
 It never changes the code it explains.
 
@@ -95,8 +97,9 @@ SKILL.md              goal, workflow, research, style, accuracy and writing rule
 references/pdf.md     chapters, length and checks of the PDF
 references/video.md   story, narration, scenes, voice and checks of the video
 references/design.md  grid, diagrams, icons, code, logos, illustrations
-scripts/              adds bookmarks to the PDF and checks its links
-assets/pdf/           the PDF template: a 12 by 6 grid, a vertical rhythm, ready blocks and a layout check
+references/improving.md  how to change the skill without spoiling what is good
+scripts/pdf/          the PDF engine: a 12 by 6 grid, blocks, ready pages, icons and all the checks
+assets/pdf/           what a new PDF starts from: sample pages, colours, words, pictures
 assets/video/         the Remotion template with the sample
 ```
 

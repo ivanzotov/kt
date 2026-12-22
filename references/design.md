@@ -34,23 +34,15 @@ Each skill has its own job:
 ## Icons
 
 - Use **Phosphor Icons** (phosphoricons.com, MIT licence) for the whole PDF or video, even if the project has no icons or uses another set. The only exception is a company design system that prescribes its own icon set.
-- Both templates bring the set with them, as `@phosphor-icons/core`. The names are the files in `assets/regular`.
 - Weight: `regular` everywhere. `fill` only for the state of a step (done, failed), `bold` only for small check marks.
-- One meaning, one icon, in every chapter. Never draw icons yourself, never use emoji, never mix sets. Brands get their logo, not an icon.
-
-| Meaning | Icon |
-|---|---|
-| Browser, database, queue | `browser`, `database`, `tray` |
-| Endpoint, event, background work | `plugs-connected`, `broadcast`, `gear-six` |
-| Another module, a team, a company | `cube`, `users-three`, `buildings` |
-| Good, could be better, should change | `check-circle`, `wrench`, `warning` |
-| Team plan, documented, suggestion, confirmed by running | `flag`, `file-text`, `lightbulb`, `flask` |
-| Failure, retry, waiting, wrong order | `warning-circle`, `arrow-clockwise`, `hourglass-medium`, `arrows-down-up` |
-| Find, explain, change | `magnifying-glass`, `chat-circle-text`, `wrench` |
+- **The set is fixed**: `<skill>/scripts/pdf/icons.json` lists every allowed icon with its one meaning. Choose by meaning, also in a video. The PDF check refuses any other.
+- A thing that only this project has (a book, a parcel) goes to `icons` in `project.json` with its meaning.
+- **Each part of the module** gets its icon and colour once, in `parts` of `project.json`. The check refuses another one next to its name.
+- Never draw icons yourself, never use emoji, never mix sets. Brands get their logo, not an icon.
 
 ## Grid and composition
 
-Every PDF is built on one grid, from the template in `<skill>/assets/pdf`. Never write a page's layout by hand.
+Every PDF is built on one grid, from ready blocks. HTML is not accepted, and a block takes only the sizes it is made for.
 
 **The grid.** The page is 1536×864 with margins of 72. The content area always starts at 168 and has **12 columns and 6 rows**, 72 modules, all gaps 24. A block takes whole modules, and the blocks of a page fill all 72:
 
@@ -63,28 +55,42 @@ Every PDF is built on one grid, from the template in `<skill>/assets/pdf`. Never
 - Every block starts and ends on a 24 px line.
 - Every baseline, row, icon square and frame inside a block sits on a 4 px line, so texts in neighbouring blocks stand on common lines.
 - Every line height is a multiple of 4. A line of code is exactly one beat.
-- `rhythm.js` moves each text the last pixel or two onto its line, whatever font the project has. Do not correct positions by hand.
+- Each text is moved the last pixel or two onto its line, whatever font the project has.
 
 **Distances** inside a block: 8 px in a pair, 16 px in a group, 24 px to the edge of a panel.
 
 **Type**, size/line height, nothing in between: 104/104 cover, 56/60 chapter, 40/48 title and numbers, 24/32 heading, 20/28 text, 17/24 captions, 16/24 code.
 
-**Choose the block by what the page says**, not by what is quickest:
+**Ready pages** come first. The topics that every PDF has are arranged once and for all in `<skill>/scripts/pdf/patterns.mjs`. You give the content, and the blocks, sizes, icons and headings are set:
+
+| Topic | Ready page |
+|---|---|
+| What the colours and marks mean | `legend` |
+| Words with one meaning | `glossary` |
+| How big it is | `size` |
+| Where to start reading | `firstFiles` |
+| One endpoint | `request` |
+| Who changes which table | `operations` |
+| What it survives, where a person must help | `whatIf` |
+| One failure in time | `failure` |
+| From a complaint to the repair | `complaints` |
+| A method with notes | `walkthrough` |
+| What to repair first | `priorities` |
+| The assessment and the questions of a chapter | `assessment`, `questions` |
+
+The strict check asks for each of them. If the module has no such topic, or another page explains it better, say why in `ownDesign` of `project.json`.
+
+**All other pages are free**: the story, the maps, the scenarios, the decisions. Build them from blocks and look for the best picture of that one idea. **Choose the block by what the page says**, not by what is quickest:
 
 | The page says | Blocks | Columns × rows |
 |---|---|---|
 | Who talks to whom | `map`, `note` | 12×5, 12×1 |
 | In what order | `sequence`, two `tile` | 8×6, 4×3 each |
-| What happens over time, a failure | `steps`, three `tile` | 12×3, 4×3 each |
-| Terms, limits, patterns, files | six `tile`; five are 4×3 three times and 6×3 twice | 4×3 each |
+| What happens over time | `steps`, three `tile` | 12×3, 4×3 each |
+| Limits, patterns | six `tile`; five are 4×3 three times and 6×3 twice | 4×3 each |
 | Before and after, safe and not safe | two `panel` with a `list`, `note` | 6×5 each, 12×1 |
-| How big it is | three or four `stat`, `bars` | 4×2 or 3×2 each, 12×4 |
-| Who does what to what | `matrix`, `key` | 12×5, 12×1 |
-| What a method does | `code`, `notes`, two wide `tile` | 8×4, 4×4, 6×2 each |
-| One endpoint | `endpoint`, two `code`, `panel` | 12×1, 6×2 and 6×3, 6×5 |
 | What the user sees | `shot`, `panel`, `note` | 8×5, 4×5, 12×1 |
-| What is good and what is not | six `judge` | 4×3 each |
-| Questions to the reader | three `ask` | 12×2 each |
+| How the classes depend on each other | `drawing`, `note` | 12×5, 12×1 |
 | Facts the reader compares by column | `table` | 12×6 |
 
 Other combinations are fine as long as they fill the grid.
@@ -95,12 +101,12 @@ Other combinations are fine as long as they fill the grid.
 - Blocks with the same meaning have the same size. No panels inside panels, no small labels above titles.
 - **Too much text? Split the page, do not drop facts** and do not shrink the type. Too little? Take fewer rows and add the block the page lacks: an example, a number, a consequence.
 
-The template checks all of this and names the page and the block that break a rule. `npm run grid` prints the columns, the 24 px beat and the 4 px lines over the pages; look at it once after changing the font.
+The check names the page and the block that break a rule. The options of every block are described above its function in `<skill>/scripts/pdf/kit.mjs`; read them before writing the first page.
 
 ## Diagrams
 
 - For the order of actions between systems use a sequence diagram: time runs down, each system has its own vertical line.
-- In the PDF use `map` and `sequence` from the template: their blocks stand on the page grid. For another type of diagram, draw an SVG of the size of its block and mark it with `data-visual`.
+- In the PDF use `map` and `sequence`: their blocks stand on the page grid. For another type of diagram, draw an SVG with the `viewBox` of its block and show it with `drawing`.
 - Up to 9 blocks and 12 arrows. Beyond that, split into an overview and a detail diagram.
 - Arrows are straight or right-angled, each with its own point on the block's edge. The label sits beside the line, not on it. Lines do not pass behind blocks.
 - Calls are solid lines, responses and events are dashed. Only the main result gets a bright colour.
@@ -112,6 +118,7 @@ The template checks all of this and names the page and the block that break a ru
 - A block shows the file name, the language and line numbers. Important lines have a background and a number, and the note with the same number stands beside them.
 - Keep the project's indentation and mark omissions with an ellipsis.
 - One method per page, up to 20 lines and 5 notes. A note is a short heading and one or two sentences, level with its line. If notes push each other away from their lines, make them shorter.
+- Lines that fit, by rows of the block: 4 in 2, 8 in 3, 12 in 4, 16 in 5, 20 in 6.
 
 ## Endpoints
 

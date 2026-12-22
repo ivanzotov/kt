@@ -6,6 +6,8 @@
 
     uv run finish_pdf.py printed.pdf info.json result.pdf
 
+kt.mjs runs it as the last step of a build.
+
 info.json, with pages counted from 1:
 
     {
@@ -86,6 +88,16 @@ def fonts_not_embedded(page):
             yield str(font.get('/BaseFont'))
 
 
+def fonts_of(page):
+    for font in (page.get('/Resources', {}).get('/Font') or {}).values():
+        font = font.get_object()
+        part = font['/DescendantFonts'][0].get_object() if '/DescendantFonts' in font else font
+        name = part.get('/BaseFont') or (font.get('/FontDescriptor') or {}).get('/FontName') or font.get('/Name') or ''
+        if hasattr(name, 'get_object'):
+            name = name.get_object()
+        yield re.sub(r'^/?([A-Z]{6}\+)?', '', str(name))
+
+
 def check(target, info):
     reader = PdfReader(target)
     total = len(reader.pages)
@@ -93,6 +105,9 @@ def check(target, info):
     entries = list(flat(info['outline']))
     found, links, web = [], {}, 0
     squeeze = lambda text: re.sub(r'[\W_]+', '', text).lower()
+
+    known = [squeeze(re.sub(r'\bvariable\b', '', f, flags=re.I)) for f in info.get('fonts', [])]
+    strange = {}
 
     for number, page in enumerate(reader.pages, 1):
         marks = [a.get_object() for a in page.get('/Annots') or []]
@@ -111,9 +126,15 @@ def check(target, info):
         if not page.extract_text().strip():
             found.append(f'page {number}: no text, so it cannot be searched or copied')
         found += [f'page {number}: font {f} is not embedded' for f in set(fonts_not_embedded(page))]
+        for name in set(fonts_of(page)):
+            if name and not any(squeeze(name).startswith(f) for f in known):
+                strange.setdefault(name, []).append(str(number))
         if number > max(info['contents']) and not set(links[number]) & set(info['contents']):
             found.append(f'page {number}: no link back to the contents')
 
+    # A letter the project's font lacks is drawn with whatever font the computer has.
+    if known:
+        found += [f'pages {", ".join(on)}: some characters are drawn with {name}, not with a font of theme.css' for name, on in strange.items()]
     listed = {g for n in info['contents'] for g in links[n]}
     for item in entries:
         title, number = item['title'], item['page']
@@ -122,7 +143,7 @@ def check(target, info):
             continue
         if squeeze(re.sub(r'^\d+\. ', '', title)) not in squeeze(reader.pages[number - 1].extract_text()):
             found.append(f'bookmark "{title}": page {number} has no such title')
-        if number not in info['contents'] and number not in listed:
+        if number not in info['contents'] + info.get('continued', []) and number not in listed:
             found.append(f'"{title}": the contents have no link to page {number}')
     marked = {item['page'] for item in entries}
     found += [f'page {n}: no bookmark' for n in range(2, total + 1) if n not in marked and n not in info['contents']]

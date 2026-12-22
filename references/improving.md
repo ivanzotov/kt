@@ -1,0 +1,32 @@
+# Improving the skill
+
+Read this only when the user asks to make the skill itself better, or says that something in a PDF should always look different. While making a PDF, never change the skill.
+
+## Where a remark goes
+
+| The remark | Where it goes |
+|---|---|
+| Is about this one text or project | Only into the work folder |
+| A usual topic should look different in every PDF | The ready page in `scripts/pdf/patterns.mjs` |
+| A tile, a table or an arrow should look different everywhere | The block in `scripts/pdf/kit.mjs` or `scripts/pdf/layout.css` |
+| An icon is wrong, or one is missing in every project | `scripts/pdf/icons.json`: one meaning, one icon |
+| A mistake got through that a script could have seen | A check in `rules.mjs`, `facts.mjs` or `audit.js`, and a planted mistake in `.github/scripts/test_pdf.mjs` |
+| A mistake got through that only a person can see | One line under "What no script can see" in [pdf.md](pdf.md#check) |
+
+A page of the project's own design that came out better than the ready one is the best source: move its arrangement into `patterns.mjs` and leave its content behind. A page that was needed in two projects deserves a ready page; one project is not enough.
+
+## Steps
+
+1. Keep a good PDF from before the change, `old.pdf`, and its work folder.
+2. Change one thing.
+3. See what it did to the whole PDF:
+   ```bash
+   node <skill>/scripts/pdf/kt.mjs compare old.pdf <work folder>
+   ```
+   It lists the pages that look different and puts before and after side by side in `out/compare`. Look at every pair. A page that changed without a reason is a mistake.
+4. Show the user the pairs that matter. Keep the change only if they like it better.
+5. Run the checks from [AGENTS.md](../AGENTS.md), raise the version and describe the change in the changelog.
+
+Never weaken a check to let a new design through. If the design is right and the check is wrong, change both and say so.
+
+No project data goes into the skill: no names, texts, colours or pictures. The sample is the made-up book shop.

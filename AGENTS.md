@@ -6,16 +6,18 @@ This repository is one agent skill. The root is the skill folder: whoever instal
 |---|---|
 | `SKILL.md` | The entry point. Loaded whenever the skill runs, so only what both formats need |
 | `references/` | Read only for the format that was asked for |
-| `scripts/` | Scripts the agent runs from the skill folder |
-| `assets/pdf/` | The PDF template: grid, vertical rhythm, blocks, check and a sample, copied into every new PDF |
+| `scripts/pdf/` | The PDF engine, run from the skill folder and never copied: `kt.mjs` the commands, `kit.mjs` the blocks, `patterns.mjs` the ready pages, `icons.json` the icons, `facts.mjs` code, numbers and proofs, `rules.mjs` text and completeness, `audit.js` layout, `finish_pdf.py` navigation |
+| `assets/pdf/` | What `kt.mjs new` copies into a work folder: sample pages, colours, words, pictures |
 | `assets/video/` | The Remotion template, copied into every new video |
 | `.claude-plugin/` | The plugin manifest and the marketplace entry |
-| `.github/` | Checks and the pictures for the README. The skill never reads it |
+| `.github/` | Checks, the sample book shop the PDF describes, and the pictures for the README. The skill never reads it |
 
 ## Rules
 
-- **No project data.** The repository is public. No names, code, colours or retold designs from real projects. Examples come from the made-up book shop in `assets/video/script.md`.
+- **No project data.** The repository is public. No names, code, colours or retold designs from real projects. Examples come from the made-up book shop in `.github/sample/shop` and `assets/video/script.md`.
+- **Changing the look?** Follow [references/improving.md](references/improving.md): compare a whole PDF before and after.
 - **Style belongs to the project** the skill runs in. The templates keep placeholder values, and only in `assets/pdf/theme.css` and `assets/video/src/theme.ts`.
+- **A rule that a script can check gets a check**, and `test_pdf.mjs` gets a planted mistake that proves the check works.
 - **One rule, one place.** What both formats need goes to `SKILL.md`; the rest goes to one file in `references/`.
 - **Version.** Keep it equal in `.claude-plugin/plugin.json` and at the top of `CHANGELOG.md`. Raise it when the behaviour changes: installed plugins update only on a new version.
 
@@ -26,12 +28,15 @@ python3 .github/scripts/check.py
 claude plugin validate .
 ```
 
-After a change in a template, also build its sample in a copy, never in place:
+After a change in the PDF engine or its sample, plant every mistake and build the sample:
 
 ```bash
-cp -R assets/pdf /tmp/kt-pdf && cd /tmp/kt-pdf
-npm ci && npm run build
+sh .github/scripts/sample.sh /tmp/kt-pdf
+node .github/scripts/test_pdf.mjs /tmp/kt-pdf/pdf
+node scripts/pdf/kt.mjs sample /tmp/kt-pdf/pdf
 ```
+
+After a change in the video template, build its sample in a copy, never in place:
 
 ```bash
 cp -R assets/video /tmp/kt-sample && cd /tmp/kt-sample

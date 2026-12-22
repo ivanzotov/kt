@@ -30,9 +30,27 @@ document.fonts.ready.then(() => {
     const at = box(page)
     page.querySelectorAll('*').forEach((e) => {
       const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim())
-      if (!own || e.closest('svg')) return
+      if (!own || e.closest('svg, .stamp')) return
       const size = parseFloat(getComputedStyle(e).fontSize)
       if (size < 16.9 && !e.closest('code, .code, .dot') || size < 15) say(`text of ${size}px: "${words(e)}"`)
+    })
+    // Names break only between their words.
+    page.querySelectorAll('code').forEach((e) => {
+      if (e.closest('pre')) return
+      for (const part of e.childNodes) {
+        if (part.nodeType !== 3 || /\s/.test(part.data)) continue
+        const range = document.createRange(); range.selectNode(part)
+        if (new Set([...range.getClientRects()].map((b) => round(b.top))).size > 1) say(`the name is torn in the middle: "${e.textContent}". Give it a wider block or say it in words`)
+      }
+    })
+    page.querySelectorAll('.drawing svg').forEach((svg) => {
+      const f = box(svg), v = svg.viewBox.baseVal
+      if (!v.width || Math.abs(v.width - f.width) > 1 || Math.abs(v.height - f.height) > 1) say(`the drawing must have the viewBox 0 0 ${round(f.width)} ${round(f.height)}`)
+      svg.querySelectorAll('text').forEach((t) => {
+        if (parseFloat(getComputedStyle(t).fontSize) < 16.9) say(`text of ${getComputedStyle(t).fontSize} in a drawing: "${words(t)}"`)
+        const b = box(t)
+        if (b.left < f.left - 1 || b.right > f.right + 1 || b.top < f.top - 1 || b.bottom > f.bottom + 1) say(`text runs out of the drawing: "${words(t)}"`)
+      })
     })
     // The rhythm: line heights and boxes on 4, baselines on 4, blocks on 24.
     const lost = (y, step = LINE) => Math.abs(off(y - at.top, step)) > .3
@@ -70,7 +88,7 @@ document.fonts.ready.then(() => {
       if (v.width && (a.x < v.x - 1 || a.y < v.y - 1 || a.x + a.width > v.x + v.width + 1 || a.y + a.height > v.y + v.height + 1)) say('the illustration is cut off at its edge')
       return
     }
-    const listed = page.matches('.contents, .index')
+    const listed = page.matches('.contents, .index'), answers = page.dataset.kind === 'answers'
     const body = page.querySelector('.body')
     const area = box(body)
     let taken = 0
@@ -117,6 +135,23 @@ document.fonts.ready.then(() => {
         if (!iw) return say(`no picture ${img.getAttribute('src')}`)
         const scale = Math.min(f.width / iw, f.height / ih)
         if (iw * scale < f.width * .9 || ih * scale < f.height * .9) say(`the screenshot leaves empty edges: crop it to ${(f.width / f.height).toFixed(2)} (width to height), now ${(iw / ih).toFixed(2)}`)
+        // An edge of the crop that crosses text or a button has many jumps of brightness along it.
+        const canvas = document.createElement('canvas'), pen = canvas.getContext('2d', {willReadFrequently: true})
+        canvas.width = img.naturalWidth; canvas.height = img.naturalHeight
+        pen.drawImage(img, 0, 0)
+        const jumps = (level, flat) => {
+          const [a, z] = flat ? [x, x + w].map((v) => round(v / 100 * canvas.width)) : [y, y + h].map((v) => round(v / 100 * canvas.height))
+          const {data} = flat ? pen.getImageData(a, level, z - a, 1) : pen.getImageData(level, a, 1, z - a)
+          let count = 0
+          for (let i = 4; i < data.length; i += 4) if (Math.abs(data[i] + data[i + 1] + data[i + 2] - data[i - 4] - data[i - 3] - data[i - 2]) > 90) count++
+          return count
+        }
+        for (const [name, part, flat] of [['upper', y, true], ['lower', y + h, true], ['left', x, false], ['right', x + w, false]]) {
+          const size = flat ? canvas.height : canvas.width, at = Math.min(size - 1, round(part / 100 * size))
+          if (part < .5 || part > 99.5 || jumps(at, flat) <= 6) continue
+          const clean = (step) => { for (let q = at; q > 0 && q < size; q += step) if (jumps(q, flat) <= 6 && jumps(Math.max(0, Math.min(size - 1, q + 4 * step)), flat) <= 6) return `${((q + 2 * step) / size * 100).toFixed(1)}%`; return null }
+          say(`the ${name} edge of the screenshot cuts through text at ${part.toFixed(1)}%. Clean edges: ${[clean(-1), clean(1)].filter(Boolean).join(' or ')}`)
+        }
         if (iw / f.width > 2.8) say('the screenshot is too small to read: crop it to the part that matters')
       })
       const labels = [...block.querySelectorAll('.on')], boxes = [...block.querySelectorAll('.node, .who')]
@@ -142,7 +177,7 @@ document.fonts.ready.then(() => {
     const letters = [...body.querySelectorAll('.block')].filter((b) => !b.querySelector('.code')).reduce((n, b) => n + b.textContent.trim().length, 0)
     if (!visual && icons < 3) say(`text only: ${icons} icons and no picture. Use tiles, steps, a map or a screenshot`)
     if (letters > 1100) say(`${letters} characters are too much for one page: split it`)
-    stats.push({n: i + 1, kind: page.dataset.kind, visual, table: !!page.querySelector('.sheet:not(.matrix)')})
+    if (!answers) stats.push({n: i + 1, kind: page.dataset.kind, visual, table: !!page.querySelector('.sheet:not(.matrix)')})
   })
 
   stats.forEach((s, i) => {
