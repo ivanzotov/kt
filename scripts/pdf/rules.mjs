@@ -8,14 +8,19 @@ const same = (a, b) => fs.existsSync(a) && fs.existsSync(b) && fs.readFileSync(a
 
 export function checkSettings({project, say, template, work}) {
   const model = JSON.parse(fs.readFileSync(path.join(template, 'project.json'), 'utf8'))
-  const optional = ['web', 'keywords', 'numbers', 'notInCode', 'notInIndex', 'leaveOut', 'facts', 'icons', 'ownDesign']
+  const optional = ['web', 'keywords', 'numbers', 'notInCode', 'notInIndex', 'leaveOut', 'facts', 'icons', 'ownDesign', 'indirect']
   for (const k of Object.keys(project)) if (!(k in model) && !optional.includes(k)) say('settings', `project.json: there is no setting "${k}". Close: ${nearest(k, [...Object.keys(model), ...optional])}`)
   for (const k of Object.keys(model)) if (!optional.includes(k) && (project[k] === undefined || project[k] === '')) say('settings', `project.json: "${k}" is missing`)
   for (const k of Object.keys(model.words)) if (!project.words?.[k]) say('settings', `project.json: words.${k} is missing`)
   if (!Array.isArray(project.scope) || !project.scope.length) say('settings', 'project.json: scope is a list of folders or files the PDF explains')
-  for (const k of ['notInCode', 'numbers', 'leaveOut', 'icons', 'ownDesign']) for (const [name, why] of Object.entries(project[k] ?? {})) if (typeof why !== 'string' || why.trim().length < 8) say('settings', `project.json: ${k}["${name}"] needs a reason in words`)
+  for (const k of ['notInCode', 'numbers', 'leaveOut', 'icons', 'ownDesign', 'indirect']) for (const [name, why] of Object.entries(project[k] ?? {})) if (typeof why !== 'string' || why.trim().length < 8) say('settings', `project.json: ${k}["${name}"] needs a reason in words`)
   for (const k of Object.keys(project.icons ?? {})) if (k in ICONS) say('settings', `project.json: the icon "${k}" is in the set already and means "${ICONS[k]}". Remove it from icons`)
   for (const k of Object.keys(project.ownDesign ?? {})) if (!EXPECTED.includes(k)) say('settings', `project.json: ownDesign["${k}"]: there is no such ready page. Close: ${nearest(k, EXPECTED)}`)
+  for (const [word, x] of Object.entries(project.terms ?? {})) {
+    for (const k of Object.keys(x ?? {})) if (!['instead', 'known'].includes(k)) say('settings', `project.json: terms["${word}"] has "${k}". Use instead: [other names not to write] and known: "why the reader understands it before it is explained"`)
+    if (!Array.isArray(x?.instead)) say('settings', `project.json: terms["${word}"] needs instead: the other names of this thing, which the PDF must not use. [] if there are none`)
+    if (x?.known !== undefined && String(x.known).trim().length < 8) say('settings', `project.json: terms["${word}"].known needs a reason in words`)
+  }
   const parts = Object.entries(project.parts ?? {})
   if (!parts.length) say('settings', 'project.json: parts gives every part of the module its icon and tone: {"Payments": {"icon": "credit-card", "tone": "a"}}')
   for (const [name, x] of parts) {
@@ -40,8 +45,22 @@ const light = (c) => c.map((v) => v / 255).map((v) => v <= .04045 ? v / 12.92 : 
 const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + .05) / (y + .05) }
 const mix = (a, b, part) => a.map((v, i) => v * part + b[i] * (1 - part))
 
+// How the eye without one kind of colour cell sees a colour (Machado, Oliveira and Fernandes, 2009), and the distance in OKLab.
+const SIGHT = {
+  'to everybody': [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+  'to people with red blindness': [[.152286, 1.052583, -.204868], [.114503, .786281, .099216], [-.003882, -.048116, 1.051998]],
+  'to people with green blindness': [[.367322, .860646, -.227968], [.280085, .672501, .047413], [-.01182, .04294, .968881]],
+}
+const lab = (c, m) => {
+  const linear = c.map((v) => v / 255).map((v) => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+  const [r, g, b] = m.map((row) => Math.max(0, row.reduce((s, x, i) => s + x * linear[i], 0)))
+  const [l, a, s] = [.4122214708 * r + .5363325363 * g + .0514459929 * b, .2119034982 * r + .6806995451 * g + .1073969566 * b, .0883024619 * r + .2817188376 * g + .6299787005 * b].map(Math.cbrt)
+  return [.2104542553 * l + .793617785 * a - .0040720468 * s, 1.9779984951 * l - 2.428592205 * a + .4505937099 * s, .0259040371 * l + .7827717662 * a - .808675766 * s]
+}
+export const apart = (a, b, m) => Math.hypot(...lab(a, m).map((v, i) => v - lab(b, m)[i]))
+
 /** theme.css may only import fonts and set the known variables. Returns the two font families. */
-export function checkTheme({work, say, template, mode, untouched}) {
+export function checkTheme({work, project, say, template, mode, untouched}) {
   const read = (folder) => fs.readFileSync(path.join(folder, 'theme.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
   const css = read(work), values = (text) => Object.fromEntries([...text.matchAll(/--([\w-]+)\s*:\s*([^;}]+)/g)].map((m) => [m[1], m[2].trim()]))
   const model = values(read(template)), mine = values(css)
@@ -63,6 +82,15 @@ export function checkTheme({work, say, template, mode, untouched}) {
     need(color(k), mix(color(k), color('panel'), .1), k, 'its own tint')
     need(color('panel'), color(k), 'panel', `--${k}`)
   }
+  // Arrows and icons stand on the page itself, and the parts must differ for people who see colours differently.
+  for (const k of TONES) if (color(k) && color('page') && contrast(color(k), color('page')) < 3) say('contrast', `theme.css: arrows in --${k} on --page have contrast ${contrast(color(k), color('page')).toFixed(1)}, at least 3 is needed`)
+  const tones = [...new Set(Object.values(project.parts ?? {}).map((x) => x.tone))].filter(color)
+  tones.forEach((a, i) => tones.slice(i + 1).forEach((b) => {
+    for (const [name, matrix] of Object.entries(SIGHT)) {
+      const far = apart(color(a), color(b), matrix)
+      if (far < .045) say('access', `theme.css: the parts --${a} and --${b} look the same ${name} (difference ${far.toFixed(3)}, at least 0.045 is needed). Make one lighter or darker`)
+    }
+  }))
   for (const k of Object.keys(model).filter((x) => /^code-(?!page)/.test(x))) if (color('code-page') && color('accent') && color('panel')) {
     need(color(k), color('code-page'), k, '--code-page')
     need(color(k), mix(color('accent'), color('panel'), .1), k, 'a marked line')
@@ -75,6 +103,8 @@ export function checkTheme({work, say, template, mode, untouched}) {
 const SECRETS = [[/AKIA[0-9A-Z]{16}/, 'an AWS key'], [/-----BEGIN [A-Z ]*PRIVATE KEY/, 'a private key'], [/\bgh[pousr]_\w{30,}|\bgithub_pat_\w{30,}/, 'a GitHub token'], [/\b[sr]k_(live|test)_\w{10,}|\bsk-[\w-]{20,}/, 'an API key'], [/\bxox[abposr]-[\w-]{10,}/, 'a Slack token'], [/\beyJ[\w-]{10,}\.[\w-]{10,}\./, 'a login token'], [/\bAIza[\w-]{30,}/, 'a Google key'], [/:\/\/[^\s:/@]+:[^\s@/$]{3,}@/, 'a password in an address'], [/\b(password|passwd|secret|token|api_?key)["']?\s*[:=]\s*["'][^"'$\s{<]{8,}["']/i, 'a password or a key']]
 const HTTP = new Set([200, 201, 202, 204, 301, 302, 303, 304, 307, 308, 400, 401, 402, 403, 404, 405, 409, 410, 412, 413, 415, 422, 423, 429, 500, 501, 502, 503, 504])
 const ALPHABET = {ru: /\p{Script=Cyrillic}/u, uk: /\p{Script=Cyrillic}/u, bg: /\p{Script=Cyrillic}/u, sr: /\p{Script=Cyrillic}/u, el: /\p{Script=Greek}/u, he: /\p{Script=Hebrew}/u, ar: /\p{Script=Arabic}/u, ja: /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u, zh: /\p{Script=Han}/u, ko: /\p{Script=Hangul}/u}
+const WORDING = JSON.parse(fs.readFileSync(new URL('./wording.json', import.meta.url), 'utf8'))
+const LONGEST = 20
 const strip = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
 
 export function checkTexts({page, project, source, lines, say}) {
@@ -95,6 +125,16 @@ export function checkTexts({page, project, source, lines, say}) {
     // What a screen says is quoted as it is.
     const own = open.replace(/«[^»]*»|"[^"]*"/g, '')
     if (letters && own.replace(/[^\p{L}]/gu, '').length > 24 && !letters.test(own)) say('language', `not in the language of the PDF: "${open.slice(0, 50)}"`)
+    // Long sentences and officialese.
+    for (const [bad, better] of Object.entries(WORDING[project.language?.slice(0, 2)] ?? {})) {
+      const hit = own.match(new RegExp(`(?<!\\p{L})(?:${bad})(?!\\p{L})`, 'iu'))
+      if (hit) say('wording', `"${hit[0]}": ${better}. In: "${text.slice(0, 50)}"`)
+    }
+    const spoken = text.replace(/`[^`]*`/g, 'X').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*/g, '')
+    for (const sentence of spoken.split(/(?<=[.!?…]["»”)]*)\s+(?=["«“(]*[\p{Lu}\d])|(?<=\p{L}{3}[.!?…])\s+/u)) {
+      const length = sentence.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length
+      if (length > LONGEST) say('wording', `a sentence of ${length} words, at most ${LONGEST}. Make two of it: "${sentence.slice(0, 60)}"`)
+    }
     // A number typed by hand must be small, a time, an HTTP code, a number from the code or explained in project.json.
     const typed = raw.replace(page.id?.startsWith('answers') ? /^\d+\.\d+ / : /^$/, '').replace(/`[^`]*`|\{[\w-]+\}|\]\([^)]*\)|https?:\S+/g, ' ').replace(/\d{1,2}:\d{2}(:\d{2})?/g, ' ')
     for (const [n] of typed.matchAll(/(?<![\p{L}\d.,#-])\d+(?:[.,]\d+)?(?![\d\p{L}])/gu)) {
@@ -102,6 +142,31 @@ export function checkTexts({page, project, source, lines, say}) {
       if (value <= 12 && Number.isInteger(value) || HTTP.has(value) || n in (project.numbers ?? {}) || source.numbers.has(n.replace(',', '.')) || lines.has(n) || from.has(n)) continue
       from.add(n)
       say('counted', `the number ${n} is typed by hand and is not in the code. Count it with a fact, or explain in numbers of project.json where it comes from`)
+    }
+  }
+}
+
+/** One thing has one name, and a word is explained before it is used. */
+export function checkTerms({pages, project, say, plain}) {
+  // Endings change, so the search is for the beginning of every word.
+  const stem = (w) => /\p{Script=Cyrillic}/u.test(w) ? (w.length > 3 ? w.slice(0, w.length > 5 ? -2 : -1) : w) + '\\p{L}{0,4}' : w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "(?:s|es|'s)?"
+  const search = (name) => new RegExp(`(?<![\\p{L}\\d_-])${name.trim().split(/\s+/).map(stem).join('\\s+')}(?![\\p{L}\\d_-])`, 'iu')
+  const spoken = (t) => t.text.replace(/`[^`]*`|«[^»]*»|"[^"]*"|\]\([^)]*\)/g, ' ')
+  const terms = project.terms ?? {}, where = {}
+  for (const p of pages) for (const word of p.explains ?? []) {
+    if (!(word in terms)) say('terms', `page ${p.number} (${plain(p.title)}): explains "${word}", so add it to terms in project.json: {"${word}": {"instead": ["other names of the same thing"]}}`)
+    where[word] ??= p
+  }
+  for (const [word, {instead = [], known}] of Object.entries(terms)) {
+    const home = where[word]
+    if (!home) { say('terms', `project.json: terms["${word}"]: no page explains it. Put it into the glossary, or name it in explains of its page`); continue }
+    const early = pages.find((p) => p.number < home.number && p.texts?.some((t) => search(word).test(spoken(t))))
+    if (early && !known) say('terms', `page ${early.number} (${plain(early.title)}): "${word}" is used, but only page ${home.number} explains it. Say it in other words, explain it here (explains: ['${word}']), or give the reason in known of terms`)
+    if (!early && known) say('terms', `project.json: terms["${word}"].known is not needed, no page uses the word before page ${home.number}`)
+    for (const other of instead) for (const p of pages) {
+      if (p.explains?.includes(word) || p === home) continue
+      const t = p.texts?.find((x) => search(other).test(spoken(x)))
+      if (t) say('terms', `page ${p.number} (${plain(p.title)}): "${other}" is called "${word}" in this PDF: "${t.text.slice(0, 50)}"`)
     }
   }
 }

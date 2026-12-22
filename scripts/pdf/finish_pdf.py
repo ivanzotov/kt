@@ -98,6 +98,35 @@ def fonts_of(page):
         yield re.sub(r'^/?([A-Z]{6}\+)?', '', str(name))
 
 
+def untold(reader, told):
+    """Pictures without words and headings that skip a level, as a screen reader meets them."""
+    pages = {p.indirect_reference.idnum: n for n, p in enumerate(reader.pages, 1)}
+    level = 0
+    stack = [(reader.trailer['/Root']['/StructTreeRoot'], None)]
+    while stack:
+        node, on = stack.pop()
+        node = node.get_object()
+        if isinstance(node, list):
+            stack += [(k, on) for k in reversed(node)]
+            continue
+        if not hasattr(node, 'get'):
+            continue
+        if '/Pg' in node:
+            on = pages.get(node.raw_get('/Pg').idnum, on)
+        kind = str(node.get('/S', ''))
+        if kind == '/Figure' and not str(node.get('/Alt', '')).strip():
+            yield f'page {on}: a picture has no words for people who cannot see it'
+        elif kind == '/Figure':
+            told.append(on)
+        if re.fullmatch('/H[1-6]', kind):
+            now = int(kind[2])
+            if now > level + 1:
+                yield f'page {on}: a heading of level {now} comes after level {level}'
+            level = now
+        if '/K' in node and kind != '/Figure':
+            stack.append((node['/K'], on))
+
+
 def check(target, info):
     reader = PdfReader(target)
     total = len(reader.pages)
@@ -149,6 +178,11 @@ def check(target, info):
     found += [f'page {n}: no bookmark' for n in range(2, total + 1) if n not in marked and n not in info['contents']]
     if '/StructTreeRoot' not in reader.trailer['/Root']:
         found.append('no tags for screen readers: print with tagged PDF switched on')
+    else:
+        told = []
+        found += untold(reader, told)
+        if len(told) < info.get('pictures', 0):
+            found.append(f'{info["pictures"]} pictures have words, only {len(told)} of them reached the PDF')
 
     for problem in found:
         print(problem)

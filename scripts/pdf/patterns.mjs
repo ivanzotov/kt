@@ -7,7 +7,7 @@ export const EXPECTED = ['legend', 'glossary', 'size', 'firstFiles', 'assessment
 
 const NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'].map((n) => 'number-circle-' + n)
 
-export function makePatterns({blocks, words, project, take, count, problem, pages}) {
+export function makePatterns({blocks, words, project, take, count, problem, pages, claims}) {
   const {page, tile, list, panel, note, table, matrix, key, stat, bars, steps, code, example, notes, endpoint, judge, ask} = blocks
   const parts = project.parts ?? {}
   const remark = (n) => n ? [[12, 1, note(...[].concat(n))]] : []
@@ -16,7 +16,7 @@ export function makePatterns({blocks, words, project, take, count, problem, page
   const ready = (name, needed, optional, build) => (title, options, data) => {
     const d = Array.isArray(needed) ? take(name, data, needed, optional) : data
     page(title, options ?? {}, ...build(d))
-    pages.at(-1).pattern = name
+    Object.assign(pages.at(-1), {pattern: name}, name === 'glossary' && {explains: (d.words ?? []).map((w) => w[1])})
   }
 
   return {
@@ -49,7 +49,7 @@ export function makePatterns({blocks, words, project, take, count, problem, page
       }), ...remark(d.note)]
     }),
 
-    /** Six findings, each {grade, title, text, todo, from, proof} */
+    /** Six findings, each {grade, title, text, todo, from, proof, at} */
     assessment: ready('assessment', null, [], (d) => count('assessment', d, 6, 6, 'findings').map((x) => [4, 3, judge(x)])),
     /** Three questions, each {icon, question, hint, answer: [short, why]} */
     questions: ready('questions', null, [], (d) => count('questions', d, 3, 3, 'questions').map((x) => [12, 2, ask(x)])),
@@ -61,8 +61,10 @@ export function makePatterns({blocks, words, project, take, count, problem, page
       [6, 5, panel({icon: 'warning-circle', tone: 'warn', title: words.errors}, rows('request errors', d.errors, 3, 4, 'warn'))],
       [6, 3, example({title: d.status, lang: 'json', text: d.answer})]]),
 
-    /** Who changes what. head: ['Action', 'table', ...], rows: [[[icon, text, tone], 'write', '', 'read', 'remove', 'call'], ...]. The key appears by itself. */
-    operations: ready('operations', ['head', 'rows'], ['first'], (d) => {
+    /** Who changes what. head: ['Action', 'table', ...], rows: [[[icon, text, tone], 'write', '', 'read', 'remove', 'call'], ...]. The key appears by itself.
+        code: for every row the place of its queries, 'File.java#method' or a list. The marks are compared with it. */
+    operations: ready('operations', ['head', 'rows', 'code'], ['first'], (d) => {
+      claims.operations(d)
       const all = {write: ['pencil-simple', 'accent', words.writes], read: ['eye', 'none', words.reads], remove: ['trash', 'bad', words.removes], call: ['paper-plane-tilt', 'warn', words.calls]}
       const marks = Object.fromEntries(Object.entries(all).filter(([name]) => (d.rows ?? []).some((r) => r.slice(1).includes(name))))
       return [[12, 5, matrix(d.head, d.rows, marks, d.first)], [12, 1, key(marks)]]

@@ -12,6 +12,12 @@
     "Website": {"icon": "browser", "tone": "c"},
     "Letters": {"icon": "envelope-simple", "tone": "d"}
   },
+  "terms": {
+    "Cart": {"instead": ["basket"], "known": "an ordinary word of every shop"},
+    "Order": {"instead": ["purchase"], "known": "an ordinary word of every shop"},
+    "Payment": {"instead": ["transaction"], "known": "an ordinary word of every shop"},
+    "Refund": {"instead": ["reimbursement"]}
+  },
   "icons": {"books": "a book, the thing the shop sells", "bookmark-simple": "a book set aside", "phone": "a call to support"},
   "facts": {
     "files": "find src -type f | wc -l",

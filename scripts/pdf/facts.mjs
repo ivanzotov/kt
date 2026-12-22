@@ -12,7 +12,7 @@ const IDENT = /[A-Za-z_$][\w$]*/g
 
 export function readSource({work, project, problem}) {
   const repo = repoFolder(work, project)
-  const source = {facts: {}, proofs: {}, files: [], commit: '', asOf: '', read: () => null, checkExample() {}, checkName() {}, checkText() {}, words: new Set(), scope: [], numbers: new Set()}
+  const source = {facts: {}, proofs: {}, files: [], commit: '', asOf: '', read: () => null, text: () => null, checkExample() {}, checkName() {}, checkText() {}, words: new Set(), scope: [], numbers: new Set()}
   try {
     source.commit = git(repo, 'rev-parse', 'HEAD')
   } catch {
@@ -32,7 +32,7 @@ export function readSource({work, project, problem}) {
     fs.writeFileSync(path.join(copy, '.done'), '')
   }
   const walk = (folder) => fs.readdirSync(folder, {withFileTypes: true}).flatMap((e) => e.isDirectory() ? walk(path.join(folder, e.name)) : e.isFile() && e.name !== '.done' ? [path.join(folder, e.name)] : [])
-  const texts = []
+  const texts = [], byFile = {}
   for (const full of walk(copy)) {
     const file = path.relative(copy, full).split(path.sep).join('/')
     source.files.push(file)
@@ -41,8 +41,10 @@ export function readSource({work, project, problem}) {
     const text = fs.readFileSync(full, 'utf8')
     if (text.includes('\0')) continue
     texts.push(text)
+    byFile[file] = text
     for (const w of text.match(IDENT) ?? []) source.words.add(w)
   }
+  source.text = (file) => byFile[file] ?? null
   const has = (part) => texts.some((t) => t.includes(part))
   source.read = (file) => source.files.includes(file) ? fs.readFileSync(path.join(copy, file), 'utf8').split('\n') : null
 

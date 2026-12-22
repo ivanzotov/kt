@@ -15,7 +15,7 @@ import path from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import {repoFolder, prove, readSource} from './facts.mjs'
 import {esc, makeKit} from './kit.mjs'
-import {checkComplete, checkSettings, checkTexts, checkTheme} from './rules.mjs'
+import {checkComplete, checkSettings, checkTerms, checkTexts, checkTheme} from './rules.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 export const TEMPLATE = path.join(HERE, '../../assets/pdf')
@@ -84,6 +84,15 @@ function compose({project, kit, stamp, grid, work}) {
   for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) problems.push(`two pages have the id "${id}"`)
   for (const p of pages) for (const [, id] of p.html.matchAll(/href="#([^"]+)"/g)) if (!ids.includes(id)) problems.push(`page ${p.number} (${plain(p.title)}): a link leads to "#${id}", there is no such page. Ids: ${ids.filter((x) => !/^p\d+$/.test(x)).join(', ')}`)
 
+  // Read aloud one after another, two links with the same words must lead to the same place.
+  const goals = {}
+  for (const p of pages) for (const [, goal, label] of p.html.matchAll(/<a href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)) {
+    const words_ = label.replace(/<[^>]+>|[\u0001\u0002]/g, '').trim(), to = goal.replace(/(?<=^https.*)#.*/, '')
+    if (!words_) problems.push(`page ${p.number} (${plain(p.title)}): a link has no words`)
+    else if (/^(here|this|link|click here|read more|more|тут|здесь|ссылка|сюда|подробнее|дальше)$/i.test(words_)) problems.push(`page ${p.number} (${plain(p.title)}): the link "${words_}" does not say where it leads`)
+    else if ((goals[words_] ??= to) !== to) problems.push(`page ${p.number} (${plain(p.title)}): the link "${words_}" leads to ${to}, but elsewhere the same words lead to ${goals[words_]}`)
+  }
+
   const css = (file) => `<link rel="stylesheet" href="${pathToFileURL(file)}">`, js = (file) => `<script src="${pathToFileURL(path.join(HERE, file))}"></script>`
   const html = `<!doctype html><html lang="${esc(project.language)}"><meta charset="utf-8"><title>${esc(project.title)}</title>${css(path.join(work, 'theme.css'))}${css(path.join(HERE, 'layout.css'))}<body class="${grid ? 'show-grid' : ''}">${arrowHeads()}${sections}${js('rhythm.js')}${js('audit.js')}</body></html>`
 
@@ -130,7 +139,7 @@ export async function inspect(folder, mode = 'check', {browser = true} = {}) {
   try { project = JSON.parse(fs.readFileSync(path.join(work, 'project.json'), 'utf8')) } catch (e) { say('settings', `project.json is broken: ${e.message}`); return {problems} }
   checkSettings({project, work, say, template: TEMPLATE})
   if (problems.length) return {problems}
-  const fonts = checkTheme({work, say, template: TEMPLATE, mode, untouched: untouched(work)})
+  const fonts = checkTheme({work, project, say, template: TEMPLATE, mode, untouched: untouched(work)})
   const source = readSource({work, project, problem: say})
   if (!source.commit) return {problems}
 
@@ -159,6 +168,8 @@ export async function inspect(folder, mode = 'check', {browser = true} = {}) {
     checkTexts({page: p, project, source, lines: kit.used.lines, say: (id, text) => say(id, `${where}: ${text}`)})
   }
   done.problems.forEach((text) => say('link', text))
+  checkTerms({pages: kit.pages, project, say, plain})
+  for (const k of kit.claims.unused()) say('settings', `project.json: indirect["${k}"] is not needed, the code shows it or no arrow says it`)
   for (const name of Object.keys(project.icons ?? {})) if (!kit.used.icons.has(name)) say('settings', `project.json: the icon "${name}" is not used on any page`)
   for (const name of Object.keys(project.facts ?? {})) if (!kit.used.facts.has(name)) say('settings', `project.json: the fact "${name}" is not used on any page`)
 
@@ -173,7 +184,7 @@ export async function inspect(folder, mode = 'check', {browser = true} = {}) {
       read.found.forEach((text) => say('layout', text))
     }
   }
-  const info = {title: project.title, author: project.author, subject: `${project.footer}. ${source.asOf}`, language: project.language, keywords: project.keywords ?? [], fonts, ...done.info}
+  const info = {title: project.title, author: project.author, subject: `${project.footer}. ${source.asOf}`, language: project.language, keywords: project.keywords ?? [], fonts, pictures: done.html.match(/role="img"|<img (?![^>]*alt="")/g)?.length ?? 0, ...done.info}
   fs.writeFileSync(path.join(out, 'info.json'), JSON.stringify(info, null, 1))
   const unique = problems.filter((p, i) => problems.findIndex((q) => q.text === p.text) === i)
   return {problems: unique, pages: kit.pages, summary, out, source, project}

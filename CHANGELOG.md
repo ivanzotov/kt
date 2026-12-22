@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+- Accessibility checks based on WCAG 2.2: every picture, diagram and table mark has words that reach the PDF, arrows are visible, colours of the parts differ for colour-blind people, blocks are read in the order they are seen, links say where they lead.
+- Wording checks: long sentences, officialese in English and Russian, two names for one thing, a term used before it is explained.
+- Claims are compared with the code: arrows between files, the table of who changes what, and the evidence of every "should change".
+- The checks run while the PDF is made. The repository has no CI.
+- Older work folders need `terms` in `project.json`, `code` in `operations` and `at` in findings that should change.
+
 ## 0.4.0
 
 - One command, `scripts/pdf/kt.mjs`, makes the work folder, checks, draws, proves and builds. It writes `result.pdf` only when no problem is left.

@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {createRequire} from 'node:module'
 import {fileURLToPath} from 'node:url'
+import {makeClaims} from './claims.mjs'
 import {makePatterns} from './patterns.mjs'
 
 const COL = 118, ROW = 96, GAP = 24
@@ -11,6 +12,7 @@ export const TONES = ['accent', 'good', 'warn', 'bad', 'none', 'a', 'b', 'c', 'd
 export const ORIGINS = {run: 'flask', read: 'code', doc: 'file-text', plan: 'flag', idea: 'lightbulb'}
 const LANGUAGES = {java: 'java', kt: 'kotlin', kts: 'kotlin', js: 'javascript', mjs: 'javascript', jsx: 'jsx', ts: 'typescript', tsx: 'tsx', py: 'python', go: 'go', rs: 'rust', rb: 'ruby', php: 'php', cs: 'csharp', swift: 'swift', scala: 'scala', c: 'c', h: 'c', cpp: 'cpp', sql: 'sql', sh: 'bash', yml: 'yaml', yaml: 'yaml', json: 'json', xml: 'markup', html: 'markup', vue: 'markup', svelte: 'markup', css: 'css', scss: 'scss', gradle: 'groovy', properties: 'properties', toml: 'toml', graphql: 'graphql', proto: 'protobuf', tf: 'hcl', dockerfile: 'docker'}
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const attr = (s) => esc(s).replace(/"/g, '&quot;')
 
 /** The word closest to a mistyped one. */
 export function nearest(word, list) {
@@ -41,6 +43,7 @@ export function makeKit({work, project, source}) {
   const pages = [], questions = [], used = {icons: new Set(), arts: [], facts: new Set(), proofs: new Set(), lines: new Set()}
   let pending = [], texts = [], chapterNow = 0
   const problem = (id, text) => { pending.push({id, text}) }
+  const claims = makeClaims({project, source, problem})
 
   // ---- icons, logos, text
 
@@ -51,7 +54,7 @@ export function makeKit({work, project, source}) {
     if (typeof name !== 'string') { problem('icon', `an icon is missing (got ${JSON.stringify(name)})`); name = 'question' }
     if (name.startsWith('logo:')) {
       const brand = logos[name.slice(5)] && require('simple-icons')['si' + logos[name.slice(5)].replace(/^./, (c) => c.toUpperCase())]
-      if (brand) return `<svg class="i" width="${size}" height="${size}" viewBox="0 0 24 24"><path fill="#${brand.hex}" d="${brand.path}"/></svg>`
+      if (brand) return `<svg class="i" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24"><path fill="#${brand.hex}" d="${brand.path}"/></svg>`
       problem('logo', `no logo "${name.slice(5)}". Add "${name.slice(5)}": "<its name in simple-icons>" to logos in project.json, or use an icon`)
       name = 'question'
     }
@@ -61,7 +64,7 @@ export function makeKit({work, project, source}) {
       else problem('icon', `the icon "${name}" is not in the set. Close in the set: ${nearest(name, Object.keys(ICONS))}. All of them with their meaning: scripts/pdf/icons.json. If the project has a thing of its own that none of them shows, add "${name}": "<what it means>" to icons in project.json`)
     }
     files[name] ??= fs.readFileSync(path.join(iconFolder, name + '.svg'), 'utf8').replace(/<\/?svg[^>]*>/g, '')
-    return `<svg class="i" data-icon="${name}" width="${size}" height="${size}" viewBox="0 0 256 256" fill="currentColor">${files[name]}</svg>`
+    return `<svg class="i" aria-hidden="true" data-icon="${name}" width="${size}" height="${size}" viewBox="0 0 256 256" fill="currentColor">${files[name]}</svg>`
   }
   const tone = (name) => {
     if (TONES.includes(name)) return name
@@ -135,7 +138,8 @@ export function makeKit({work, project, source}) {
     used.arts.push({file, chapter: chapterNow})
     const svg = fs.readFileSync(full, 'utf8')
     if (/<script|<foreignObject|<image|href="(?!#)/i.test(svg)) problem('art', `${file}: only vector shapes and text are allowed, no scripts, pictures or outside links`)
-    return svg.slice(svg.indexOf('<svg'))
+    // The block around it says what it shows, or hides it as decoration.
+    return svg.slice(svg.indexOf('<svg')).replace(/\s(role|aria-[\w-]+)="[^"]*"/g, '')
   }
 
   /** The date and the commit appear under the text by themselves. */
@@ -143,7 +147,7 @@ export function makeKit({work, project, source}) {
     const o = take('cover', options, ['title', 'text', 'art'], ['logo'])
     if (pages.length) problem('order', 'the cover must be the first page')
     if (o.logo && !fs.existsSync(path.join(work, o.logo))) problem('art', `no logo file ${o.logo}`)
-    add({kind: 'cover', title: o.title, html: `<div class="words">${o.logo ? `<img class="logo" src="../${esc(o.logo)}" alt="">` : ''}<h1>${rich(o.title)}</h1>${p(o.text)}<small>${rich(project.footer)}. ${esc(source.asOf)}</small></div><div class="art">${art(o.art)}</div>`})
+    add({kind: 'cover', title: o.title, html: `<div class="words">${o.logo ? `<img class="logo" src="../${esc(o.logo)}" alt="">` : ''}<h1>${rich(o.title)}</h1>${p(o.text)}<small>${rich(project.footer)}. ${esc(source.asOf)}</small></div><div class="art" aria-hidden="true">${art(o.art)}</div>`})
   }
 
   /** goals: [[icon, text], ...], three of them. Chapters get their numbers by themselves. */
@@ -151,12 +155,12 @@ export function makeKit({work, project, source}) {
     const o = take(`chapter "${title}"`, options, ['icon', 'text', 'goals', 'art'])
     chapterNow++
     const goals = count('chapter', o.goals, 3, 3, 'goals')
-    add({kind: 'opener', id: 'ch' + chapterNow, title, icon: (icon(o.icon), iconNames.includes(o.icon) ? o.icon : 'question'), html: `<div class="words"><h1>${rich(title)}</h1>${p(o.text)}<h2>${esc(words.goals)}</h2>${list(goals).render()}</div><div class="art">${art(o.art)}</div>`})
+    add({kind: 'opener', id: 'ch' + chapterNow, title, icon: (icon(o.icon), iconNames.includes(o.icon) ? o.icon : 'question'), html: `<div class="words"><h1>${rich(title)}</h1>${p(o.text)}<h2>${esc(words.goals)}</h2>${list(goals).render()}</div><div class="art" aria-hidden="true">${art(o.art)}</div>`})
   }
 
-  /** page('Title that states the thought', {from: ['run'], proof: 'tests', id, sub}, [8, 6, block], [4, 3, block], ...) */
+  /** page('Title that states the thought', {from: ['run'], proof: 'tests', id, sub, explains: ['Word']}, [8, 6, block], [4, 3, block], ...) */
   const page = (title, options, ...blocks) => {
-    const o = take(`page "${title}"`, options, [], ['from', 'proof', 'id', 'sub'])
+    const o = take(`page "${title}"`, options, [], ['from', 'proof', 'id', 'sub', 'explains'])
     if (!chapterNow && pages.length === 0) problem('order', 'the first page must be the cover')
     const good = blocks.filter((b, i) => {
       if (!Array.isArray(b) || b.length !== 3 || !(b[2] instanceof Block)) { problem('block', `item ${i + 1} is not [columns, rows, block]. HTML and texts must go through a block`); return false }
@@ -179,7 +183,7 @@ export function makeKit({work, project, source}) {
     else if (o.proof) problem('proof', `"proof" is only for pages with from: ['run']`)
     if (kinds.includes('code') !== kinds.includes('notes')) problem('notes', 'code and notes go together on one page')
     if (kinds.includes('matrix') && !kinds.includes('key')) problem('block', 'a matrix needs its key on the same page')
-    add({id: o.id, title, kinds, kind: main?.kind ?? 'empty', from: origins.filter((x) => ORIGINS[x]), html: `<h1>${rich(title)}</h1>${o.sub ? `<div class="sub">${rich(o.sub)}</div>` : ''}<div class="body">${html}</div>`})
+    add({id: o.id, title, kinds, explains: [].concat(o.explains ?? []), kind: main?.kind ?? 'empty', from: origins.filter((x) => ORIGINS[x]), html: `<h1>${rich(title)}</h1>${o.sub ? `<div class="sub">${rich(o.sub)}</div>` : ''}<div class="body">${html}</div>`})
   }
   /** "Confirmed by running" needs a recorded run: node kt.mjs prove <name> -- <command> */
   const proof = (given, what) => {
@@ -246,11 +250,16 @@ export function makeKit({work, project, source}) {
     return `<div class="sheet"><table data-rows="${good.length}"><colgroup>${(widths ?? []).map((w) => `<col style="width:${Number(w)}%">`).join('')}</colgroup><tr>${head.map((h) => `<th>${rich(h)}</th>`).join('')}</tr>${good.map((r) => `<tr>${r.map((c) => `<td>${cell(c)}</td>`).join('')}</tr>`).join('')}</table></div>`
   })
   /** Who does what to what. marks: {name: [icon, tone, meaning]}; a cell is a mark's name or ''. */
-  const matrix = (head, rows, marks, first = 34) => new Block('matrix', [[8, 12], [4, 6]], () =>
+  const matrix = (head, rows, marks, first = 34) => new Block('matrix', [[8, 12], [4, 6]], () => (sameIcon(marks),
     `<div class="sheet matrix" data-visual><table><colgroup><col style="width:${Number(first)}%">${head.slice(1).map(() => '<col>').join('')}</colgroup><tr>${head.map((h) => `<th>${rich(h)}</th>`).join('')}</tr>${rowsOf('matrix', head, rows, 3, 8).map(([name, ...cells]) => `<tr><td>${cell(name)}</td>${cells.map((c) => {
       if (c && !marks[c]) problem('options', `matrix: there is no mark "${c}". Marks: ${Object.keys(marks).join(', ')}`)
-      return `<td>${marks[c] ? chip(marks[c][0], marks[c][1], true) : ''}</td>`
-    }).join('')}</tr>`).join('')}</table></div>`)
+      return `<td>${marks[c] ? chip(marks[c][0], marks[c][1], true).replace('aria-hidden="true"', () => `role="img" aria-label="${attr(marks[c][2])}"`) : ''}</td>`
+    }).join('')}</tr>`).join('')}</table></div>`))
+  /** Colour alone must not tell two marks apart. */
+  const sameIcon = (marks) => {
+    const icons = Object.values(marks).map((m) => m[0])
+    for (const name of new Set(icons.filter((x, i) => icons.indexOf(x) !== i))) problem('access', `matrix: two marks have the icon ${name} and differ only in colour. Give each its own icon`)
+  }
   /** The meaning of the marks of a matrix, 12x1. */
   const key = (marks) => new Block('key', [[12, 12], [1, 1]], () => `<div class="note t-none"><div class="key">${Object.values(marks).map(([name, t, meaning]) => `<span>${chip(name, t, true)}${rich(meaning)}</span>`).join('')}</div></div>`)
 
@@ -277,7 +286,7 @@ export function makeKit({work, project, source}) {
 
   const wires = new Set()
   const head = (t) => (wires.add(t), `marker-end="url(#to-${t})"`)
-  const arrowHeads = () => `<svg width="0" height="0" style="position:absolute"><defs>${[...wires].map((t) =>
+  const arrowHeads = () => `<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>${[...wires].map((t) =>
     `<marker id="to-${t}" class="t-${t}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1L9 5L1 9z" fill="var(--tone)"/></marker>`).join('')}</defs></svg>`
 
   /** What happens one after another, 12x3: [{icon, tone, when, title, text}, ...] */
@@ -286,13 +295,17 @@ export function makeKit({work, project, source}) {
     return `<li class="panel t-${tone(s.tone ?? 'accent')}"><header>${chip(s.icon, s.tone)}${s.when ? `<small>${rich(s.when)}</small>` : ''}</header><div class="in"><h2>${rich(s.title)}</h2>${p(s.text)}</div>${i < items.length - 1 ? `<span class="next">${icon('arrow-right', 20)}</span>` : ''}</li>`
   }).join('')}</ol>`)
 
-  /** Who talks to whom. Nodes stand on the page grid: {id, at: [column, row], size: [3, 1], icon, tone, title, text, main}, counted from 0.
+  /** The arrows in words, for people who listen to the page: Anna → Website: pay the cart. */
+  const arrows = (edges, title) => attr((edges ?? []).map((e) => `${title(e.from) ?? e.from} → ${title(e.to) ?? e.to}${e.text ? `: ${facts(String(e.text)).replace(/[`*]/g, '')}` : ''}`).join('; '))
+
+  /** Who talks to whom. Nodes stand on the page grid: {id, at: [column, row], size: [3, 1], icon, tone, title, text, main, file}, counted from 0.
+      file: where the node is in the code. An arrow between two files is compared with the code.
       Leave a free column or row between connected nodes. edges: {from, to, text, tone, back, shift, down}.
       An arrow to another row and column leaves sideways; down: true makes it leave from the top or bottom instead. */
   const map = (nodes, edges) => new Block('map', [[6, 12], [2, 6]], (w, h) => {
     const box = {}
     const good = count('map', nodes, 2, 12, 'nodes').map((given) => {
-      const n = take(`map node "${given?.title}"`, given, ['id', 'at', 'icon', 'title'], ['size', 'tone', 'text', 'main'])
+      const n = take(`map node "${given?.title}"`, given, ['id', 'at', 'icon', 'title'], ['size', 'tone', 'text', 'main', 'file'])
       const [c, r] = n.at ?? [0, 0], [nw, nh] = n.size ?? [3, 1]
       if (![c, r, nw, nh].every(Number.isInteger) || c < 0 || r < 0 || c + nw > w || r + nh > h) problem('map', `map: "${n.title}" at ${c},${r} size ${nw}x${nh} does not fit into ${w}x${h} whole modules`)
       if (box[n.id]) problem('map', `map: two nodes have the id "${n.id}"`)
@@ -305,6 +318,8 @@ export function makeKit({work, project, source}) {
       const a = box[e.from], b = box[e.to], s = e.shift ?? 0, t = tone(e.tone ?? 'none')
       if (!a || !b) { problem('map', `map: an arrow goes to "${a ? e.to : e.from}", there is no such node`); return [] }
       joined.add(e.from).add(e.to)
+      const [from, to] = [e.from, e.to].map((id) => good.find((n) => n.id === id)), at = (n) => n.file ?? claims.fileOf(String(n.title).replace(/`/g, ''))
+      claims.call({from: from.title, to: to.title, fromFile: at(from), toFile: at(to), label: e.text, back: e.back})
       const [ax, ay, bx, by] = [a.x + a.w / 2, a.y + a.h / 2, b.x + b.w / 2, b.y + b.h / 2]
       let d, lx, ly, mode = 'middle'
       const beside = a.x + a.w <= b.x || b.x + b.w <= a.x, right = bx > ax, down = by > ay
@@ -324,14 +339,14 @@ export function makeKit({work, project, source}) {
       return [{d, t, back: e.back, text: e.text, lx, ly, mode}]
     })
     for (const n of good) if (n.id && !joined.has(n.id)) problem('map', `map: no arrow touches "${n.title}"`)
-    return `<div class="map" data-visual><svg class="e" width="100%" height="100%">${lines.map((l) => `<path class="wire t-${l.t} ${l.back ? 'back' : ''}" d="${l.d}" ${head(l.t)}/>`).join('')}</svg>${good.map((n) => {
+    return `<div class="map" data-visual><svg class="e" role="img" aria-label="${arrows(edges, (id) => (nodes ?? []).find((n) => n.id === id)?.title)}" width="100%" height="100%">${lines.map((l) => `<path class="wire t-${l.t} ${l.back ? 'back' : ''}" d="${l.d}" ${head(l.t)}/>`).join('')}</svg>${good.map((n) => {
       const b = box[n.id], t = tone(n.tone ?? 'none')
       part(n.title, n.icon, t)
       return `<div class="node t-${t} ${n.main ? 'main' : ''}" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px">${chip(n.icon, t)}<div><b>${bare(n.icon, n.title)}</b>${n.text ? `<small>${rich(n.text)}</small>` : ''}</div></div>`
     }).join('')}${lines.filter((l) => l.text).map((l) => `<div class="on" style="left:${l.lx}px;top:${l.ly}px;${l.mode === 'middle' ? 'transform:translateX(-50%)' : ''}">${rich(l.text)}</div>`).join('')}</div>`
   })
 
-  /** Order of calls, time runs down. people: [[id, title, icon, tone]]; calls: [[from, to, text, 'back' | '', tone]] */
+  /** Order of calls, time runs down. people: [[id, title, icon, tone, file]]; a call like '`save`: the order' is looked up in the file of the caller; calls: [[from, to, text, 'back' | '', tone]] */
   const sequence = (people, calls) => new Block('sequence', [[8, 12], [5, 6]], (columns, rows) => {
     count('sequence', people, 2, 6, 'columns')
     count('sequence', calls, 3, rows === 6 ? 10 : 8, 'calls')
@@ -340,18 +355,31 @@ export function makeKit({work, project, source}) {
     let lines = people.map(([id]) => `<path class="life" d="M${x[id]} 72V${h}"/>`).join(''), labels = ''
     calls.forEach(([from, to, words_, back, t = 'none'], i) => {
       if (!(from in x) || !(to in x) || from === to) return problem('map', `sequence: call ${i + 1} goes from "${from}" to "${to}". Columns: ${Object.keys(x).join(', ')}`)
+      const [a, b] = [from, to].map((id) => people.find((x) => x[0] === id))
+      claims.call({from: a[1], to: b[1], fromFile: a[4], toFile: b[4], label: words_, back})
+      if (!words_) problem('access', `sequence: call ${i + 1} has no words, so only its colour says what it is`)
       const y = 96 + 4 * Math.round((step * i + step / 2) / 4), dir = x[to] > x[from] ? 1 : -1
       lines += `<path class="wire t-${tone(t)} ${back ? 'back' : ''}" d="M${x[from]} ${y}H${x[to] - 5 * dir}" ${head(t)}/>`
       labels += `<div class="on" style="left:${Math.min(x[from], x[to]) + cellW / 2}px;top:${y - 28}px;transform:translateX(-50%)">${rich(words_)}</div>`
     })
-    return `<div class="seq" data-visual><svg class="e" width="${w}" height="${h}">${lines}</svg>${people.map(([, title, name, t = 'none'], i) =>
+    return `<div class="seq" data-visual><svg class="e" role="img" aria-label="${arrows((calls ?? []).map(([from, to, text]) => ({from, to, text})), (id) => (people ?? []).find((x) => x[0] === id)?.[1])}" width="${w}" height="${h}">${lines}</svg>${people.map(([, title, name, t = 'none'], i) =>
       `<div class="who t-${tone(t)}" style="left:${i * cellW}px;width:${cellW - GAP}px">${icon(name, 28)}<b>${bare(name, title)}</b></div>`).join('')}${labels}</div>`
   })
 
-  /** Any other diagram: an SVG file from the work folder, drawn for the exact size of its block. */
-  const drawing = (file, alt) => new Block('drawing', [[6, 12], [3, 6]], () => {
-    if (!alt) problem('options', 'drawing: say in words what it shows')
-    return `<div class="drawing" data-visual role="img" aria-label="${esc(alt)}">${art(file)}</div>`
+  /** Any other diagram: an SVG file from the work folder, drawn for the exact size of its block.
+      If it shows classes, calls lists its arrows: [['OrderService', 'StripeClient'], ...]. They are compared with the code. */
+  const drawing = (file, alt, options = {}) => new Block('drawing', [[6, 12], [3, 6]], () => {
+    const {calls} = take('drawing', options, [], ['calls'])
+    if (String(alt ?? '').trim().length < 20) problem('access', 'drawing: say in words what it shows, in a sentence')
+    const svg = art(file), own = [...svg.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)].map((m) => m[1].replace(/<[^>]+>/g, '').trim())
+    own.map((t) => claims.isFile(t) ? `\`${t}\`` : t).forEach((t) => texts.push({raw: t, text: t}))
+    const drawn = svg.match(/marker-end=/g)?.length ?? 0
+    if (own.filter(claims.isFile).length > 1 && drawn && calls?.length !== drawn) problem('claim', `drawing: ${file} has ${drawn} arrows between classes. List them all in calls: [['From', 'To'], ...]`)
+    for (const [a, b] of calls ?? []) {
+      for (const n of [a, b]) if (!own.includes(n)) problem('claim', `drawing: calls names "${n}", the picture does not show it`)
+      claims.call({from: a, to: b, fromFile: claims.fileOf(a) ?? a, toFile: claims.fileOf(b) ?? b})
+    }
+    return `<div class="drawing" data-visual role="img" aria-label="${attr(alt)}">${svg}</div>`
   })
 
   // ---- blocks for code and screens
@@ -367,7 +395,7 @@ export function makeKit({work, project, source}) {
     load([lang])
     const seen = new Set()
     const painted = paint(Prism.tokenize(rows.map((r) => r.text).join('\n'), Prism.languages[lang] ?? {})).split('\n')
-    return `<figure class="code t-${t}" data-visual><figcaption>${icon('file-code', 20)}<span>${caption}</span><span>${extra || esc(lang)}</span></figcaption><pre>${painted.map((l, i) => {
+    return `<figure role="group" class="code t-${t}" data-visual><figcaption>${icon('file-code', 20)}<span>${caption}</span><span>${extra || esc(lang)}</span></figcaption><pre>${painted.map((l, i) => {
       const {n, text: raw} = rows[i], mark = marks[n], first = mark && !seen.has(mark)
       seen.add(mark)
       const indent = raw.match(/^ */)[0].length
@@ -435,8 +463,8 @@ export function makeKit({work, project, source}) {
     const {crop = [0, 0, 100, 100], dots = []} = take('shot', options, [], ['crop', 'dots'])
     return new Block('shot', [[4, 12], [3, 6]], () => {
       if (!fs.existsSync(path.join(work, String(file)))) problem('file', `no picture ${file}`)
-      if (!alt) problem('options', 'shot: say in words what it shows')
-      return `<figure class="shot t-accent" data-visual><div><img src="../${esc(file)}" alt="${esc(alt)}" data-crop="${JSON.stringify(crop)}" style="object-view-box:inset(${crop[1]}% ${100 - crop[0] - crop[2]}% ${100 - crop[1] - crop[3]}% ${crop[0]}%)">${dots.map(([x, y], i) => `<span class="dot" style="left:${Number(x)}%;top:${Number(y)}%">${i + 1}</span>`).join('')}</div>${caption ? `<small>${rich(caption)}</small>` : ''}</figure>`
+      if (String(alt ?? '').trim().length < 20) problem('access', 'shot: say in words what it shows, in a sentence')
+      return `<figure role="group" class="shot t-accent" data-visual><div><img src="../${esc(file)}" alt="${attr(alt)}" data-crop="${JSON.stringify(crop)}" style="object-view-box:inset(${crop[1]}% ${100 - crop[0] - crop[2]}% ${100 - crop[1] - crop[3]}% ${crop[0]}%)">${dots.map(([x, y], i) => `<span class="dot" style="left:${Number(x)}%;top:${Number(y)}%">${i + 1}</span>`).join('')}</div>${caption ? `<small>${rich(caption)}</small>` : ''}</figure>`
     })
   }
 
@@ -444,12 +472,15 @@ export function makeKit({work, project, source}) {
 
   const grades = {good: ['check-circle', 'good'], better: ['wrench', 'warn'], change: ['warning', 'bad']}
   const origin = (name) => `<span class="from">${icon(ORIGINS[name], 20)}${esc(words[name])}</span>`
-  /** One finding, 4x3, six on a page. grade: good, better, change. from: run, read, doc, plan, idea */
+  /** One finding, 4x3, six on a page. grade: good, better, change. from: run, read, doc, plan, idea.
+      grade change needs evidence: a proof, or at: 'File.java#method', 'File.java:31', 'https://...' */
   const judge = (options) => {
-    const o = take('judge', options, ['grade', 'title', 'text', 'todo', 'from'], ['proof'])
+    const o = take('judge', options, ['grade', 'title', 'text', 'todo', 'from'], ['proof', 'at'])
     if (!grades[o.grade]) problem('options', `judge: there is no grade "${o.grade}". Use: ${Object.keys(grades).join(', ')}`)
     if (!ORIGINS[o.from]) problem('origin', `judge: there is no origin "${o.from}". Use: ${Object.keys(ORIGINS).join(', ')}`)
     if (o.from === 'run') proof(o.proof, `"${o.title}"`)
+    if (o.at) claims.evidence(o.at, `"${o.title}"`)
+    else if (o.grade === 'change' && o.from !== 'run') problem('claim', `"${o.title}" says something should change but shows no evidence. Add at: 'File.java#method', 'File.java:31' or 'https://...', or prove it with a run`)
     const [name, t] = grades[o.grade] ?? grades.good
     return new Block('judge', [[4, 4], [3, 3]], () =>
       `<div class="panel judge t-${t}"><header><span class="tag t-${t}">${icon(name, 20)}${esc(words[o.grade] ?? '')}</span>${origin(ORIGINS[o.from] ? o.from : 'read')}</header><h2>${rich(o.title)}</h2>${p(o.text)}<div class="do">${icon('arrow-right', 28)}${p(o.todo)}</div></div>`)
@@ -461,7 +492,7 @@ export function makeKit({work, project, source}) {
     return new Block('ask', [[12, 12], [2, 2]], () => {
       const number = `${chapterNow}.${questions.filter((q) => q.chapter === chapterNow).length + 1}`
       questions.push({chapter: chapterNow, number, icon: o.icon, answer: o.answer ?? ['', '']})
-      return `<div class="panel ask t-accent">${chip(o.icon)}<strong>${number}</strong><p>${rich(o.question)}</p><div><small>${rich(o.hint)}</small><small><a href="#answers${chapterNow}">${esc(words.answer)}</a></small></div></div>`
+      return `<div class="panel ask t-accent">${chip(o.icon)}<strong>${number}</strong><p>${rich(o.question)}</p><div><small>${rich(o.hint)}</small><small><a href="#answers${chapterNow}">${esc(words.answer)} ${number}</a></small></div></div>`
     })
   }
   /** Two chapters on a page. */
@@ -481,7 +512,7 @@ export function makeKit({work, project, source}) {
 
   const blocks = {cover, chapter, page, tile, list, panel, text, note, table, matrix, key, stat, bars, steps, map, sequence, drawing, code, example, notes, endpoint, shot, judge, ask}
   return {
-    blocks: {...blocks, ...makePatterns({blocks, words, project, take, count, problem, pages})},
-    pages, questions, used, icon, origin, withLogos, arrowHeads, answerPages, left: () => pending,
+    blocks: {...blocks, ...makePatterns({blocks, words, project, take, count, problem, pages, claims})},
+    pages, questions, used, icon, origin, withLogos, arrowHeads, answerPages, claims, left: () => pending,
   }
 }

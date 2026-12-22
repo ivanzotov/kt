@@ -31,7 +31,7 @@ page('Only one service talks to Stripe', {from: ['read']},
   ])],
   [12, 1, note('info', 'The website never sees the card number. Stripe shows the card form itself.')])
 
-page('Six words that mean exactly one thing', {from: ['read']},
+page('Six words that mean exactly one thing', {from: ['read'], explains: ['Cart', 'Order', 'Payment', 'Refund']},
   [4, 3, tile({icon: 'shopping-cart', title: 'Cart', text: 'Books Anna picked but has not paid for. Table `carts`'})],
   [4, 3, tile({icon: 'receipt', title: 'Order', text: 'A paid cart. It never changes again. Table `orders`'})],
   [4, 3, tile({icon: 'credit-card', tone: 'b', title: 'Payment', text: 'One attempt to charge a card. An order may have several. Table `payments`'})],
@@ -75,13 +75,13 @@ chapter('How it works and breaks', {
 })
 
 page('The order is saved only after Stripe says yes', {from: ['read']},
-  [8, 6, sequence([['web', 'Website', 'browser', 'c'], ['pay', 'Payments', 'credit-card', 'a'], ['db', 'PostgreSQL', 'logo:PostgreSQL'], ['stripe', 'Stripe', 'logo:Stripe']], [
-    ['web', 'pay', 'pay the cart', '', 'c'],
-    ['pay', 'db', 'lock the cart', '', 'a'],
-    ['pay', 'db', 'set the book aside', '', 'a'],
-    ['pay', 'stripe', 'charge', '', 'a'],
+  [8, 6, sequence([['web', 'Website', 'browser', 'c', 'routes.js'], ['pay', 'Payments', 'credit-card', 'a', 'OrderService.js'], ['db', 'PostgreSQL', 'logo:PostgreSQL'], ['stripe', 'Stripe', 'logo:Stripe', 'none', 'StripeClient.js']], [
+    ['web', 'pay', '`pay` the cart', '', 'c'],
+    ['pay', 'db', '`lockById`: lock the cart', '', 'a'],
+    ['pay', 'db', '`findByCart`: paid before?', '', 'a'],
+    ['pay', 'stripe', '`charge` the card', '', 'a'],
     ['stripe', 'pay', 'paid', 'back', 'good'],
-    ['pay', 'db', 'save the order', '', 'a'],
+    ['pay', 'db', '`save` the order', '', 'a'],
     ['pay', 'web', 'order 1042', 'back', 'c'],
   ])],
   [4, 3, tile({icon: 'lock', title: 'One at a time', text: 'The lock is held until the order is saved, so a second click has to wait'})],
@@ -100,14 +100,13 @@ request('Paying takes one request', {id: 'pay', from: ['run'], proof: 'tests'}, 
 })
 
 operations('Who changes which table', {from: ['read']}, {
-  head: ['Action', 'carts', 'payments', 'orders', 'Stripe', 'Letter'],
+  head: ['Action', 'carts', 'payments', 'orders', 'Stripe', 'Letters'],
   rows: [
-    [['shopping-cart', 'Add a book', 'c'], 'write', '', '', '', ''],
-    [['credit-card', 'Pay', 'a'], 'write', 'write', 'write', 'call', 'write'],
-    [['arrow-clockwise', 'Pay again', 'a'], 'read', 'read', 'read', '', ''],
-    [['arrow-u-up-left', 'Refund', 'd'], '', 'write', 'read', 'call', 'write'],
-    [['clock', 'Release books at night', 'b'], 'write', 'read', '', '', ''],
+    [['credit-card', 'Pay', 'a'], 'write', 'write', 'write', 'call', ''],
+    [['arrow-u-up-left', 'Refund', 'd'], '', 'write', 'read', 'call', ''],
+    [['receipt', 'Send the receipt', 'c'], '', '', '', '', 'call'],
   ],
+  code: ['OrderService.js#pay', 'RefundService.js#refund', 'OrderService.js#sendReceipt'],
 })
 
 walkthrough('Lock, look, and only then charge', {from: ['read']}, {
@@ -147,9 +146,9 @@ assessment('Paying is safe, refunds are not', {}, [
   {grade: 'good', title: 'A second click is safe', text: 'The lock and the check stand first.', todo: 'Keep the order of the steps', from: 'run', proof: 'tests'},
   {grade: 'good', title: 'One door to Stripe', text: 'Only `StripeClient` knows its address.', todo: 'Send new requests through it', from: 'read'},
   {grade: 'better', title: 'The lock is long', text: 'The cart waits together with Stripe.', todo: 'Save the attempt first, then charge', from: 'idea'},
-  {grade: 'better', title: 'Two names for one thing', text: 'The website calls an order a purchase.', todo: 'Agree on one word', from: 'doc'},
-  {grade: 'change', title: 'Late answers get lost', text: 'Anna paid, and the shop does not know.', todo: 'Compare with Stripe every night', from: 'plan'},
-  {grade: 'change', title: 'Refunds by hand', text: 'It is easy to forget one.', todo: 'Give support a button', from: 'plan'},
+  {grade: 'better', title: 'Two names for one thing', text: 'The website calls an order a "purchase".', todo: 'Agree on one word', from: 'doc'},
+  {grade: 'change', title: 'Late answers get lost', text: 'Anna paid, and the shop does not know.', todo: 'Compare with Stripe every night', from: 'plan', at: 'StripeClient.js#charge'},
+  {grade: 'change', title: 'Refunds by hand', text: 'It is easy to forget one.', todo: 'Give support a button', from: 'plan', at: 'RefundService.js#refund'},
 ])
 
 questions('Three questions about failures', {}, [

@@ -92,6 +92,14 @@ document.fonts.ready.then(() => {
     const body = page.querySelector('.body')
     const area = box(body)
     let taken = 0
+    // Programs read the blocks in the order of pages.mjs, so the eye must meet them in the same order.
+    const order = [...body.querySelectorAll(':scope > .block')]
+    order.slice(1).forEach((b, n) => {
+      const a = box(order[n]), c = box(b)
+      if (c.top < a.top - 1 || Math.abs(c.top - a.top) < 1 && c.left < a.left) say(`the block "${words(b)}" stands before "${words(order[n])}" but is read after it. Change their order`)
+    })
+    const levels = [...page.querySelectorAll('h1, h2, h3')].map((h) => Number(h.tagName[1]))
+    if (levels[0] !== 1 || levels.some((l, n) => n && (l === 1 || l > levels[n - 1] + 1))) say('the levels of the headings are broken')
     body.querySelectorAll(':scope > *').forEach((block) => {
       const b = box(block), size = block.dataset.size
       const [w, h] = size ? size.split('x').map(Number) : [0, 0]

@@ -13,7 +13,7 @@ Contents: [Steps](#steps) · [Evidence](#evidence) · [Structure](#structure) ·
    ```
    It holds only content. The blocks, the grid and the checks stay in the skill, so a page cannot be repaired by weakening a check.
    - `theme.css`: the project's colours, fonts and shapes. The only file with style.
-   - `project.json`: title, author, language, logos, the fixed words in the language of the PDF, the `parts` of the module with their icon and colour, the `scope` (every file the PDF must explain) and the `facts`.
+   - `project.json`: title, author, language, logos, the fixed words in the language of the PDF, the `parts` of the module with their icon and colour, the `terms` with the names not to use for them, the `scope` (every file the PDF must explain) and the `facts`.
    - `pages.mjs`: the pages. The sample in it shows the blocks in use; replace all of it. A long PDF can have one file per chapter, imported here.
    - `art/`: the illustrations, one SVG of 802×696 for the cover and each chapter.
 3. **Agree on the style.** Read [design.md](design.md) first.
@@ -43,6 +43,11 @@ The PDF is made for one commit, and the checks compare it with that commit.
 - **Numbers** come from `facts`: a command that counts them in a clean copy of the commit. In a text write `{files}`. A number from elsewhere goes to `numbers` with the reason.
 - **"Confirmed by running"** needs a proof. Record it with `kt.mjs prove` and name it on the page. A failed command proves nothing, and neither does a run on another commit. A command shown without a proof gets the mark "not run".
 - **Every page says where its claims come from**: `from` is `run`, `read`, `doc`, `plan` or `idea`. An assessment says it for each finding.
+- **Arrows** of a sequence or a map name the file of each side (`file`, or the fifth item of a column). A call like `` `save`: the order `` must be in the file of the caller. A drawing of classes lists its arrows in `calls`.
+- **Who changes which table**: `operations` gets the place of the queries for every row in `code`, for example `OrderService.js#pay`, and every mark is compared with them. List the functions that hold the queries, not the ones that call them.
+- **"Should change"** needs evidence: a proof, or `at`: `File.java#method`, `File.java:31` or a link.
+- **What a script cannot follow** (a trigger, an event, a cascade) goes to `indirect` as `"From > To": "reason"`.
+- **Words**: a page that explains a term says so: the glossary by itself, another page with `explains: ['Term']`. `terms` gives for each `instead` (other names not to write) and, if the word is used earlier, `known` (why the reader understands it).
 - **Files left out** of the PDF go to `leaveOut` with the reason.
 
 A reason is read by people. Do not use these lists to silence a mistake.
@@ -95,6 +100,9 @@ Up to 15 files, 30–40 pages; around 40 files, 70–85 pages; scale in proporti
 
 - **Truth**: code, names, numbers and proofs, as described in [Evidence](#evidence).
 - **Completeness**: seven chapters of at least four pages, an assessment second to last and three questions last, findings that are not only praise, a map, a sequence, steps, a matrix, numbers, five code pages, its own illustration for each chapter, every file of the scope named, enough pages, nothing left from the sample.
+- **Access** (from WCAG 2.2, as far as a script can see): text has contrast 4.5 and arrows 3. Every picture, diagram and mark has words. Colour is never the only sign, and the colours of the parts differ for colour-blind people. Blocks are read in the order they are seen. A link says where it leads.
+- **Wording**: at most 20 words in a sentence, no officialese (`wording.json`, English and Russian). One name for one thing, and no word before its explanation.
+- **Claims**: arrows between files, the table of who changes what, and the evidence of every "should change" are compared with the code.
 - **Consistency**: icons from the fixed set, one icon and colour for each part, ready pages for the usual topics.
 - **Text**: the language, secrets, real email addresses, unfinished marks, emoji, the contrast of the colours.
 - **Layout**: grid, rhythm, overflow, half-empty panels, arrows through blocks, torn names, screenshots cut through text, too many tables or pages without a picture.
@@ -104,6 +112,7 @@ Fix a problem in the content. Never change the skill to make a message go away. 
 
 **What no script can see** is your part:
 
+- Do the words for a picture say what matters in it? A script only sees that they are there. Passing the checks does not make the PDF conform to WCAG.
 - Is every sentence true? A script knows that a method exists, not that it does what you wrote. Read the text beside the code once more.
 - Look at every page at full size, then at the sheets of 12: do the pages differ, is there air, does the eye find the main thing? After fixes, look at the changed pages again.
 - Read the titles in a row, then the texts aloud.

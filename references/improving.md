@@ -10,7 +10,7 @@ Read this only when the user asks to make the skill itself better, or says that 
 | A usual topic should look different in every PDF | The ready page in `scripts/pdf/patterns.mjs` |
 | A tile, a table or an arrow should look different everywhere | The block in `scripts/pdf/kit.mjs` or `scripts/pdf/layout.css` |
 | An icon is wrong, or one is missing in every project | `scripts/pdf/icons.json`: one meaning, one icon |
-| A mistake got through that a script could have seen | A check in `rules.mjs`, `facts.mjs` or `audit.js`, and a planted mistake in `.github/scripts/test_pdf.mjs` |
+| A mistake got through that a script could have seen | A check in `rules.mjs`, `facts.mjs`, `claims.mjs` or `audit.js`; a phrase in `wording.json`, and a planted mistake in `.github/scripts/test_pdf.mjs` |
 | A mistake got through that only a person can see | One line under "What no script can see" in [pdf.md](pdf.md#check) |
 
 A page of the project's own design that came out better than the ready one is the best source: move its arrangement into `patterns.mjs` and leave its content behind. A page that was needed in two projects deserves a ready page; one project is not enough.
