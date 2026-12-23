@@ -37,7 +37,18 @@ export function treeRows({files, start, named}) {
   // First the quiet files give way, evenly in every folder, then the ones the document only mentions.
   for (let most = 30; rows.length > room && most >= Math.max(1, talked); most--) rows = build(0, most)
   for (let most = 30; rows.length > room && most >= 0; most--) rows = build(1, most)
-  return {root, rows: rows.slice(0, ROWS * 2 - 1), lost: Math.max(0, rows.length - (ROWS * 2 - 1))}
+  // So many folders that their counts need the room: the count goes into the row of the folder,
+  // and the rows that are left show the most important files, first one of every folder, then the second.
+  if (rows.length > room) {
+    const wanted = Object.entries(all).flatMap(([dir, names]) => names.filter(rank).sort((a, b) => rank(b) - rank(a) || a.localeCompare(b)).map((name, turn) => ({dir, name, turn, rank: rank(name)})))
+      .sort((a, b) => b.rank - a.rank || a.turn - b.turn).slice(0, Math.max(0, room - Object.keys(all).length))
+    rows = Object.entries(all).flatMap(([dir, names]) => {
+      const depth = dir ? dir.split('/').length : 0, shown = names.filter((n) => wanted.some((w) => w.dir === dir && w.name === n))
+      return [{kind: 'folder', dir, depth, name: dir ? dir.split('/').at(-1) : '', count: names.length, more: names.length - shown.length, shown: shown.length},
+        ...shown.map((name) => ({kind: 'file', dir, depth: depth + 1, name, tone: start[stem(name)], named: true}))]
+    })
+  }
+  return {root, rows: rows.slice(0, room), lost: rows.slice(room).filter((r) => r.kind === 'folder').map((r) => r.dir)}
 }
 
 /** Two columns. A folder that goes on in the second column is named there again. */

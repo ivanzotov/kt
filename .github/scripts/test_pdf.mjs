@@ -359,6 +359,12 @@ try {
     const many = [...Array(40)].map((_, i) => `m/a/File${String(i).padStart(2, '0')}.java`).concat(['m/b/deep/Main.java', 'm/Top.java']), {root, rows} = treeRows({files: many, start: {Main: 'a'}, named: new Set(['File39'])})
     const cols = columns(rows), rest = rows.filter((x) => x.kind === 'rest').reduce((n, x) => n + x.count, 0), shown = rows.filter((x) => x.kind === 'file').length
     if (root !== 'm' || rest + shown !== many.length || cols.some((c) => c.length > 16) || rows.filter((x) => x.kind === 'folder').length !== 4 || !rows.some((x) => x.name === 'File39.java') || rows.find((x) => x.name === 'Main.java')?.tone !== 'a') fail('the tree of a big module', JSON.stringify({root, rest, shown, cols: cols.map((c) => c.length)}))
+    // Many folders: all of them stay, with their counts, and the file to read first is still there.
+    const wide = [...Array(18)].flatMap((_, i) => [...Array(i + 1)].map((_, k) => `m/d${String(i).padStart(2, '0')}/F${i}x${k}.java`)), much = treeRows({files: [...wide, 'm/Top.java'], start: {F17x9: 'a'}, named: new Set(wide.map((x) => x.split('/').at(-1).slice(0, -5)))})
+    const dirs = much.rows.filter((x) => x.kind === 'folder'), both = dirs.reduce((n, x) => n + x.more, 0) + much.rows.filter((x) => x.kind === 'file').length
+    if (dirs.length !== 19 || much.lost.length || much.rows.length !== 29 || both !== wide.length + 1 || !much.rows.some((x) => x.name === 'F17x9.java' && x.tone === 'a') || columns(much.rows).some((c) => c.length > 16)) fail('the tree of a module with many folders', JSON.stringify({dirs: dirs.length, lost: much.lost, rows: much.rows.length, both}))
+    const lost = treeRows({files: [...Array(33)].map((_, i) => `m/d${String(i).padStart(2, '0')}/A.java`), start: {}, named: new Set()}).lost
+    if (lost.at(-1) !== 'd32') fail('folders that do not fit must be named', JSON.stringify(lost))
     const icons = [['`OrderRepository`', 'en', 'database'], ['`OrderServiceTest`', 'en', 'test-tube'], ['Удаление заказа', 'ru', 'trash'], ['Очередь задач', 'ru', 'queue'], ['Payment', 'en', 'credit-card']]
     for (const [head, language, want] of icons) if (iconsFor(head, language)[0] !== want) fail('the icon of a title', `${head}: ${iconsFor(head, language)}, expected ${want} first`)
   }

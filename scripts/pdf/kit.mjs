@@ -492,11 +492,13 @@ export function makeKit({work, project, source, colors}) {
       for (const d of p.data ?? []) if (d.kind === 'file') named.add(path.basename(d.file).replace(/\.[^.]+$/, ''))
     }
     for (const p of pages) p.html = p.html?.replace(/\u0005([\s\S]*?)\u0005/, (_, json) => {
-      const notes = JSON.parse(json), {root, rows} = treeRows({files: source.scope.filter((f) => !TEST.test(f)), start, named})
+      const notes = JSON.parse(json), {root, rows, lost} = treeRows({files: source.scope.filter((f) => !TEST.test(f)), start, named})
+      if (lost.length) p.problems.push({id: 'tree', text: `tree: ${lost.length} folders do not fit: ${lost.join(', ')}. Split the module into several documents`})
+      const files = (r) => r.more ? ` · ${esc(String((r.shown ? words.moreFiles : words.allFiles) ?? '{n}').replace('{n}', r.more))}` : ''
       const draw = (r) => {
         const pad = `style="padding-left:${r.depth * 24}px"`
         if (r.kind === 'rest') return `<li class="rest" ${pad}><i></i><span>${esc(String(words.moreFiles ?? '{n}').replace('{n}', r.count))}</span></li>`
-        if (r.kind === 'folder') return `<li class="folder" ${pad}>${icon('folder-open', 20)}<code>${esc(r.name || root.split('/').at(-1) || path.basename(repoName(project)))}/</code><span>${r.again ? '…' : notes[r.dir] ?? ''}</span></li>`
+        if (r.kind === 'folder') return `<li class="folder" ${pad}>${icon('folder-open', 20)}<code>${esc(r.name || root.split('/').at(-1) || path.basename(repoName(project)))}/</code><span>${r.again ? '…' : (notes[r.dir] ?? '') + files(r)}</span></li>`
         return `<li class="file ${r.tone ? `start t-${r.tone}` : r.named ? 'named' : ''}" ${pad}>${icon('file-code', 20)}<code>${esc(r.name)}</code></li>`
       }
       const tests = found.tests.length ? folders(found.tests.map((t) => t.file)).root : ''

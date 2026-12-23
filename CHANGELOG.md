@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.1
+
+- The tree shows every folder of a module with many of them, up to 29. The number of files stands in the row of the folder, and the rows that are left show the files to read first. Before, the last folders were missing without a word, and such a module could not have a short version.
+- If even the folders do not fit, the check names those that are missing.
+
 ## 0.14.0
 
 - Something that sounds bad now says what it is: "Current problem", "Intended", "Not clear if intended" or "Already repaired". The mark stands under the title of a page, or beside an item, a panel or a note to the code.

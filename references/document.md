@@ -103,7 +103,7 @@ The reader has not opened the code yet, and will open it only after the last pag
 
 - `tree(null, {from: ['read']}, {notes: {'': 'the board and the tasks', connection: 'access to other services'}})` stands right after the size of the module and before the first file is named. The short version has it too.
 - The folders and files come from the commit. You write only `notes`: two to six words for every folder, what it holds.
-- Files to read first (from `firstFiles`) get the colour of their part. Files the document talks about are dark, the others grey. If there is no room, quiet files are counted: "12 more".
+- Files to read first (from `firstFiles`) get the colour of their part. Files the document talks about are dark, the others grey. If there is no room, quiet files are counted: "12 more". A module with many folders shows the count in the row of the folder. No folder is ever left out: if they do not fit, the check says so.
 - The caption above every piece of code shows the path from the folder of the module, as in the tree. The first page of the short version links to it.
 
 ## The example
