@@ -101,6 +101,7 @@ Do not create empty sections. If something important does not exist, say so in o
 
 - The code and migrations are the truth. When a document disagrees with them, say so.
 - Mark the source of every claim about problems and plans: team plan / documented / suggestion / confirmed by running. Never present your own ideas as the team's plans.
+- Whenever the text describes something that sounds bad, say at once what it is: a current problem, meant this way, not clear, or already repaired. "Meant" needs the place where it was decided: a comment, a document, a commit or the owner's answer. Without one it is "not clear", and it goes into the questions for the owner.
 - Run the commands you show and keep the record. In a document a claim "confirmed by running" does not pass without one. Reproduce serious weak spots with a test in a separate copy of the project. Say plainly what you did not check.
 - Do not change the module's code. Include no secrets and no real customer data.
 

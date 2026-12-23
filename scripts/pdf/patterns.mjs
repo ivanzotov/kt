@@ -17,8 +17,8 @@ export function makePatterns({blocks, words, project, take, count, problem, page
   const {page, tree, tile, list, panel, note, table, matrix, key, stat, bars, steps, tech, code, example, notes, endpoint, judge, ask} = blocks
   const parts = project.parts ?? {}
   const remark = (n) => n ? [[12, 1, note(...[].concat(n))]] : []
-  /** [[icon, title, text, tone], ...] */
-  const rows = (what, items, least, most, t) => list(count(what, items, least, most, 'items').map(([icon, title, text, own]) => [icon, {title, text}, own ?? t]), {tone: t, even: true})
+  /** [[icon, title, text, tone, status], ...] */
+  const rows = (what, items, least, most, t) => list(count(what, items, least, most, 'items').map(([icon, title, text, own, status]) => [icon, {title, text, ...(status && {status})}, own ?? t]), {tone: t, even: true})
   const ready = (name, needed, optional, build) => (title, options, data) => {
     const d = Array.isArray(needed) ? take(name, data, needed, optional) : data
     // Reference pages have the same title in every document, so that the contents read like contents.
@@ -144,12 +144,13 @@ export function makePatterns({blocks, words, project, take, count, problem, page
       return [[12, 5, matrix(d.head, d.rows, marks, d.first)], [12, 1, key(marks)]]
     }),
 
-    /** What the module survives and where a person has to help. holds, hands: 3-6 [icon, what happens, what follows, tone] */
+    /** What the module survives and where a person has to help. holds, hands: 3-6 [icon, what happens, what follows, tone].
+        hands: [icon, what happens, what follows, status], because the reader asks for each one whether it is a problem or meant: 'problem', 'open', ['intended', 'docs/decisions.md:12'] */
     whatIf: ready('whatIf', ['holds', 'hands'], [], (d) => [
       [6, 6, panel({icon: 'check-circle', tone: 'good', title: words.holds}, rows('whatIf', d.holds, 3, 6, 'good'))],
-      [6, 6, panel({icon: 'warning', tone: 'bad', title: words.hands}, rows('whatIf', d.hands, 3, 6, 'bad'))]]),
+      [6, 6, panel({icon: 'warning', tone: 'bad', title: words.hands}, rows('whatIf', (d.hands ?? []).map(([icon, title, text, status]) => [icon, title, text, 'bad', status]), 3, 6, 'bad'))]]),
 
-    /** One failure in time. steps: 3-5 as in steps(); why, threat, fix: texts */
+    /** One failure in time. steps: 3-5 as in steps(); why, threat, fix: texts. The page needs a status: is it a problem of today, or meant? */
     failure: ready('failure', ['steps', 'why', 'threat', 'fix'], [], (d) => [
       [12, 3, steps(d.steps)],
       [4, 3, tile({icon: 'question', tone: 'none', title: words.why, text: d.why})],
@@ -162,9 +163,9 @@ export function makePatterns({blocks, words, project, take, count, problem, page
 
     /** A method with its notes. file, lines as in code(); notes: 2-5 [line or [lines], title, text]: the note stands beside its first line */
     walkthrough: ready('walkthrough', ['file', 'lines', 'notes'], ['tone'], (d) => {
-      const marks = {}, texts = count('walkthrough', d.notes, 2, 5, 'notes').map(([at, title, text], i) => {
+      const marks = {}, texts = count('walkthrough', d.notes, 2, 5, 'notes').map(([at, title, text, status], i) => {
         for (const n of [].concat(at)) marks[n] = i + 1
-        return [title, text]
+        return [title, text, status]
       })
       return [[8, 6, code({file: d.file, lines: d.lines, marks, tone: d.tone ?? 'accent'})], [4, 6, notes(texts, d.tone)]]
     }),

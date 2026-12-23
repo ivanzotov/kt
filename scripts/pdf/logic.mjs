@@ -12,7 +12,7 @@ const SHARES = {
 const RULES = {
   colour: 'a colour of a part means only this part', icon: 'an icon of a part means only this part', parts: 'an overview shows every part', order: 'the parts stand in one order everywhere',
   reply: 'an answer returns to the one who asked', sum: 'numbers of one chart add up', count: 'one name means one number', failure: 'a failure page shows a failure, in the order of time',
-  rank: 'a ranked list goes from the worst down', story: 'the reader sees the whole before the details and the usual path before the failure', cross: 'arrows do not cross', sign: 'an icon is read together with the title above the text', twins: 'different things on a page have different icons',
+  rank: 'a ranked list goes from the worst down', story: 'the reader sees the whole before the details and the usual path before the failure', cross: 'arrows do not cross', status: 'the reader must see whether something bad is a problem to repair or meant this way', sign: 'an icon is read together with the title above the text', twins: 'different things on a page have different icons',
 }
 
 /** Two arrows that cross or lie on each other, unless they leave or enter the same node. */
@@ -57,6 +57,13 @@ export function checkLogic({pages, project, found, say, plain, strict}) {
       if (brand) test('sign', low(head).includes(low(brand)), `the title "${name}" stands beside the logo of ${brand} and does not name it. Name it in the title, or write null instead of the icon`)
       else if (fit.length) test('sign', fit.includes(icon), `the title "${name}" stands beside the icon "${icon}". Icons that fit this title: ${fit.slice(0, 4).join(', ')}. Write null and the skill takes the first`)
       else if (hasWords(icon)) test('sign', !iconsFor(text, project.language).includes(icon), `the icon "${icon}" fits the text, but not the title "${name}". Name the same thing in the title, or take an icon for the title`)
+    }
+    // The usual pages with a meaning of their own: the marks, the assessment, the codes of an answer, "Known problem" at a glance.
+    if (!['legend', 'assessment', 'request', 'essentials', 'operations', 'meet'].includes(p.pattern) && !p.id?.startsWith('answers')) {
+      const how = "Write status: 'problem' (it is so today and should be repaired), 'open' (nobody has said whether it is meant), ['intended', 'docs/decisions.md:12'] (where it was decided) or 'solved' (it was so before)"
+      if (p.pattern === 'failure' || all('steps').some((s) => s.steps.some((x) => x?.tone === 'bad'))) test('status', p.status, `the page shows something going wrong and does not say whether that is a problem or meant. ${how} in the options of the page`)
+      else if (!p.status && all('bare').length) test('status', false, `${all('bare').map((x) => `"${plain(x.title).slice(0, 40)}"`).join(', ')}: marked as bad, but the reader cannot see whether it is a problem or meant. ${how}, for each item, for the panel or for the whole page`)
+      else if (p.status) test('status', true)
     }
     const tiles = all('tile')
     if (tiles.length > 1) for (const [i, t] of tiles.entries()) { const twin = tiles.slice(0, i).find((x) => x.icon === t.icon && !x.icon.startsWith('logo:')); test('twins', !twin, `"${plain(twin?.title ?? '')}" and "${plain(t.title)}" have the same icon`) }

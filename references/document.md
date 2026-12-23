@@ -69,6 +69,16 @@ The document is made for one commit, and the checks compare it with that commit.
 - **Arrows** of a sequence or a map name the file of each side (`file`, or the fifth item of a column). A call like `` `save`: the order `` must be in the file of the caller. A drawing of classes lists its arrows in `calls`.
 - **Who changes which table**: `operations` gets the place of the queries for every row in `code`, for example `OrderService.js#pay`, and every mark is compared with them. List the functions that hold the queries, not the ones that call them.
 - **"Should change"** needs evidence: a proof, or `at`: `File.java#method`, `File.java:31` or a link.
+- **Problem or meant.** A reader who sees "a restart deletes all orders" asks at once whether that is a mistake or a decision. The page answers it with a mark, `status`:
+
+  | `status` | The reader sees | When |
+  |---|---|---|
+  | `'problem'` | Current problem | The code works this way today and should be repaired |
+  | `['intended', 'docs/decisions.md:12']` | Intended | A document, a comment in the code, a link or the `'owner'` says so. On a page, `sub` gives the reason |
+  | `'open'` | Not clear if intended | Nobody has said it. Ask the owner, do not guess |
+  | `'solved'` | Already repaired | It was so before, for example the "Before" of a pull request |
+
+  It stands in the options of a `page` or `failure` for the whole page, in a `panel`, `tile` or list item for a part of it, as the last item of a row in `whatIf` (`hands`), of a note in `walkthrough` and of `note`. A failure page, steps with the tone `bad` and every item with the tone `bad` need one. Give it also to a quiet place that a reader could take for a mistake, above all a note beside the code.
 - **What a script cannot follow** (a trigger, an event, a cascade) goes to `indirect` as `"From > To": "reason"`.
 - **Words**: a page that explains a term says so: the glossary by itself, another page with `explains: ['Term']`. `terms` gives for each `instead` (other names not to write) and, if the word is used earlier, `known` (why the reader understands it).
 - **Screens** are recorded with `kt.mjs screen`, and a record belongs to its commit like a proof. A picture made in another way needs a reason in `notRecorded`. An endpoint whose answer nobody sees goes to `notOnScreen`.
@@ -116,6 +126,7 @@ Every page must have an answer to "why is it drawn like this". What can be prove
 - Arrows do not cross. Different things on a page have different icons.
 - The bars of a chart add up to the number in its title, and "half" in a title is a half in the bars.
 - One name means one number: a fact called `tables` counts all tables of the module.
+- Something bad has a mark: a current problem, meant, not clear or already repaired.
 - A failure shows a failure, in the order of time. A ranked list goes from the worst down.
 - The tree of files comes after the size and before the first file to read.
 - The whole comes before the details, and the usual path before the failure.

@@ -15,6 +15,8 @@ import {findText, lead, linesOf, readScreen, shows, spread, valueAt, withoutGaps
 
 const COL = 118, ROW = 96, GAP = 24
 export const TONES = ['accent', 'good', 'warn', 'bad', 'none', 'a', 'b', 'c', 'd']
+/** Is something that sounds bad a problem, or meant? */
+export const STATES = {problem: ['warning-circle', 'bad'], intended: ['flag', 'accent'], open: ['question', 'warn'], solved: ['check-circle', 'good']}
 export const ORIGINS = {run: 'flask', read: 'code', doc: 'file-text', plan: 'flag', idea: 'lightbulb'}
 const LANGUAGES = {java: 'java', kt: 'kotlin', kts: 'kotlin', js: 'javascript', mjs: 'javascript', jsx: 'jsx', ts: 'typescript', tsx: 'tsx', py: 'python', go: 'go', rs: 'rust', rb: 'ruby', php: 'php', cs: 'csharp', swift: 'swift', scala: 'scala', c: 'c', h: 'c', cpp: 'cpp', sql: 'sql', sh: 'bash', yml: 'yaml', yaml: 'yaml', json: 'json', xml: 'markup', html: 'markup', vue: 'markup', svelte: 'markup', css: 'css', scss: 'scss', gradle: 'groovy', properties: 'properties', toml: 'toml', graphql: 'graphql', proto: 'protobuf', tf: 'hcl', dockerfile: 'docker'}
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -49,7 +51,7 @@ export function makeKit({work, project, source, colors}) {
   const require = createRequire(path.join(work, 'package.json'))
   const {words, logos} = project
   const pages = [], questions = [], used = {icons: new Set(), arts: [], facts: new Set(), proofs: new Set(), lines: new Set(), web: new Map(), stack: null}
-  let pending = [], texts = [], chapterNow = 0, full = null, now = '', data = []
+  let shelter = null, pending = [], texts = [], chapterNow = 0, full = null, now = '', data = []
   const fixed = new Set([words, words.titles ?? {}].flatMap(Object.values).filter((x) => typeof x === 'string'))
   /** What a block shows, kept for the proofs of logic.mjs. */
   const record = (kind, x) => { data.push({kind, ...x}) }
@@ -126,7 +128,7 @@ export function makeKit({work, project, source, colors}) {
     const parts = s.split(/(`[^`]+`)/)
     const code = (part) => part[0] === '`' && part.length > 2
     const filled = parts.map((part) => code(part) ? part : facts(part))
-    texts.push({raw: s, text: filled.join(''), kind: now, ...(fixed.has(s) && {fixed: true})})
+    texts.push({raw: s, text: filled.join(''), kind: now, ...(shelter && {status: shelter}), ...(fixed.has(s) && {fixed: true})})
     return filled.map((part) => code(part)
       ? `<code>${esc(part.slice(1, -1))}</code>`
       : (brands ? esc(typograph(part, project.language)).replace(brands, '\u0001$1\u0002') : esc(typograph(part, project.language)))
@@ -159,6 +161,27 @@ export function makeKit({work, project, source, colors}) {
     if (items.length < least || items.length > most) problem('count', `${block}: ${items.length} ${what}, allowed ${least === most ? least : `${least} to ${most}`}`)
     return items
   }
+
+  // ---- is it meant this way
+
+  /** What the reader has to know about anything that sounds bad: 'problem' (it is so today and should be repaired), 'solved' (it was so before),
+      'open' (nobody has said whether it is meant), ['intended', where it was decided: 'docs/decisions.md:12', 'File.java:31', 'https://...' or 'owner']. */
+  const statusOf = (given, what) => {
+    const [name, where] = [].concat(given)
+    if (!STATES[name]) { problem('options', `${what}: there is no status "${name}". Use: ${Object.keys(STATES).join(', ')}`); return null }
+    if (name === 'intended' && !where) problem('claim', `${what} says it is intended but not where that was decided. Write ['intended', 'docs/decisions.md:12'], a line of code with the comment, a link, or 'owner' if the owner said so. If nobody has said it, the status is 'open'`)
+    else if (name === 'intended' && where !== 'owner') claims.evidence(where, what)
+    return name
+  }
+  const badge = (name, small = true) => name ? `<span class="tag state ${small ? 's' : ''} t-${STATES[name][1]}" data-state="${name}">${small ? '' : icon(STATES[name][0], 20)}${esc(words.states?.[name]?.[0] ?? name)}</span>` : ''
+  /** The mark of a block or an item. Something bad without one is reported by logic.mjs, unless the page has a status. */
+  const state = (given, what, t) => {
+    const name = given ? statusOf(given, `"${what}"`) : null
+    if (t === 'bad' && !given && !shelter) record('bare', {title: String(what)})
+    return badge(name)
+  }
+  /** Draws an item under its own mark, so that the list for the second reader can name it. */
+  const under = (given, draw) => { const before = shelter; shelter = given ? [].concat(given)[0] : before; try { return draw() } finally { shelter = before } }
 
   // ---- pages
 
@@ -202,7 +225,9 @@ export function makeKit({work, project, source, colors}) {
 
   /** page('Title that states the thought', {from: ['run'], proof: 'tests', id, sub, explains: ['Word']}, [8, 6, block], [4, 3, block], ...) */
   const page = (title, options, ...blocks) => {
-    const o = take(`page "${title}"`, options, [], ['from', 'proof', 'id', 'sub', 'explains', 'example'])
+    const o = take(`page "${title}"`, options, [], ['from', 'proof', 'id', 'sub', 'explains', 'example', 'status'])
+    const status = o.status ? statusOf(o.status, 'the page') : null
+    if (status === 'intended' && !o.sub) problem('options', 'the page is intended: say in sub why it was decided so')
     if (!chapterNow && pages.length === 0) problem('order', 'the first page must be the cover')
     const good = blocks.filter((b, i) => {
       if (!Array.isArray(b) || b.length !== 3 || !(b[2] instanceof Block)) { problem('block', `item ${i + 1} is not [columns, rows, block]. HTML and texts must go through a block`); return false }
@@ -226,7 +251,7 @@ export function makeKit({work, project, source, colors}) {
     else if (o.proof) problem('proof', `"proof" is only for pages with from: ['run']`)
     if (kinds.includes('code') !== kinds.includes('notes')) problem('notes', 'code and notes go together on one page')
     if (kinds.includes('matrix') && !kinds.includes('key')) problem('block', 'a matrix needs its key on the same page')
-    add({id: o.id, title, kinds, example: !!o.example, explains: [].concat(o.explains ?? []), kind: main?.kind ?? 'empty', from: origins.filter((x) => ORIGINS[x]), html: `<h1>${(now = 'title', rich(title))}</h1>${o.sub ? `<div class="sub">${(now = 'sub', rich(o.sub))}</div>` : ''}<div class="body">${html}</div>`})
+    add({id: o.id, title, kinds, status, example: !!o.example, explains: [].concat(o.explains ?? []), kind: main?.kind ?? 'empty', from: origins.filter((x) => ORIGINS[x]), html: `<h1>${(now = 'title', rich(title))}</h1>${o.sub || status ? `<div class="sub">${badge(status, false)}<span>${o.sub ? (now = 'sub', rich(o.sub)) : esc(words.states?.[status]?.[1] ?? '')}</span></div>` : ''}<div class="body">${html}</div>`})
     now = ''
   }
   // ---- the short version
@@ -266,39 +291,46 @@ export function makeKit({work, project, source, colors}) {
 
   /** 3-6 x 3, or wide: true for 6-12 x 2 with the icon beside the text. */
   const tile = (options) => {
-    const o = take('tile', options, ['title', 'text'], ['icon', 'tone', 'small', 'wide', 'tint'])
+    const o = take('tile', options, ['title', 'text'], ['icon', 'tone', 'small', 'wide', 'tint', 'status'])
     o.icon = sign(o.icon, o.title)
     const t = tone(o.tone ?? 'accent')
     part(o.title, o.icon, t, o.text)
     record('tile', {icon: String(o.icon), title: String(o.title), tone: t})
-    return new Block('tile', o.wide ? [[6, 12], [2, 2]] : [[3, 6], [3, 3]], () =>
-      `<div class="panel tile ${o.wide ? 'wide' : ''} ${o.tint ? 'tint' : ''} t-${t}">${chip(o.icon, t)}<div class="in"><h2>${rich(o.title)}</h2>${p(o.text)}${o.small ? `<small>${rich(o.small)}</small>` : ''}</div></div>`)
+    const flag = state(o.status, o.title, t)
+    return new Block('tile', o.wide ? [[6, 12], [2, 2]] : [[3, 6], [3, 3]], () => under(o.status, () =>
+      `<div class="panel tile ${o.wide ? 'wide' : ''} ${o.tint ? 'tint' : ''} t-${t}">${flag && !o.wide ? `<div class="top">${chip(o.icon, t)}${flag}</div>` : chip(o.icon, t)}<div class="in">${flag && o.wide ? `<div class="head"><h2>${rich(o.title)}</h2>${flag}</div>` : `<h2>${rich(o.title)}</h2>`}${p(o.text)}${o.small ? `<small>${rich(o.small)}</small>` : ''}</div></div>`))
   }
 
-  /** items: [[icon, text, tone], ...] or [[icon, {title, text, right}, tone], ...]. even: rows of equal height that fill the panel. */
+  /** items: [[icon, text, tone], ...] or [[icon, {title, text, right, status}, tone], ...]. even: rows of equal height that fill the panel. */
   const list = (items, options = {}) => {
     const {tone: t = 'accent', even} = take('list', options, [], ['tone', 'even'])
     return new Block('list', [[4, 12], [2, 6]], () => `<ul class="list ${even ? 'even' : ''}">${count('list', items, 2, 7, 'items').map(([given, item, own]) => {
-      const it = typeof item === 'string' ? {text: item} : take('list item', item, ['title'], ['text', 'right'])
+      const it = typeof item === 'string' ? {text: item} : take('list item', item, ['title'], ['text', 'right', 'status'])
       const mine = tone(own ?? t), name = sign(given, it.title ?? it.text)
       part(it.title, name, mine, it.text)
-      return `<li class="t-${mine}">${even ? chip(name, mine, true) : icon(name, 28)}<div>${it.title ? `<b>${rich(it.title)}</b>` : ''}${p(it.text)}</div>${it.right ? `<small>${rich(it.right)}</small>` : ''}</li>`
+      const flag = state(it.status, it.title ?? it.text, mine)
+      return under(it.status, () => `<li class="t-${mine}">${even ? chip(name, mine, true) : icon(name, 28)}<div>${flag ? `<div class="head">${it.title ? `<b>${rich(it.title)}</b>` : ''}${flag}</div>` : it.title ? `<b>${rich(it.title)}</b>` : ''}${p(it.text)}</div>${it.right ? `<small>${rich(it.right)}</small>` : ''}</li>`)
     }).join('')}</ul>`)
   }
 
   /** A panel with a heading and a list or a text inside. Two side by side compare: before and after, safe and not safe. */
   const panel = (options, inner) => {
-    const o = take('panel', options, ['title'], ['icon', 'tone', 'tint'])
+    const o = take('panel', options, ['title'], ['icon', 'tone', 'tint', 'status'])
     const t = tone(o.tone ?? 'accent')
     if (o.icon) part(o.title, o.icon, t)
     if (!(inner instanceof Block) || !['list', 'text'].includes(inner.kind)) problem('block', `panel "${o.title}": inside a panel goes list(...) or text(...)`)
-    return new Block('panel', [[4, 12], [3, 6]], () => `<div class="panel ${o.tint ? 'tint' : ''} t-${t}"><header>${o.icon ? chip(o.icon, t) : ''}<h2>${rich(o.title)}</h2></header>${inner instanceof Block ? inner.render() : ''}</div>`)
+    // The items of a list have their own marks, unless the panel has one for all of them.
+    return new Block('panel', [[4, 12], [3, 6]], () => {
+      const flag = state(o.status, o.title, inner?.kind === 'list' ? 'none' : t)
+      const body = under(o.status, () => inner instanceof Block ? inner.render() : '')
+      return `<div class="panel ${o.tint ? 'tint' : ''} t-${t}"><header>${o.icon ? chip(o.icon, t) : ''}<h2>${rich(o.title)}</h2>${flag}</header>${body}</div>`
+    })
   }
   /** Paragraphs inside a panel. */
   const text = (...paragraphs) => new Block('text', [[0, 0], [0, 0]], () => paragraphs.map(p).join(''))
 
   /** One remark, 6-12 x 1. */
-  const note = (name, words_, t = 'accent') => new Block('note', [[6, 12], [1, 1]], () => `<div class="note t-${tone(t)}">${icon(name, 28)}<p>${rich(words_)}</p></div>`)
+  const note = (name, words_, t = 'accent', status) => new Block('note', [[6, 12], [1, 1]], () => `<div class="note t-${tone(t)}">${icon(name, 28)}${state(status, words_, t)}<p>${rich(words_)}</p></div>`)
 
   // ---- blocks for data
 
@@ -558,7 +590,7 @@ export function makeKit({work, project, source, colors}) {
     })
   }
   /** The notes of the code on the same page, one for every mark. Each one moves next to its line. [[title, text], ...] */
-  const notes = (items, t = 'accent') => new Block('notes', [[4, 6], [3, 6]], () => `<ol class="notes t-${tone(t)}">${count('notes', items, 2, 5, 'notes').map(([title, words_], i) => `<li data-note="${i + 1}"><span class="dot">${i + 1}</span><h2>${rich(title)}</h2>${p(words_)}</li>`).join('')}</ol>`)
+  const notes = (items, t = 'accent') => new Block('notes', [[4, 6], [3, 6]], () => `<ol class="notes t-${tone(t)}">${count('notes', items, 2, 5, 'notes').map(([title, words_, status], i) => `<li data-note="${i + 1}"><span class="dot">${i + 1}</span>${status ? `<div class="head"><h2>${rich(title)}</h2>${state(status, title)}</div>` : `<h2>${rich(title)}</h2>`}${p(words_)}</li>`).join('')}</ol>`)
 
   const methods = {GET: 'accent', POST: 'good', PUT: 'warn', PATCH: 'warn', DELETE: 'bad'}
   /** The headline of an endpoint page, 12x1. */

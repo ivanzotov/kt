@@ -16,7 +16,7 @@ legend(null, {from: ['read']}, {
 })
 
 page('What changes for the buyer and for the shop', {id: 'change', from: ['run'], proof: 'before'},
-  [6, 5, panel({icon: 'x-circle', tone: 'bad', title: 'Before'}, list([
+  [6, 5, panel({icon: 'x-circle', tone: 'bad', title: 'Before', status: 'solved'}, list([
     ['cursor-click', {title: 'Every click charged the card', text: 'Two clicks made two payments and two orders.'}],
     ['credit-card', {title: 'The payment came first', text: 'A sold-out book was noticed only after the payment.'}],
     ['user', {title: 'The buyer saw only an order number', text: 'The page did not say which book was paid for.'}],
@@ -143,7 +143,7 @@ screenData('Five fields of the answer are on the card', {id: 'screen', example: 
   ],
 })
 
-page('After an error the page does not change', {id: 'no-message', from: ['run'], proof: 'refused', example: true},
+page('After an error the page does not change', {id: 'no-message', from: ['run'], proof: 'refused', example: true, status: 'problem'},
   [12, 3, steps([
     {icon: 'cursor-click', tone: 'none', title: 'Mia clicks', text: 'She presses "Pay" with a card that has no money on it.'},
     {icon: 'warning-circle', tone: 'warn', title: 'The card is refused', text: 'The server answers 402 without a body.'},
@@ -158,7 +158,7 @@ page('The page draws the card without checking the status', {id: 'page-code', fr
   [4, 5, notes([
     ['The only button', 'It can be pressed again during a payment.'],
     ['The request', 'The cart and the card are fixed in this example.'],
-    ['The status is not checked', 'An answer without a body stops the script here.'],
+    ['The status is not checked', 'An answer without a body stops the script here.', 'problem'],
   ], 'c')],
   [12, 1, note('test-tube', 'You can see it yourself: let `server.js` answer `{status: 402}` instead of a payment, and press the button.')])
 
@@ -339,9 +339,9 @@ page('Double charges are prevented only for clicks on one server', {id: 'rules',
     ['bookmark-simple', {title: 'One copy per cart', text: '`setAside` returns at once for a cart that holds a copy.'}],
   ], {tone: 'good', even: true}))],
   [6, 4, panel({icon: 'warning', tone: 'bad', title: 'Not guaranteed'}, list([
-    ['play', {title: 'After a second server is started', text: 'Each server has its own lock.'}],
-    ['envelope-simple', {title: 'After an answer of Stripe is lost', text: 'The next attempt charges the card again.'}],
-    ['power', {title: 'After a restart', text: 'All orders are gone, because they are kept in memory.'}],
+    ['play', {title: 'After a second server is started', text: 'Each server has its own lock.', status: 'open'}],
+    ['envelope-simple', {title: 'After an answer of Stripe is lost', text: 'The next attempt charges the card again.', status: 'problem'}],
+    ['power', {title: 'After a restart', text: 'All orders are gone, because they are kept in memory.', status: ['intended', 'README.md:3']}],
   ], {tone: 'bad', even: true}))])
 
 whatIf(null, {id: 'whatif', from: ['run'], proof: ['tests', 'lost', 'unknown']}, {
@@ -352,14 +352,14 @@ whatIf(null, {id: 'whatif', from: ['run'], proof: ['tests', 'lost', 'unknown']},
     ['cloud-slash', 'Stripe cannot be reached', 'Without other clicks, the answer is 503 after ten seconds at most.'],
   ],
   hands: [
-    ['envelope-simple', 'The answer of Stripe is lost', 'The second attempt charges again. Refund one payment.'],
-    ['play', 'A second server is started', 'Double charges are possible. Return to one server.'],
-    ['power', 'The server is restarted', 'The orders are gone. Compare with the payments in Stripe.'],
-    ['shopping-cart', 'The number of the cart is wrong', 'The server stops and loses all orders. Start it again.'],
+    ['envelope-simple', 'The answer of Stripe is lost', 'The second attempt charges again. Refund one payment.', 'problem'],
+    ['play', 'A second server is started', 'Double charges are possible. Return to one server.', 'open'],
+    ['power', 'The server is restarted', 'The orders are gone. Compare with the payments in Stripe.', ['intended', 'README.md:3']],
+    ['shopping-cart', 'The number of the cart is wrong', 'The server stops and loses all orders. Start it again.', 'problem'],
   ],
 })
 
-failure('With two servers the card can be charged twice again', {id: 'failure', from: ['run'], proof: 'two-servers', example: true}, {
+failure('With two servers the card can be charged twice again', {id: 'failure', from: ['run'], proof: 'two-servers', example: true, status: 'open', sub: 'No document says whether the shop may run on more than one server. Ask the team.'}, {
   steps: [
     {icon: 'cursor-click', tone: 'none', when: 'first click', title: 'Server A takes it', text: 'It locks the cart in its own memory.'},
     {icon: 'cursor-click', tone: 'warn', when: 'second click', title: 'Server B takes it', text: 'Server B has no access to the lock of server A.'},
@@ -371,7 +371,7 @@ failure('With two servers the card can be charged twice again', {id: 'failure', 
   fix: 'Run one server for now. Before adding another, move the lock, the orders and the stock to a shared database',
 })
 
-failure('A lost answer of Stripe leads to a second charge', {id: 'lost', from: ['run'], proof: 'lost', example: true}, {
+failure('A lost answer of Stripe leads to a second charge', {id: 'lost', from: ['run'], proof: 'lost', example: true, status: 'problem'}, {
   steps: [
     {icon: 'credit-card', tone: 'a', when: 'first attempt', title: 'Stripe charges the card', text: 'Mia\'s money is taken, and Stripe sends its answer.'},
     {icon: 'cloud-slash', tone: 'bad', when: 'ten seconds later', title: 'The answer is lost', text: 'The module stops waiting and returns 503.'},
@@ -445,7 +445,7 @@ walkthrough('No answer and a refused card are different errors', {id: 'stripe-co
   file: 'src/StripeClient.js', lines: ['1-18'],
   notes: [
     [1, 'The longest wait', 'The cart stays locked during this time.'],
-    [13, 'Every failed request becomes "no answer"', 'After this line nobody can tell a lost answer from a request that never arrived.'],
+    [13, 'Every failed request becomes "no answer"', 'After this line nobody can tell a lost answer from a request that never arrived.', 'problem'],
     [15, 'Stripe refused the card', 'This attempt certainly took no money.'],
   ],
 })
@@ -455,7 +455,7 @@ walkthrough('The endpoint turns errors into status codes', {id: 'routes-code', f
   notes: [
     [9, 'The fields for the page', 'The card of the order needs all of them.'],
     [[11, 12, 13], 'Expected errors', 'Each one gets its status, but no text for the buyer.'],
-    [14, 'All other errors', 'They are passed on. With an unknown cart this stops the server.'],
+    [14, 'All other errors', 'They are passed on. With an unknown cart this stops the server.', 'problem'],
   ],
 })
 

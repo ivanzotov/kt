@@ -95,7 +95,7 @@ html, body { height: 100%; overflow: hidden; background: var(--page) }
   .fit section > :is(h1, .sub, .body, .words, .art, footer) { position: static; width: auto; height: auto }
   .fit section h1 { font-size: 28px; line-height: 32px; white-space: normal; overflow-wrap: anywhere }
   .fit .cover h1, .fit .opener h1 { font-size: 40px; line-height: 44px }
-  .fit .sub { white-space: normal }
+  .fit .sub { white-space: normal; flex-wrap: wrap; gap: 4px 12px }
   .fit .cover .words > small, .fit .cover .logo { position: static }
   .fit .cover .logo { align-self: flex-start }
   .fit .art { aspect-ratio: 802 / 696 }

@@ -13,6 +13,7 @@ The reader is a new developer. They want to know what the module does. Write lik
 5. **The plain word of the trade.** "Unavailable", not "down". "Overwrites", not "wipes out". "Manually", not "by hands".
 6. **A title says what the page shows**, so that it is clear in the contents, where nobody has read anything yet. No names, no riddles, no jokes, no "without which it will be hard".
 7. **A made-up person appears only after an introduction** and only where the page follows the example. Everything else is about "the user", "the buyer", "the administrator".
+8. **A problem is called a problem.** A text about a limit, a failure or a gap says whether it is a mistake of today or a decision. A neutral description leaves the reader guessing.
 
 ## Bad and good
 
@@ -25,6 +26,7 @@ The reader is a new developer. They want to know what the module does. Write lik
 | Stripe went down, the cart does not care | The cart works while Stripe is unavailable |
 | We take the prices from the warehouse | The service reads the prices from the warehouse database |
 | Everything needed is already there | The order and its items are already in the database |
+| A restart deletes all orders (and nothing else is said) | Current problem: a restart deletes all orders. Or: Intended: orders are kept in memory, because the shop is a demonstration |
 | The forgotten case quietly becomes `new` | A status that the method does not handle is shown as `new` |
 
 The same in Russian:
@@ -38,6 +40,7 @@ The same in Russian:
 | Stripe упал, а корзине всё равно | Корзина работает, даже если Stripe недоступен |
 | Цены берём со склада | Сервис читает цены из базы склада |
 | Всё нужное уже лежит в базе | Заказ и его товары уже сохранены в базе |
+| Перезапуск удаляет все заказы (и больше ничего) | Текущая проблема: перезапуск удаляет все заказы. Или: так задумано, заказы хранятся в памяти, потому что магазин учебный |
 | Забытый случай молча станет `new` | Статус, который метод не обрабатывает, показывается как `new` |
 
 Also in Russian: a dash between two nouns ("Агент — это программа"), no participle chains, the usual order of words.
@@ -48,6 +51,6 @@ The writer does not hear their own mistakes. `kt.mjs read` puts every text into 
 
 The task for the reader:
 
-> Read each numbered text as a new developer. Answer with JSON: `"ok"` if it sounds like good documentation and is clear without the page around it, otherwise the new wording. Do not change facts, names in backticks, `{numbers}` or links. Follow the rules and the examples of voice.md. Do not be polite: most first drafts need work in at least one text out of five.
+> Read each numbered text as a new developer. Answer with JSON: `"ok"` if it sounds like good documentation and is clear without the page around it, otherwise the new wording. If it describes something bad and neither the text nor the mark before it says whether that is a problem or meant this way, answer `"?"`. Do not change facts, names in backticks, `{numbers}` or links. Follow the rules and the examples of voice.md. Do not be polite: most first drafts need work in at least one text out of five.
 
-Then `kt.mjs read --answers <file.json>` puts the new wordings into the pages. Check that they are still true. A text that changes later comes back into the list.
+Then `kt.mjs read --answers <file.json>` puts the new wordings into the pages. Check that they are still true. A text that changes later comes back into the list. A text answered with `"?"` stays in it: give the page or the item a [status](document.md#evidence) and let it be read again.

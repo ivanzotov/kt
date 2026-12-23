@@ -12,7 +12,7 @@ html { -webkit-print-color-adjust: exact; print-color-adjust: exact }
 body { font: 20px/28px var(--font); color: var(--text) }
 section { position: relative; width: 1536px; height: 864px; overflow: hidden; break-after: page; background: var(--page) }
 h1 { position: absolute; left: 72px; top: 72px; width: 1392px; font-size: 40px; line-height: 48px; font-weight: 650; letter-spacing: -.02em; color: var(--ink); white-space: nowrap }
-.sub { position: absolute; left: 72px; top: 124px; width: 1392px; color: var(--mute); white-space: nowrap }
+.sub { position: absolute; left: 72px; top: 124px; width: 1392px; color: var(--mute); white-space: nowrap; display: flex; gap: 12px }
 .body { position: absolute; left: 72px; top: 168px; width: 1392px; height: 552px; display: grid; grid: repeat(6, 72px) / repeat(12, 94px); gap: 24px; grid-auto-flow: row dense }
 .block { min-width: 0; min-height: 0; position: relative; display: flex; flex-direction: column }
 .block > * { flex: 1; min-height: 0 }
@@ -37,6 +37,13 @@ svg.i { display: block; flex: none }
 .chip { width: 56px; height: 56px; border-radius: var(--radius); display: grid; place-items: center; flex: none; background: var(--soft); color: var(--tone) }
 .chip.s { width: 40px; height: 40px; border-radius: calc(var(--radius) * .7) }
 .tag { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 8px; border-radius: calc(var(--radius) * .6); font-size: 17px; line-height: 24px; font-weight: 600; white-space: nowrap; background: var(--soft); color: var(--tone) }
+
+/* Problem or meant: on the page beside the line under the title, small beside the heading of an item. */
+.state { height: 28px }
+.state.s { height: 24px; padding: 0 8px; flex: none }
+.head { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px }
+.top { display: flex; justify-content: space-between; align-items: flex-start }
+.panel > header > .state { margin-left: auto }
 
 /* The border takes one pixel of the padding, so what is inside stays on the lines. */
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 23px; display: flex; flex-direction: column; gap: 16px }

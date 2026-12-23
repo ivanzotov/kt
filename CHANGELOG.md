@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.0
+
+- Something that sounds bad now says what it is: "Current problem", "Intended", "Not clear if intended" or "Already repaired". The mark stands under the title of a page, or beside an item, a panel or a note to the code.
+- "Intended" needs the place where it was decided. If nobody has said it, the mark is "Not clear if intended".
+- The check stops on a failure page, on failing steps and on every item marked as bad without such a mark.
+- The second reader can answer "?" when a text does not show whether it is a problem or meant. The text then stays unread until the page says it.
+
 ## 0.13.3
 
 - Texts wrap again in the preview of GitHub. The mark of the open page had the same name as the label of an arrow, so after the first click no text on any page could wrap, and long lines of the contents ran over each other.

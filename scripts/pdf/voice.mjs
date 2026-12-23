@@ -46,7 +46,7 @@ export const textsOf = (pages) => {
   for (const p of pages) for (const t of p.texts ?? []) {
     // The first words of an answer carry its number, the explanation is a text like any other.
     if (p.id?.startsWith('answers') && /^\d/.test(t.raw) || t.fixed || SKIP.includes(t.kind) || seen.has(t.raw) || t.raw.replace(/`[^`]*`|\{[\w-]+\}/g, '').split(/\s+/).filter((w) => /\p{L}{2}/u.test(w)).length < 2) continue
-    seen.add(t.raw); list.push({raw: t.raw, kind: t.kind, page: p.number, title: p.title})
+    seen.add(t.raw); list.push({raw: t.raw, kind: t.kind, page: p.number, title: p.title, status: p.status, own: t.status})
   }
   return list
 }
@@ -57,7 +57,7 @@ export const unread = (work, pages) => { const had = new Set(listOf(work)); retu
 export function writeList({work, pages}) {
   const left = unread(work, pages), file = path.join(work, 'out/read.md')
   let page = 0
-  fs.writeFileSync(file, left.map((t, i) => `${t.page === page ? '' : `\n## Page ${page = t.page}. ${t.title}\n\n`}${i + 1}. ${t.raw}`).join('\n').trim() + '\n')
+  fs.writeFileSync(file, left.map((t, i) => `${t.page === page ? '' : `\n## Page ${page = t.page}. ${t.title}\n\n${t.status ? `(the page is marked: ${t.status})\n\n` : ''}`}${i + 1}. ${t.own && !t.status ? `(${t.own}) ` : ''}${t.raw}`).join('\n').trim() + '\n')
   fs.writeFileSync(path.join(work, 'out/read-list.json'), JSON.stringify(left.map((t) => t.raw)))
   return {file, count: left.length}
 }
@@ -67,11 +67,13 @@ export function takeAnswers({work, answers}) {
   const texts = JSON.parse(fs.readFileSync(path.join(work, 'out/read-list.json'), 'utf8')), wrong = []
   const missing = texts.map((_, i) => String(i + 1)).filter((n) => typeof answers[n] !== 'string' || !answers[n].trim())
   if (missing.length) return {problems: [`no answer for ${missing.length} texts: ${missing.slice(0, 12).join(', ')}. Answer "ok" or give the new wording`]}
-  const fresh = texts.map((raw, i) => [raw, answers[i + 1].trim()]).filter(([raw, a]) => a !== 'ok' && a !== raw)
+  // "?" is an answer too: the reader cannot tell whether this is a problem or meant. The text stays unread until the page says it.
+  const unclear = texts.filter((_, i) => answers[i + 1].trim() === '?')
+  const fresh = texts.map((raw, i) => [raw, answers[i + 1].trim()]).filter(([raw, a]) => a !== 'ok' && a !== '?' && a !== raw)
   if (texts.length >= 40 && !fresh.length && Object.keys(answers.worst ?? {}).length < 5) return {problems: ['not one of so many texts was improved. Name the five weakest in "worst": {"12": "why it may stay", ...}, or give them a new wording']}
   const files = fs.readdirSync(work).filter((f) => /\.mjs$/.test(f)), body = Object.fromEntries(files.map((f) => [f, fs.readFileSync(path.join(work, f), 'utf8')]))
   const quoted = (s, q) => q + s.replace(/\\/g, '\\\\').split(q).join('\\' + q).replace(/\n/g, '\\n') + q
-  const done = new Set(texts.filter((raw) => !fresh.some(([r]) => r === raw)))
+  const done = new Set(texts.filter((raw) => !unclear.includes(raw) && !fresh.some(([r]) => r === raw)))
   for (const [raw, better] of fresh) {
     let hit = false
     for (const f of files) for (const q of ["'", '"', '`']) if (body[f].includes(quoted(raw, q))) { body[f] = body[f].split(quoted(raw, q)).join(quoted(better, q)); hit = true }
@@ -79,5 +81,6 @@ export function takeAnswers({work, answers}) {
   }
   for (const f of files) fs.writeFileSync(path.join(work, f), body[f])
   fs.writeFileSync(path.join(work, 'read.json'), JSON.stringify([...new Set([...listOf(work), ...[...done].map(mark)])]))
-  return {problems: wrong, read: texts.length, changed: fresh.length - wrong.length}
+  for (const raw of unclear) wrong.push(`the reader cannot tell whether this is a problem or meant: "${raw.slice(0, 80)}". Give the page or the item a status, then let it be read again`)
+  return {problems: wrong, read: texts.length, changed: fresh.length - wrong.length + unclear.length}
 }

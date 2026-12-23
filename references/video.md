@@ -13,7 +13,7 @@ The viewer cannot flip back, so a video keeps one line of thought and leaves lis
 1. **Basics.** Who the person in the example is, what they want, and every concept the rest needs. Assume nothing is known.
 2. **Idea.** The problem, the solution without code, the map of the module, the path of one request, and why this way: which alternatives there were and what is worse about them.
 3. **Code.** For a module: the 5–8 main methods in the order the request meets them. For a pull request: every meaningful change.
-4. **Failures and assessment.** What happens on a failure, a retry or a double click; what is good, could be better, should change.
+4. **Failures and assessment.** What happens on a failure, a retry or a double click; what is good, could be better, should change. Say aloud of each weak spot whether it is a current problem, meant this way or not clear, and put the same words on the screen.
 5. **Practice.** Tests, what was checked live, rollout order and flags for a pull request, what is still open, where to start tomorrow.
 
 **Short, 3–5 minutes, 10–12 scenes:** the person and the problem, the idea, the path of one request, one failure, what to remember. No code unless asked.

@@ -69,7 +69,7 @@ meet(null, {id: 'meet'}, {
 })
 
 page('A second click no longer charges the card twice', {from: ['doc'], example: true},
-  [6, 5, panel({icon: 'x-circle', tone: 'bad', title: 'Before'}, list([
+  [6, 5, panel({icon: 'x-circle', tone: 'bad', title: 'Before', status: 'solved'}, list([
     ['cursor-click', {title: 'Every click started a payment', text: 'Two clicks on the button charged the card twice.'}],
     ['books', {title: 'The book could be sold out', text: 'Stock was checked only after the payment.'}],
     ['phone', {title: 'Buyers called support', text: 'They reported the error and asked for a refund.'}],
@@ -156,7 +156,7 @@ walkthrough('The cart is locked before the card is charged', {id: 'code', from: 
   ],
 })
 
-failure('The order is not saved when Stripe does not answer in time', {id: 'failure', from: ['run'], proof: 'tests', example: true}, {
+failure('The order is not saved when Stripe does not answer in time', {id: 'failure', from: ['run'], proof: 'tests', example: true, status: 'problem'}, {
   steps: [
     {icon: 'cursor-click', tone: 'none', when: '14:00:00', title: 'Anna presses "Pay"', text: 'The cart is locked and the book is reserved.'},
     {icon: 'cloud-slash', tone: 'bad', when: '14:00:10', title: 'No answer', text: 'The module stops waiting after ten seconds.'},
