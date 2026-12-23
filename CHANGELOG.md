@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.3
+
+- Texts wrap again in the preview of GitHub. The mark of the open page had the same name as the label of an arrow, so after the first click no text on any page could wrap, and long lines of the contents ran over each other.
+- The browser check finds a text that leaves its block in every mode, not only on a phone.
+- The logo on the cover keeps its shape in a narrow window, and the check measures it.
+
 ## 0.13.2
 
 - `firstFiles` works for a module with four parts: two rows with two files each, without a note. Before, such a page never passed the check of sizes.

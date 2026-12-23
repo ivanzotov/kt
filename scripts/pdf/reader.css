@@ -1,14 +1,15 @@
 /* The HTML document around the pages: the bar, the contents, one page at a time. The pages themselves are in layout.css.
-   Pages change without scripts: a link leads to #id, and :target shows that page. Where a preview blocks such links, reader.js sets .on.
+   Pages change without scripts: a link leads to #id, and :target shows that page. Where a preview blocks such links, reader.js sets .shown.
+   A name used here around the pages must not have a style of its own in layout.css: the whole page would get it.
    A page is 1536x864 and is shown whole, with the same margins of 72 as in the PDF. */
 html, body { height: 100%; overflow: hidden; background: var(--page) }
 .kt { height: 100vh; height: 100dvh; background: var(--page); color: var(--text); font: 15px/20px var(--font); outline: none }
 .kt [hidden] { display: none !important }
 .kt :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 .doc { display: none; height: 100%; position: relative; grid: 48px minmax(0, 1fr) / auto minmax(0, 1fr) }
-.doc:has(.page.on, .page:target, .page :target), .kt:not(:has(.page.on, .page:target, .page :target)) .doc.first { display: grid }
+.doc:has(.page.shown, .page:target, .page :target), .kt:not(:has(.page.shown, .page:target, .page :target)) .doc.first { display: grid }
 .page { display: none }
-.page:is(.on, :target, :has(:target)), .kt:not(:has(.page.on, .page:target, .page :target)) .page.first { display: grid }
+.page:is(.shown, :target, :has(:target)), .kt:not(:has(.page.shown, .page:target, .page :target)) .page.first { display: grid }
 
 .bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--line); color: var(--ink); min-width: 0 }
 .bar a, .side a { color: inherit; text-decoration: none }
@@ -20,7 +21,7 @@ html, body { height: 100%; overflow: hidden; background: var(--page) }
 .bar .which a { padding: 3px 12px; border-radius: 7px; white-space: nowrap }
 .bar .which a.now { background: var(--panel); font-weight: 600; box-shadow: 0 0 0 1px var(--line) }
 .step { display: none; align-items: center; gap: 4px }
-.kt:not(:has(.page.on, .page:target, .page :target)) .step.first { display: flex }
+.kt:not(:has(.page.shown, .page:target, .page :target)) .step.first { display: flex }
 .step span { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; color: var(--mute) }
 .step a[aria-disabled] { opacity: .3; pointer-events: none }
 
@@ -87,7 +88,7 @@ html, body { height: 100%; overflow: hidden; background: var(--page) }
   .bar .which a { padding: 3px 7px; font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis }
   .step { flex: none; gap: 0 }
   .step span { min-width: 44px; font-size: 13px }
-  .page:is(.on, :target, :has(:target)), .kt:not(:has(.page.on, .page:target, .page :target)) .page.first { display: block }
+  .page:is(.shown, :target, :has(:target)), .kt:not(:has(.page.shown, .page:target, .page :target)) .page.first { display: block }
   .fit { width: auto; height: auto; overflow: visible }
   .fit section { transform: none; min-width: 0; width: auto; height: auto; min-height: 0; overflow: visible; padding: 20px 16px; display: flex; flex-direction: column; gap: 16px }
   .fit section * { translate: none !important }
@@ -96,6 +97,7 @@ html, body { height: 100%; overflow: hidden; background: var(--page) }
   .fit .cover h1, .fit .opener h1 { font-size: 40px; line-height: 44px }
   .fit .sub { white-space: normal }
   .fit .cover .words > small, .fit .cover .logo { position: static }
+  .fit .cover .logo { align-self: flex-start }
   .fit .art { aspect-ratio: 802 / 696 }
   .fit .body { display: block }
   .fit .block { overflow-x: auto; display: block; margin-bottom: 16px }

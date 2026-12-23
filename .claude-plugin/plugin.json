@@ -1,7 +1,7 @@
 {
   "name": "kt",
   "description": "Explains a module, pull request or task to a developer who has never seen the code, as an interactive HTML document, a PDF or a narrated video.",
-  "version": "0.13.2",
+  "version": "0.13.3",
   "author": {
     "name": "Ivan Zotov",
     "url": "https://github.com/ivanzotov"

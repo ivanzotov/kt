@@ -28,6 +28,16 @@
         const small = all('section :is(p, b, small, li, td, th, h2, div, span)', page).find((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) && !e.closest('svg, .code, .dot, code') && parseFloat(getComputedStyle(e).fontSize) < 16.9)
         if (small) say(`${where}: text of ${getComputedStyle(small).fontSize}: "${words(small)}"`)
         if (main.scrollWidth > main.clientWidth + 1) say(`${where}: ${main.scrollWidth - main.clientWidth}px stick out to the right`)
+        // The pages were checked before they came into the document. Here a text may only be wider than its block if a style around the page got into it.
+        if (MODE !== 'phone') for (const b of all('.body > .block', page)) {
+          const own = b.getBoundingClientRect(), walk = document.createTreeWalker(b, NodeFilter.SHOW_TEXT), range = document.createRange()
+          while (walk.nextNode()) {
+            if (!walk.currentNode.data.trim() || walk.currentNode.parentElement.closest('svg, details:not([open]) > div')) continue
+            range.selectNodeContents(walk.currentNode)
+            const r = range.getBoundingClientRect()
+            if (r.width && (r.right > own.right + 2 || r.bottom > own.bottom + 2)) { say(`${where}: text leaves its block: "${walk.currentNode.data.trim().slice(0, 40)}"`); break }
+          }
+        }
         if (MODE !== 'phone') {
           const sheet = page.querySelector('section').getBoundingClientRect(), fit = page.querySelector('.fit').getBoundingClientRect(), scale = sheet.width / 1536
           if (!(scale > .69)) say(`${where}: the page is drawn at ${scale.toFixed(2)} of its size`)
@@ -46,6 +56,8 @@
             }
           }
         }
+        const logo = page.querySelector('img.logo'), side = logo?.getBoundingClientRect()
+        if (logo?.naturalHeight && Math.abs(side.width / side.height / (logo.naturalWidth / logo.naturalHeight) - 1) > .03) say(`${where}: the logo is stretched`)
         for (const d of all('.told', page)) {
           d.querySelector('summary').click()
           const panel = d.closest('.ask').getBoundingClientRect(), text = d.querySelector('div')

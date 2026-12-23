@@ -336,6 +336,8 @@ try {
       ['an answer without room', 'too long for its place', (s) => s.replace(/(<details class="told">[\s\S]*?<b>)/, '$1' + 'A very long answer. '.repeat(60))],
       ['a search that finds nothing', 'the search does not', (s) => s.replace('oninput="', 'data-off3="')],
       ['small letters from the bar', 'text of 15px', (s) => s.replace('.fit section { font: 20px/28px var(--font);', '.fit section {')],
+      ['a style that gets into the page', 'text leaves its block', (s) => s.replace('.page { display: none }', '.page { display: none; white-space: nowrap }')],
+      ['a stretched logo', 'the logo is stretched', (s) => s.replace('</h1>', `</h1><img class="logo" alt="" style="width:300px;height:40px" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='40'/%3E">`)],
       ['two things with one name', 'the same id', (s) => s.replace('<div class="away"', '<i id="map"></i><div class="away"')],
     ]
     for (const [name, part, change] of damage) {

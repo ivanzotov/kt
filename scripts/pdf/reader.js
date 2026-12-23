@@ -10,7 +10,7 @@ const doc = all('.doc').find(seen)
 const go = (id) => {
   const goal = document.getElementById(id), page = goal && goal.closest('.page')
   if (!page) return
-  if (boxed) { all('.page.on').forEach((e) => e.classList.remove('on')); page.classList.add('on') } else location.hash = id
+  if (boxed) { all('.page.shown').forEach((e) => e.classList.remove('shown')); page.classList.add('shown') } else location.hash = id
   for (const e of all('.fold')) if (matchMedia('(max-width: 1359px)').matches) e.checked = false
   all('.main').forEach((e) => { e.scrollTop = 0 })
 }

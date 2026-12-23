@@ -87,7 +87,7 @@ export function makeReader({versions, project, colors, work, stamp = '', pack}) 
   }).join('\n')
 
   // The page that is shown is marked in the contents and has its own arrows.
-  const marks = versions.flatMap((v) => v.pages.map((p) => { const x = (v.short && both ? 's-' : '') + p.id, now = `.kt:has(#${x}.on, #${x}:target, #${x} :target)`; return `${now} .side a[href="#${x}"]{background:var(--soft);color:var(--ink);font-weight:600}${now} [id="${x}--step"]{display:flex}` })).join('\n')
+  const marks = versions.flatMap((v) => v.pages.map((p) => { const x = (v.short && both ? 's-' : '') + p.id, now = `.kt:has(#${x}.shown, #${x}:target, #${x} :target)`; return `${now} .side a[href="#${x}"]{background:var(--soft);color:var(--ink);font-weight:600}${now} [id="${x}--step"]{display:flex}` })).join('\n')
   const pairs = [1, 2, 3, 4, 5].map((n) => `.body:has([data-note="${n}"]:hover) [data-mark="${n}"],.body:has([data-mark="${n}"]:hover) [data-note="${n}"]{background:color-mix(in srgb,var(--tone,var(--accent)) 24%,transparent)}`).join('\n')
 
   // Only the letters that are used, only the part of a screenshot that is shown.
