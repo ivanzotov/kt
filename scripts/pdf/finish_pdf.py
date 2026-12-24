@@ -6,7 +6,7 @@
 
     uv run finish_pdf.py printed.pdf info.json result.pdf
 
-kt.mjs runs it as the last step of a build.
+The engine runs it as the last step of a build.
 
 info.json, with pages counted from 1:
 

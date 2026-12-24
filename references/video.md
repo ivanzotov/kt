@@ -2,6 +2,8 @@
 
 A narrated video, 1920×1080, with subtitles. The template in [assets/video](../assets/video) (Remotion) draws the scenes, times them to the voice and checks them.
 
+The video shares Basics, Skills, Icons, Diagrams, Logos and Illustrations of [design.md](design.md). Its sizes and layout are on this page.
+
 Contents: [Story](#story) · [Narration](#narration) · [Scenes](#scenes) · [Steps](#steps) · [Voice](#voice) · [Checks](#checks) · [Traps](#traps)
 
 ## Story

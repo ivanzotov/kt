@@ -2,10 +2,13 @@
 import {createHash} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import {skill} from './skill.mjs'
 
-export const WORDS = JSON.parse(fs.readFileSync(new URL('./words.json', import.meta.url), 'utf8'))
+const WORDS = JSON.parse(fs.readFileSync(new URL('./words.json', import.meta.url), 'utf8'))
+/** The fixed words of a language, with those of the skill. Nothing for a language that words.json does not have. */
+export const wordsOf = (language) => WORDS[language] && {...WORDS[language], ...skill.words?.[language], states: {...WORDS[language].states, ...skill.words?.[language]?.states}}
 /** The fixed words of the language of the document. project.json gives them only for a language that words.json does not have. */
-export const withWords = (project) => ({...project, own: project.words ?? {}, words: {...(WORDS[String(project.language ?? '').slice(0, 2)] ?? {}), ...project.words}})
+export const withWords = (project) => ({...project, own: project.words ?? {}, words: {...(wordsOf(String(project.language ?? '').slice(0, 2)) ?? {}), ...project.words}})
 
 const NAMES = 'Анна Мария Ольга Елена Наталья Екатерина Юлия Ирина Татьяна Светлана Иван Пётр Дмитрий Алексей Сергей Андрей Михаил Павел Николай Александр Александра Максим Кирилл Денис Виктор Олег Игорь Артём Антон Даша Маша Саша Петя Вася Anna Alice Bob John Mary Maria Jane Peter Emma Olivia Liam Noah James David Sarah Emily Michael Robert Linda Susan Tom Kate Lucy Jack Carol Dave Olga Ivan'.split(' ')
 const stem = (w) => /\p{Script=Cyrillic}/u.test(w) ? (w.length > 3 ? w.slice(0, -1) : w) + '\\p{L}{0,3}' : w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "(?:'s|’s)?"

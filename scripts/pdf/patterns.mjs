@@ -1,15 +1,7 @@
 // Ready pages for the topics that every document has. The arrangement, the icons and the headings are fixed here,
 // the content comes from pages.mjs. Everything else is built freely from the blocks of kit.mjs.
 // Every ready page is called as: name('Title', {from, proof, id, sub}, {its data}).
-
-/** The short document: what it needs, as ready pages or kinds of blocks, and why. */
-export const SHORT = [
-  [['map'], 'who talks to whom'], [['tree'], 'where the files are'], [['sequence', 'steps'], 'the main path in order'], [['code'], 'the one function to know'],
-  [['failure', 'complaints', 'whatIf'], 'what breaks and what to do'], [['ask'], 'three questions'],
-]
-
-/** Topics the strict check wants to see made by a ready page, or explained in ownDesign of project.json. */
-export const EXPECTED = ['legend', 'glossary', 'stack', 'size', 'tree', 'firstFiles', 'assessment', 'questions', 'request', 'operations', 'whatIf', 'failure', 'complaints', 'walkthrough', 'priorities']
+import {skill} from './skill.mjs'
 
 const NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'].map((n) => 'number-circle-' + n)
 
@@ -35,7 +27,7 @@ export function makePatterns({blocks, words, project, take, count, problem, page
   }
 
   /** A recorded screen is a proof by itself. */
-  const seenBy = (names) => names.every((n) => screenOf(n)?.recorded) ? {from: ['run'], proof: names} : {from: ['read']}
+  const seenBy = (names) => names.every((n) => screenOf(n)?.recorded && !screenOf(n).sketch) ? {from: ['run'], proof: names} : {from: ['read']}
 
   return {
     /** What the colours and marks mean. parts: {part: text}, grades: [good, better, change], origins: {run, read, plan, idea...: text}, note: [icon, text] */
@@ -108,7 +100,7 @@ export function makePatterns({blocks, words, project, take, count, problem, page
       [6, 3, example({title: d.status, lang: 'json', text: d.answer})]]),
 
     /** An answer and the screen that shows it: the component on the left, the JSON on the right, an arrow from every field to its place.
-        screen: a record made with kt.mjs screen <name> <url> --select '...' --data 'GET /...'; alt: what it shows, in a sentence.
+        screen: a record made with the command screen <name> <url> --select '...' --data 'GET /...'; alt: what it shows, in a sentence.
         component: the file that draws it. links: 1-6 {field: 'items[0].title', shows: 'the text on the screen', how: 'what the component does with it'}.
         shows may be left out if the screen shows the value itself. how is needed when it shows something else: true as "Paid".
         at: [left, top, width, height] in % instead of shows for a place without text. The answer is the recorded one, or answer: JSON as text. */
@@ -118,19 +110,25 @@ export function makePatterns({blocks, words, project, take, count, problem, page
       pages.at(-1).pattern = 'screenData'
     },
 
-    /** A changed look: the component before and now. before, after: {screen, alt}, two records of kt.mjs screen, the first one made on the old code (--in).
+    /** A changed look: the component before and now. before, after: {screen, alt}, two records of the command screen, the first one made on the old code (--in).
+        A skill that plans a change gives after as {sketch, alt}: a record made with --sketch of a screen that is not built yet. It is marked as a sketch.
         changes: 2-3 {title, text, before, after}: the text on the old and on the new screen that shows the change, or [left, top, width, height] in %. One of them is enough. */
     beforeAfter: (title, options, data) => {
       const d = take('beforeAfter', data, ['before', 'after', 'changes'])
-      const [old, now] = ['before', 'after'].map((k) => take(`beforeAfter ${k}`, d[k], ['screen', 'alt'])), [a, b] = [old, now].map((x) => screenOf(x.screen))
+      const old = take('beforeAfter before', d.before, ['screen', 'alt']), now = take('beforeAfter after', d.after, ['alt'], ['screen', 'sketch'])
+      if (now.sketch && !skill.sketch) problem('options', 'beforeAfter: this document shows only screens that exist. Give after as screen: a record of the running app, and not as sketch')
+      else if (!now.screen === !now.sketch) problem('options', `beforeAfter: after needs ${skill.sketch ? 'screen or sketch, one of them' : 'screen'}`)
+      const planned = skill.sketch && !!now.sketch
+      now.screen ??= now.sketch
+      const [a, b] = [old, now].map((x) => screenOf(x.screen))
       const changes = count('beforeAfter', d.changes, 2, 3, 'changes').map((x) => take('beforeAfter change', x, ['title', 'text'], ['before', 'after']))
       changes.forEach((x, i) => { if (!x.before && !x.after) problem('options', `beforeAfter, change ${i + 1}: say in before or after where it is seen`) })
-      if (a && b && a.bytes.equals(b.bytes)) problem('proof', `beforeAfter: "${old.screen}" and "${now.screen}" are the same picture. Record the old one on the code before the change: kt.mjs screen ${old.screen} <url> --in <folder with the old code>`)
+      if (a && b && a.bytes.equals(b.bytes)) problem('proof', `beforeAfter: "${old.screen}" and "${now.screen}" are the same picture. Record the old one on the code before the change: ${skill.name}.mjs screen ${old.screen} <url> --in <folder with the old code>`)
       const marks = (k) => changes.flatMap((x, i) => x[k] ? [[x[k], i + 1]] : [])
       const told = list(changes.map((x, i) => [NUMBERS[i], {title: x.title, text: x.text}]), {even: true})
       // High components stand beside the changes, wide ones above them.
       const high = [a, b].some((s) => s && s.height > s.width * .8)
-      const looks = [look(old.screen, old.alt, words.lookBefore, marks('before')), look(now.screen, now.alt, words.lookNow, marks('after'))]
+      const looks = [look(old.screen, old.alt, words.lookBefore, marks('before')), look(now.screen, now.alt, planned ? words.lookPlanned ?? words.lookNow : words.lookNow, marks('after'), planned)]
       page(title, {...seenBy([now.screen]), ...options}, ...(high ? [...looks.map((x) => [4, 6, x]), [4, 6, panel({title: words.changes, icon: 'list-numbers', tone: 'none'}, told)]] : [...looks.map((x) => [6, 4, x]), [12, 2, told]]))
       pages.at(-1).pattern = 'beforeAfter'
     },

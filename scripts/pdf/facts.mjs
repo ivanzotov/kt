@@ -3,6 +3,7 @@ import {execFileSync, execSync} from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import {nearest} from './kit.mjs'
+import {skill} from './skill.mjs'
 
 export const git = (folder, ...args) => execFileSync('git', ['-C', folder, ...args], {encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe']}).trim()
 export const repoFolder = (work, project) => path.resolve(work, String(project.repo ?? '').replace(/^~(?=\/)/, process.env.HOME ?? ''))
@@ -45,7 +46,11 @@ export function readSource({work, project, problem}) {
   }
 
   // ---- a clean copy of the commit
-  const {copy, files, texts: byFile} = cleanCopy(repo, source.commit, path.join(work, 'out/code')), texts = Object.values(byFile)
+  const {copy, files, texts: byFile} = cleanCopy(repo, source.commit, path.join(work, 'out/code'))
+  // A skill may know files of the repository that are no code, like the plan it describes.
+  const apart = skill.notCode?.({work, project, repo})
+  if (apart) for (const f of files.filter(apart)) { files.splice(files.indexOf(f), 1); delete byFile[f] }
+  const texts = Object.values(byFile)
   source.files.push(...files)
   for (const part of [...files, ...texts]) for (const w of part.match(IDENT) ?? []) source.words.add(w)
   // The screens may live in a repository of their own.
@@ -146,10 +151,10 @@ export function readSource({work, project, problem}) {
   return source
 }
 
-/** node kt.mjs prove <name> [--in folder] -- <command>: runs it and writes down what happened. */
+/** The command prove <name> [--in folder] -- <command>: runs it and writes down what happened. */
 export function prove({work, project, name, folder, command}) {
   const where = path.resolve(folder ?? repoFolder(work, project))
-  if (!/^[a-z][\w-]*$/.test(name ?? '') || !command) throw new Error('kt.mjs prove <name> [--in <folder>] -- <command>')
+  if (!/^[a-z][\w-]*$/.test(name ?? '') || !command) throw new Error(`${skill.name}.mjs prove <name> [--in <folder>] -- <command>`)
   const commit = git(where, 'rev-parse', 'HEAD')
   const started = new Date()
   let exit = 0, output = ''

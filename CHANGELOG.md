@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.0
+
+- The engine of the document can serve other skills. What makes it a knowledge transfer now stands in three files: the command `kt.mjs`, `profile.mjs` and `complete.mjs`. The other files of `scripts/pdf/` name no skill.
+- Nothing changes in a document: the example of the README came out with the same pages, pixel for pixel, and the same messages.
+- A skill that plans a change may show a screen that is not built yet, as a sketch with a mark on the picture. kt refuses one: it shows only screens that exist.
+- The HTML check no longer says that the font for code does not load when a document has no code at all.
+- `next` works in a folder that has only the short version and no `pages.mjs`.
+
 ## 0.14.1
 
 - The tree shows every folder of a module with many of them, up to 29. The number of files stands in the row of the folder, and the rows that are left show the files to read first. Before, the last folders were missing without a word, and such a module could not have a short version.

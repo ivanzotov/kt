@@ -6,7 +6,7 @@ This repository is one agent skill. The root is the skill folder: whoever instal
 |---|---|
 | `SKILL.md` | The entry point. Loaded whenever the skill runs, so only what both formats need |
 | `references/` | Read only for the format that was asked for |
-| `scripts/pdf/` | The engine of the HTML document and the PDF, run from the skill folder and never copied: `kt.mjs` the commands, `kit.mjs` the blocks, `patterns.mjs` the ready pages, `icons.json` the icons, `colors.mjs` the palette, `typography.mjs` the scale, the fonts and the small typography, `survey.mjs` what a script finds in the code, `screen.mjs` records a screen and connects it with an answer, `logic.mjs` what can be proved about a page, `signs.mjs` which icon fits a title, `tree.mjs` the files of the module, `voice.mjs` the example and the reading, `words.json` the fixed words and titles, `facts.mjs` code, numbers and proofs, `claims.mjs` arrows, tables and evidence, `wording.json` officialese, `rules.mjs` text and completeness, `audit.js` layout, `finish_pdf.py` navigation of a PDF, `reader.mjs` the HTML document with `reader.css`, `reader.js` (what it does by itself), `reader-check.js` (tries it out) and `pack.py` (fonts and pictures) |
+| `scripts/pdf/` | The engine of the HTML document and the PDF, run from the skill folder and never copied: `kt.mjs` the command, `engine.mjs` what it does, `profile.mjs` and `complete.mjs` what only a knowledge transfer needs (see [the profile](#the-profile)), `skill.mjs` the fields of a profile, `kit.mjs` the blocks, `patterns.mjs` the ready pages, `icons.json` the icons, `colors.mjs` the palette, `typography.mjs` the scale, the fonts and the small typography, `survey.mjs` what a script finds in the code, `screen.mjs` records a screen and connects it with an answer, `logic.mjs` what can be proved about a page, `signs.mjs` which icon fits a title, `tree.mjs` the files of the module, `voice.mjs` the example and the reading, `words.json` the fixed words and titles, `facts.mjs` code, numbers and proofs, `claims.mjs` arrows, tables and evidence, `wording.json` officialese, `rules.mjs` settings and text, `audit.js` layout, `finish_pdf.py` navigation of a PDF, `reader.mjs` the HTML document with `reader.css`, `reader.js` (what it does by itself), `reader-check.js` (tries it out) and `pack.py` (fonts and pictures) |
 | `assets/pdf/` | What `kt.mjs new` copies into a work folder: sample pages, colours, words, pictures |
 | `assets/video/` | The Remotion template, copied into every new video |
 | `.claude-plugin/` | The plugin manifest and the marketplace entry |
@@ -23,6 +23,14 @@ This repository is one agent skill. The root is the skill folder: whoever instal
 - **The HTML works without `<script>`.** GitHub's preview does not run it. A new feature works with links and CSS alone, or sits in the handlers of `reader.js` and is no loss without them. Never work around the preview's rules. Try a change in Safari and Firefox too, `build` only uses Chrome.
 - **One rule, one place.** What both formats need goes to `SKILL.md`; the rest goes to one file in `references/`.
 - **Version.** Keep it equal in `.claude-plugin/plugin.json` and at the top of `CHANGELOG.md`. Raise it when the behaviour changes: installed plugins update only on a new version.
+
+## The profile
+
+Other skills build their documents with this engine: they copy the files of `scripts/pdf/` and keep them equal to the ones here.
+
+- **Only three files know that this is kt**: `kt.mjs`, `profile.mjs` and `complete.mjs`. They hold the name of the command, the sample folder, the ready pages a document must have, the check of completeness and the hints of `next`.
+- **Every other file of `scripts/pdf/` names no skill.** A message says `${skill.name}.mjs`, and what differs between skills is read from `skill` of `skill.mjs`. A new difference becomes a field there, with a line in the comment of `skill.mjs`.
+- **A field that kt does not set changes nothing in kt.** `sketch` is such a field: with it a page may show a screen that is not built yet, marked on the picture. kt shows only screens that exist.
 
 ## Checks
 

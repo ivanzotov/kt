@@ -1,6 +1,6 @@
 # Design reference
 
-Rules for the HTML document and the PDF. The video shares Basics, Skills, Icons, Diagrams, Logos and Illustrations; its sizes and layout are in [video.md](video.md).
+Rules for the HTML document and the PDF.
 
 Contents: [Basics](#basics) · [Skills](#skills) · [Icons](#icons) · [Grid and composition](#grid-and-composition) · [Diagrams](#diagrams) · [Code](#code) · [Endpoints](#endpoints) · [Logos](#logos) · [Illustrations](#illustrations)
 
@@ -85,7 +85,7 @@ Every document is built on one grid, from ready blocks. HTML is not accepted, an
 | Which field of an answer stands where on the screen | `screenData` |
 | The assessment and the questions of a chapter | `assessment`, `questions` |
 
-The strict check asks for each of them, for the two pages with screens only when [the user sees the result](document.md#what-the-user-sees). If the module has no such topic, or another page explains it better, say why in `ownDesign` of `project.json`.
+The strict check asks for the ones the skill expects in every document, and for the two pages with screens only when the user sees the result: see [document.md](document.md). If the module has no such topic, or another page explains it better, say why in `ownDesign` of `project.json`.
 
 **All other pages are free**: the story, the maps, the scenarios, the decisions. Build them from blocks and look for the best picture of that one idea. **Choose the block by what the page says**, not by what is quickest:
 

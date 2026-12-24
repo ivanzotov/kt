@@ -1,5 +1,6 @@
 // What a script can find in the module without understanding it: endpoints, tables, things that start by themselves, settings, tests.
 // The list is a floor, not a ceiling. The document must show every endpoint and table of it, and may show more.
+import {skill} from './skill.mjs'
 
 const METHODS = 'GET|POST|PUT|PATCH|DELETE'
 const join = (...parts) => ('/' + parts.map((p) => String(p ?? '').replace(/^\/+|\/+$/g, '')).filter(Boolean).join('/')).replace(/\/+/g, '/')
@@ -157,7 +158,7 @@ export function surveyText(found, libraries) {
     ...list('Tests', found.tests.map((t) => `${t.file}   ${t.count} tests`), 'none found'),
     ...list('Libraries it imports', [...new Set(Object.keys(libraries).map((n) => /^\w+(\.\w+){2}/.test(n) && !n.includes('/') ? n.split('.').slice(0, 3).join('.') : n))].sort(), 'none found'),
     '',
-    ...(found.visual.length || found.onScreen.length ? ['What the user sees must be shown: record it with kt.mjs screen, then use beforeAfter(...) for a changed look and screenData(...) for an answer on a screen.'] : []),
+    ...(found.visual.length || found.onScreen.length ? [`What the user sees must be shown: record it with ${skill.name}.mjs screen, then use beforeAfter(...) for a changed look and screenData(...) for an answer on a screen.`] : []),
     'The document must show every endpoint and every table, or give the reason in leaveOut of project.json.',
     'A script finds only what is written in a usual way. Read the code as well: what you find and the list does not have belongs in the document too.',
   ].join('\n')

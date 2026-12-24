@@ -41,6 +41,7 @@ const cases = [
   ['another icon for a part', 'parts', 'gives this part credit-card', 'pages.mjs', "icon: 'credit-card', tone: 'a', title: 'Payments'", "icon: 'receipt', tone: 'a', title: 'Payments'"],
   ['two parts of one colour', 'settings', 'have the same tone', 'project.json', '"browser", "tone": "c"', '"browser", "tone": "b"'],
   ['a ready page without its data', 'options', '"threat" is missing', 'pages.mjs', "threat: 'If", "treat: 'If"],
+  ['a sketch instead of a recorded screen', 'options', 'only screens that exist', 'pages.mjs', "after: {screen: 'order'", "after: {sketch: 'order'"],
   ['a ready page never used', 'ready', 'made with legend', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
   ['a failure without a status', 'logic', 'whether that is a problem or meant', 'pages.mjs', "example: true, status: 'problem'}", 'example: true}'],
   ['something bad without a status', 'logic', 'the reader cannot see whether', 'pages.mjs', "title: 'Before', status: 'solved'}", "title: 'Before'}"],

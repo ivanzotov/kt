@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {git} from './facts.mjs'
 import {sameRoute} from './survey.mjs'
+import {skill} from './skill.mjs'
 
 export const PAD = 8
 const wait = (ms) => new Promise((done) => setTimeout(done, ms))
@@ -44,15 +45,17 @@ function readTexts(select, pad) {
   return {area, texts: found}
 }
 
-/** kt.mjs screen <name> <url>: a picture and a record in screens/. */
-export async function recordScreen({chrome, work, repo, name, url, select, data, saved, width = 1280, click = [], signIn}) {
-  if (!/^[a-z][\w-]*$/.test(name ?? '') || !/^(https?|file):/.test(url ?? '')) throw new Error("kt.mjs screen <name> <url> [--select '.card'] [--data 'GET /orders/1042'] [--answer <file.json>] [--click '.open'] [--width 1280] [--in <folder of the app>] [--sign-in] [--work <folder>]")
+/** The command screen <name> <url>: a picture and a record in screens/. */
+export async function recordScreen({chrome, work, repo, name, url, select, data, saved, width = 1280, click = [], signIn, sketch}) {
+  if (sketch && !skill.sketch) throw new Error('This document shows only screens that exist, so it takes no sketch. Record the running app')
+  if (sketch && !/^file:/.test(url ?? '')) throw new Error('--sketch takes an HTML file of the work folder, not a running app')
+  if (!/^[a-z][\w-]*$/.test(name ?? '') || !/^(https?|file):/.test(url ?? '')) throw new Error(skill.name + ".mjs screen <name> <url> [--select '.card'] [--data 'GET /orders/1042'] [--answer <file.json>] [--click '.open'] [--width 1280] [--in <folder of the app>] [--sign-in] [--work <folder>]")
   const [, method, route] = data?.match(/^(GET|POST|PUT|PATCH|DELETE) (\/\S*)$/) ?? []
   if (data && !route) throw new Error(`--data is a method and a path, like 'GET /orders/1042', got "${data}"`)
   if (saved && !route) throw new Error("--answer needs --data 'GET /...' as well: which endpoint gave this answer?")
   const file = saved && {method, route: route.replace(/\?.*/, ''), status: 200, body: JSON.parse(fs.readFileSync(saved, 'utf8')), saved: true}
   const commit = git(repo, 'rev-parse', 'HEAD'), changed = git(repo, 'status', '--porcelain').split('\n').filter((l) => l && !l.startsWith('??'))
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'kt-screen-'))
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), skill.name + '-screen-'))
   const browser = spawn(chrome, [...(signIn ? [] : ['--headless=new']), '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], {stdio: 'ignore'})
   let socket
   try {
@@ -102,7 +105,7 @@ export async function recordScreen({chrome, work, repo, name, url, select, data,
     const {data: png} = await send('Page.captureScreenshot', {format: 'png', captureBeyondViewport: true, clip: {...area, scale: 1}})
     const got = file || answer && await answer.catch(() => null)
     if (route && !got) throw new Error(`the page never got a JSON answer to ${data}. It asked for: ${[...new Set([...asked.values()].map((r) => `${r.method} ${new URL(r.url).pathname}`))].filter((x) => !/\.(m?js|css|png|svg|woff2?|ico)$/.test(x)).slice(0, 12).join(', ') || 'nothing'}. If the server of the frontend asks for it (Next.js, Rails), save the answer to a file, with curl or from the mock data of the frontend, and add --answer <file.json>`)
-    const record = {page: new URL(url).pathname, select: select ?? '', commit, changed, at: new Date().toISOString(), width: area.width, height: area.height, texts, ...(got && {answer: got})}
+    const record = {page: new URL(url).pathname, select: select ?? '', commit, changed, at: new Date().toISOString(), width: area.width, height: area.height, texts, ...(got && {answer: got}), ...(sketch && {sketch: true})}
     fs.mkdirSync(path.join(work, 'screens'), {recursive: true})
     fs.writeFileSync(path.join(work, 'screens', name + '.png'), Buffer.from(png, 'base64'))
     fs.writeFileSync(path.join(work, 'screens', name + '.json'), JSON.stringify(record, null, 1))

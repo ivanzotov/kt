@@ -166,6 +166,9 @@ td:first-child { color: var(--ink); font-weight: 600 }
 .view figcaption { display: flex; align-items: center; gap: 8px; height: 47px; padding: 0 16px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 17px; line-height: 24px; color: var(--mute) }
 .view .pic { position: absolute }
 .view img { display: block; width: 100%; height: 100% }
+/* A screen that is not built yet. The mark stands on the picture, so nobody takes it for a record. */
+.view .pic.sketch { outline: 2px dashed var(--warn); outline-offset: 2px }
+.view .pic.sketch b { position: absolute; left: 0; top: 0; padding: 0 12px; border-bottom-right-radius: calc(var(--radius) * .6); background: var(--panel); color: var(--text); font-size: 17px; line-height: 24px; font-weight: 600; box-shadow: 0 0 0 2px var(--warn) }
 .spot { position: absolute; border: 2px solid var(--accent); border-radius: 6px }
 .view .dot { position: absolute; width: 24px; height: 24px; background: var(--accent); box-shadow: 0 0 0 2px var(--panel) }
 .linked { position: relative; display: grid; grid-template-columns: 640px 640px; justify-content: space-between }
@@ -212,7 +215,7 @@ footer .num { min-width: 72px; text-align: right; font-variant-numeric: tabular-
 /* Everything that is not the finished PDF says so. */
 .stamp { position: absolute; right: 72px; top: 24px; font: 650 17px/24px var(--mono); letter-spacing: .1em; color: var(--bad) }
 
-/* kt.mjs grid */
+/* the command grid */
 .rhythm { position: absolute; inset: 0; pointer-events: none; z-index: 9 }
 
 /* The files of the module. */

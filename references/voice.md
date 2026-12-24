@@ -47,10 +47,10 @@ Also in Russian: a dash between two nouns ("Агент — это програм
 
 ## Reading by somebody else
 
-The writer does not hear their own mistakes. `kt.mjs read` puts every text into one list without the layout. Give the list and this page to a fresh agent, and nothing else: no code, no pages, no explanation. If you cannot start one, read the list yourself, aloud, one text at a time.
+The writer does not hear their own mistakes. The command `read` puts every text into one list without the layout. Give the list and this page to a fresh agent, and nothing else: no code, no pages, no explanation. If you cannot start one, read the list yourself, aloud, one text at a time.
 
 The task for the reader:
 
 > Read each numbered text as a new developer. Answer with JSON: `"ok"` if it sounds like good documentation and is clear without the page around it, otherwise the new wording. If it describes something bad and neither the text nor the mark before it says whether that is a problem or meant this way, answer `"?"`. Do not change facts, names in backticks, `{numbers}` or links. Follow the rules and the examples of voice.md. Do not be polite: most first drafts need work in at least one text out of five.
 
-Then `kt.mjs read --answers <file.json>` puts the new wordings into the pages. Check that they are still true. A text that changes later comes back into the list. A text answered with `"?"` stays in it: give the page or the item a [status](document.md#evidence) and let it be read again.
+Then `read --answers <file.json>` puts the new wordings into the pages. Check that they are still true. A text that changes later comes back into the list. A text answered with `"?"` stays in it: give the page or the item a [status](document.md#evidence) and let it be read again.

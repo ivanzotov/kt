@@ -83,6 +83,8 @@
       out.click(); await tick()
       if (kt.querySelector('.away').hidden || kt.querySelector('.away input').value !== out.getAttribute('href')) say('a link to another site shows no address in a preview')
     }
+    // A font that no page uses is never asked for, so it is asked for here: a short document may have no code.
+    await Promise.allSettled([...document.fonts].map((f) => f.load()))
     for (const name of new Set([...document.fonts].map((f) => f.family.replace(/["']/g, '')))) if (![...document.fonts].some((f) => f.family.replace(/["']/g, '') === name && f.status === 'loaded')) say(`the font ${name} does not load`)
     for (const e of all('img')) if (!e.naturalWidth) say(`a picture does not load: ${e.alt.slice(0, 40)}`)
   } catch (e) { say(`the check stopped: ${e.message}`) }

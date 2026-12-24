@@ -12,12 +12,14 @@ import {fileURLToPath} from 'node:url'
 import {makeClaims} from './claims.mjs'
 import {makePatterns} from './patterns.mjs'
 import {findText, lead, linesOf, readScreen, shows, spread, valueAt, withoutGaps, writeAnswer} from './screen.mjs'
+import {skill} from './skill.mjs'
 
 const COL = 118, ROW = 96, GAP = 24
 export const TONES = ['accent', 'good', 'warn', 'bad', 'none', 'a', 'b', 'c', 'd']
 /** Is something that sounds bad a problem, or meant? */
 export const STATES = {problem: ['warning-circle', 'bad'], intended: ['flag', 'accent'], open: ['question', 'warn'], solved: ['check-circle', 'good']}
-export const ORIGINS = {run: 'flask', read: 'code', doc: 'file-text', plan: 'flag', idea: 'lightbulb'}
+/** Where a claim comes from. A skill may add its own in its profile. */
+const FROM = {run: 'flask', read: 'code', doc: 'file-text', plan: 'flag', idea: 'lightbulb'}
 const LANGUAGES = {java: 'java', kt: 'kotlin', kts: 'kotlin', js: 'javascript', mjs: 'javascript', jsx: 'jsx', ts: 'typescript', tsx: 'tsx', py: 'python', go: 'go', rs: 'rust', rb: 'ruby', php: 'php', cs: 'csharp', swift: 'swift', scala: 'scala', c: 'c', h: 'c', cpp: 'cpp', sql: 'sql', sh: 'bash', yml: 'yaml', yaml: 'yaml', json: 'json', xml: 'markup', html: 'markup', vue: 'markup', svelte: 'markup', css: 'css', scss: 'scss', gradle: 'groovy', properties: 'properties', toml: 'toml', graphql: 'graphql', proto: 'protobuf', tf: 'hcl', dockerfile: 'docker'}
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const attr = (s) => esc(s).replace(/"/g, '&quot;')
@@ -49,7 +51,7 @@ class Block {
 /** work: the folder with the content. source: what the project's code really has, see facts.mjs. */
 export function makeKit({work, project, source, colors}) {
   const require = createRequire(path.join(work, 'package.json'))
-  const {words, logos} = project
+  const {words, logos} = project, ORIGINS = {...FROM, ...skill.origins}, MARKS = {...STATES, ...skill.states}
   const pages = [], questions = [], used = {icons: new Set(), arts: [], facts: new Set(), proofs: new Set(), lines: new Set(), web: new Map(), stack: null}
   let shelter = null, pending = [], texts = [], chapterNow = 0, full = null, now = '', data = []
   const fixed = new Set([words, words.titles ?? {}].flatMap(Object.values).filter((x) => typeof x === 'string'))
@@ -168,12 +170,12 @@ export function makeKit({work, project, source, colors}) {
       'open' (nobody has said whether it is meant), ['intended', where it was decided: 'docs/decisions.md:12', 'File.java:31', 'https://...' or 'owner']. */
   const statusOf = (given, what) => {
     const [name, where] = [].concat(given)
-    if (!STATES[name]) { problem('options', `${what}: there is no status "${name}". Use: ${Object.keys(STATES).join(', ')}`); return null }
+    if (!MARKS[name]) { problem('options', `${what}: there is no status "${name}". Use: ${Object.keys(MARKS).join(', ')}`); return null }
     if (name === 'intended' && !where) problem('claim', `${what} says it is intended but not where that was decided. Write ['intended', 'docs/decisions.md:12'], a line of code with the comment, a link, or 'owner' if the owner said so. If nobody has said it, the status is 'open'`)
     else if (name === 'intended' && where !== 'owner') claims.evidence(where, what)
     return name
   }
-  const badge = (name, small = true) => name ? `<span class="tag state ${small ? 's' : ''} t-${STATES[name][1]}" data-state="${name}">${small ? '' : icon(STATES[name][0], 20)}${esc(words.states?.[name]?.[0] ?? name)}</span>` : ''
+  const badge = (name, small = true) => name ? `<span class="tag state ${small ? 's' : ''} t-${MARKS[name][1]}" data-state="${name}">${small ? '' : icon(MARKS[name][0], 20)}${esc(words.states?.[name]?.[0] ?? name)}</span>` : ''
   /** The mark of a block or an item. Something bad without one is reported by logic.mjs, unless the page has a status. */
   const state = (given, what, t) => {
     const name = given ? statusOf(given, `"${what}"`) : null
@@ -198,7 +200,7 @@ export function makeKit({work, project, source, colors}) {
     // A logo inside the picture keeps the colours of its brand: <g data-logo="Stripe">...</g>.
     for (const [, name] of svg.matchAll(/data-logo="([^"]*)"/g)) if (!(name in logos)) problem('art', `${file}: data-logo="${name}" is not in logos of project.json`)
     const typed = [...new Set(svg.replace(/<g\b[^>]*data-logo="[^"]*"[^>]*>[\s\S]*?<\/g>/g, '').match(/#[\da-f]{6}\b|(?<=["':\s])#[\da-f]{3}(?=["';\s])|\b(?:rgba?|hsla?|oklch|oklab)\(|(?<=(?:fill|stroke|stop-color)(?:="|:\s*))(?!none|var|url|color-mix|context-|currentColor|inherit|transparent)[a-z]+/gi) ?? [])]
-    if (typed.length) problem('color', `${file} has its own colours: ${typed.slice(0, 5).join(', ')}. Use the palette, like var(--a) and var(--a1), or run: kt.mjs recolor ${file}`)
+    if (typed.length) problem('color', `${file} has its own colours: ${typed.slice(0, 5).join(', ')}. Use the palette, like var(--a) and var(--a1), or run: ${skill.name}.mjs recolor ${file}`)
     for (const [, name] of svg.matchAll(/var\(--([\w-]+)/g)) if (!COLORS.includes(name) && !['font', 'mono'].includes(name)) problem('color', `${file}: there is no colour --${name}. Close: ${nearest(name, COLORS)}`)
     // The block around it says what it shows, or hides it as decoration.
     return svg.slice(svg.indexOf('<svg')).replace(/\s(role|aria-[\w-]+)="[^"]*"/g, '')
@@ -225,8 +227,10 @@ export function makeKit({work, project, source, colors}) {
 
   /** page('Title that states the thought', {from: ['run'], proof: 'tests', id, sub, explains: ['Word']}, [8, 6, block], [4, 3, block], ...) */
   const page = (title, options, ...blocks) => {
-    const o = take(`page "${title}"`, options, [], ['from', 'proof', 'id', 'sub', 'explains', 'example', 'status'])
+    const o = take(`page "${title}"`, options, [], ['from', 'proof', 'id', 'sub', 'explains', 'example', 'status', ...(skill.pageOptions ?? [])])
     const status = o.status ? statusOf(o.status, 'the page') : null
+    // A skill may give a page marks of its own, and remember something about it.
+    const more = skill.page?.(o, {problem, title}) ?? {}, marks = (more.marks ?? []).filter((m) => MARKS[m])
     if (status === 'intended' && !o.sub) problem('options', 'the page is intended: say in sub why it was decided so')
     if (!chapterNow && pages.length === 0) problem('order', 'the first page must be the cover')
     const good = blocks.filter((b, i) => {
@@ -251,7 +255,7 @@ export function makeKit({work, project, source, colors}) {
     else if (o.proof) problem('proof', `"proof" is only for pages with from: ['run']`)
     if (kinds.includes('code') !== kinds.includes('notes')) problem('notes', 'code and notes go together on one page')
     if (kinds.includes('matrix') && !kinds.includes('key')) problem('block', 'a matrix needs its key on the same page')
-    add({id: o.id, title, kinds, status, example: !!o.example, explains: [].concat(o.explains ?? []), kind: main?.kind ?? 'empty', from: origins.filter((x) => ORIGINS[x]), html: `<h1>${(now = 'title', rich(title))}</h1>${o.sub || status ? `<div class="sub">${badge(status, false)}<span>${o.sub ? (now = 'sub', rich(o.sub)) : esc(words.states?.[status]?.[1] ?? '')}</span></div>` : ''}<div class="body">${html}</div>`})
+    add({id: o.id, title, kinds, status, example: !!o.example, explains: [].concat(o.explains ?? []), kind: main?.kind ?? 'empty', from: origins.filter((x) => ORIGINS[x]), ...more.record, html: `<h1>${(now = 'title', rich(title))}</h1>${o.sub || status || marks.length ? `<div class="sub">${marks.map((m) => badge(m, false)).join('')}${badge(status, false)}<span>${o.sub ? (now = 'sub', rich(o.sub)) : esc(words.states?.[status ?? (marks.length === 1 ? marks[0] : '')]?.[1] ?? '')}</span></div>` : ''}<div class="body">${html}</div>`})
     now = ''
   }
   // ---- the short version
@@ -274,12 +278,12 @@ export function makeKit({work, project, source, colors}) {
     else pages.push({...from, chapter: 0, number: undefined, problems: [...from.problems], reused: true})
   }
 
-  /** "Confirmed by running" needs a recorded run: node kt.mjs prove <name> -- <command> */
+  /** "Confirmed by running" needs a recorded run: the command prove <name> -- <command> */
   const proof = (given, what) => {
     const list = [].concat(given ?? [])
-    if (!list.length) problem('proof', `${what} says "run" but names no proof. Record one: kt.mjs prove <name> -- <command>, then write proof: '<name>'`)
+    if (!list.length) problem('proof', `${what} says "run" but names no proof. Record one: ${skill.name}.mjs prove <name> -- <command>, then write proof: '<name>'`)
     for (const name of list) {
-      const run = source.proofs[name] ?? (screenOf(name)?.recorded ? {...screenOf(name), exit: 0} : undefined)
+      const run = source.proofs[name] ?? (screenOf(name)?.recorded && !screenOf(name).sketch ? {...screenOf(name), exit: 0} : undefined)
       used.proofs.add(name)
       if (!run) problem('proof', `there is no recorded run "${name}". Recorded: ${Object.keys(source.proofs).join(', ') || 'none'}`)
       else if (run.exit !== 0) problem('proof', `the run "${name}" failed with code ${run.exit}`)
@@ -615,12 +619,14 @@ export function makeKit({work, project, source, colors}) {
   // ---- what the user sees
 
   const screens = {}
-  /** A record of kt.mjs screen. */
+  /** A record of the command screen. */
   const screenOf = (name) => screens[name] ??= readScreen(work, name)
   const screen = (name, what) => {
     const s = screenOf(name)
-    if (!s) { problem('file', `${what}: there is no screens/${name}.png. Record it: kt.mjs screen ${name} <url of the running app> --select '<the component>'`); return null }
-    if (!s.recorded && !(name in (project.notRecorded ?? {}))) problem('proof', `${what}: the picture "${name}" was not recorded, so nobody can check it. Record it with kt.mjs screen, or explain in notRecorded of project.json why that is impossible`)
+    if (!s) { problem('file', `${what}: there is no screens/${name}.png. Record it: ${skill.name}.mjs screen ${name} <url of the running app> --select '<the component>'`); return null }
+    if (s.sketch && what !== 'sketch') problem('proof', `${what}: "${name}" is a sketch of a screen that is not built, so it shows nothing that exists.${skill.sketch ? ` Only the "after" of beforeAfter may show it, as sketch: '${name}'` : ' Record the running app'}`)
+    if (!s.sketch && what === 'sketch') problem('proof', `beforeAfter: "${name}" was recorded from the running app, so it is no sketch. Give it as screen: '${name}'`)
+    if (!s.recorded && !(name in (project.notRecorded ?? {}))) problem('proof', `${what}: the picture "${name}" was not recorded, so nobody can check it. Record it with ${skill.name}.mjs screen, or explain in notRecorded of project.json why that is impossible`)
     if (s.recorded && s.changed?.length && what === 'screenData') problem('proof', `${what}: "${name}" was recorded with changes that are not committed: ${s.changed[0]}. Record it on the code of the commit`)
     const mail = s.texts.map((t) => t.text).join(' ').match(/[\w.+-]+@(?!(?:[\w-]+\.)*(?:example\.(?:com|org|net)|[\w-]+\.(?:test|example))\b)[\w-]+(?:\.[\w-]+)+/)
     if (mail) problem('secret', `${what}: the picture "${name}" shows the address ${mail[0]}. Record it with made-up data`)
@@ -646,14 +652,14 @@ export function makeKit({work, project, source, colors}) {
     if (String(alt ?? '').trim().length < 20) problem('access', `${what}: say in alt what the picture "${s.name}" shows, in a sentence`)
     return {
       place: ([l, t, pw_, ph_]) => [x + 1 + l * k, y + t * k, pw_ * k, ph_ * k], edge: x + 1 + pw,
-      html: (inner = '', style = '') => `<figure role="group" class="view" data-visual style="width:${w}px;height:${h}px;${style}"><figcaption>${icon('browser', 20)}<span>${caption}</span></figcaption><div class="pic" style="left:${x}px;top:${y - 1}px;width:${pw}px;height:${ph}px"><img src="../${s.file}" alt="${attr(alt)}" data-crop="[0,0,100,100]"></div>${inner}</figure>`,
+      html: (inner = '', style = '') => `<figure role="group" class="view" data-visual style="width:${w}px;height:${h}px;${style}"><figcaption>${icon('browser', 20)}<span>${caption}</span></figcaption><div class="pic${s.sketch ? ' sketch' : ''}" style="left:${x}px;top:${y - 1}px;width:${pw}px;height:${ph}px"><img src="../${s.file}" alt="${attr(alt)}" data-crop="[0,0,100,100]">${s.sketch ? `<b>${esc(words.sketch ?? 'Sketch, not built')}</b>` : ''}</div>${inner}</figure>`,
     }
   }
   const frame = ([x, y, w, h], n) => `<i class="spot" data-link="${n}" style="left:${(x - 5).toFixed(1)}px;top:${(y - 4).toFixed(1)}px;width:${(w + 10).toFixed(1)}px;height:${(h + 8).toFixed(1)}px"></i>`
 
   /** One look of a component with numbers on it. marks: [text of the screen or [left, top, width, height] in %, number] */
-  const look = (name, alt, caption, marks = []) => new Block('look', [[4, 6], [3, 6]], (c, r) => {
-    const s = screen(name, 'beforeAfter')
+  const look = (name, alt, caption, marks = [], sketch = false) => new Block('look', [[4, 6], [3, 6]], (c, r) => {
+    const s = screen(name, sketch ? 'sketch' : 'beforeAfter')
     if (!s) return ''
     const W = c * COL - GAP, H = r * ROW - GAP, v = view(s, alt, esc(caption), W, H, 'beforeAfter')
     const texts = s.texts.map((t) => v.place(t.box))
@@ -808,7 +814,7 @@ export function makeKit({work, project, source, colors}) {
 
   const blocks = {cover, chapter, page, reuse, tree, tile, list, panel, text, note, table, matrix, key, stat, bars, steps, map, sequence, drawing, code, example, notes, endpoint, shot, tech, judge, ask}
   return {
-    blocks: {...blocks, ...makePatterns({blocks, words, project, take, count, problem, pages, claims, used, record, sign, source, look, binding, screenOf})},
+    blocks: {...blocks, ...[makePatterns, ...(skill.patterns ? [skill.patterns] : [])].reduce((all, make) => ({...all, ...make({blocks: {...blocks, ...all}, words, project, take, count, problem, pages, claims, used, record, sign, source, look, binding, screenOf})}), {})},
     work, pages, questions, used, icon, origin, withLogos, arrowHeads, answerPages, growTrees, startShort, claims, left: () => pending,
   }
 }
