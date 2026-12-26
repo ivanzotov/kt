@@ -10,6 +10,9 @@ import {skill} from './skill.mjs'
 
 export const PAD = 8
 const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+/** A sandbox of the agent stops Chrome before it writes a word: Chrome ends with an abort. */
+export const chromeStopped = (e) => e?.signal === 'SIGABRT' || e?.status === 134 || e?.code === 134
+export const STOPPED = 'Chrome was stopped before it could start. A sandbox does not let it run: run this command again outside the sandbox'
 
 // ---- recording
 
@@ -57,10 +60,11 @@ export async function recordScreen({chrome, work, repo, name, url, select, data,
   const commit = git(repo, 'rev-parse', 'HEAD'), changed = git(repo, 'status', '--porcelain').split('\n').filter((l) => l && !l.startsWith('??'))
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), skill.name + '-screen-'))
   const browser = spawn(chrome, [...(signIn ? [] : ['--headless=new']), '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], {stdio: 'ignore'})
-  let socket
+  let socket, ended
+  browser.on('exit', (code, signal) => { ended = {code, signal} })
   try {
     const portFile = path.join(profile, 'DevToolsActivePort')
-    for (let i = 0; !fs.existsSync(portFile) || !fs.readFileSync(portFile, 'utf8').includes('\n'); i++) { if (i > 150) throw new Error('Chrome did not start'); await wait(100) }
+    for (let i = 0; !fs.existsSync(portFile) || !fs.readFileSync(portFile, 'utf8').includes('\n'); i++) { if (ended || i > 150) throw new Error(chromeStopped(ended) ? STOPPED : 'Chrome did not start'); await wait(100) }
     const port = fs.readFileSync(portFile, 'utf8').split('\n')[0]
     const tab = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page')
     socket = new WebSocket(tab.webSocketDebuggerUrl)

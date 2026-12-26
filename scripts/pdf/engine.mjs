@@ -9,7 +9,7 @@ import {promisify} from 'node:util'
 import {repoFolder, prove, readSource} from './facts.mjs'
 import {nearestColor, palette, projectPalette} from './colors.mjs'
 import {checkLinks, checkStack, libraries} from './claims.mjs'
-import {checkScreens, recordScreen} from './screen.mjs'
+import {checkScreens, recordScreen, chromeStopped, STOPPED} from './screen.mjs'
 import {survey, surveyText} from './survey.mjs'
 import {typograph} from './typography.mjs'
 import {checkLogic} from './logic.mjs'
@@ -127,6 +127,9 @@ const chrome = () => {
   return found
 }
 function chromeRun(out, page, ...args) {
+  try { return chromeStart(out, page, ...args) } catch (e) { throw chromeStopped(e) ? new Error(STOPPED) : e }
+}
+function chromeStart(out, page, ...args) {
   return execFileSync(chrome(), [...CHROME, '--allow-file-access-from-files', `--user-data-dir=${path.join(out, 'profile')}`, '--virtual-time-budget=5000', ...args, String(pathToFileURL(path.join(out, page)))], {encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'], timeout: 180000})
 }
 export function python(script, ...args) {
@@ -482,11 +485,11 @@ async function finishHtml(seen, name) {
 export async function tryHtml(out, made) {
   const ways = [['preview', 'in a preview like the one of GitHub', `${PREVIEW.width},${PREVIEW.height + 88}`], ['phone', 'on a phone', '800,900'], ['browser', 'in a browser', '1440,900']]
   return serve(made, async (address) => (await Promise.all(ways.map(async ([name, where, size]) => {
-    const {stdout} = await promisify(execFile)(chrome(), [...CHROME, `--user-data-dir=${path.join(out, 'profile-' + name)}`, '--virtual-time-budget=60000', `--window-size=${size}`, '--dump-dom', address(name)], {encoding: 'utf8', maxBuffer: 1 << 28, timeout: 180000}).catch(() => ({stdout: ''}))
+    const {stdout, stopped} = await promisify(execFile)(chrome(), [...CHROME, `--user-data-dir=${path.join(out, 'profile-' + name)}`, '--virtual-time-budget=60000', `--window-size=${size}`, '--dump-dom', address(name)], {encoding: 'utf8', maxBuffer: 1 << 28, timeout: 180000}).catch((e) => ({stdout: '', stopped: chromeStopped(e)}))
     const text = stdout.match(/<pre id="audit"[^>]*>([\s\S]+?)<\/pre>/)?.[1]
-    if (!text) return [`${where}: the document could not be tried out`]
+    if (!text) return [stopped ? STOPPED : `${where}: the document could not be tried out`]
     return JSON.parse(text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')).found.map((x) => `${where}: ${x}`)
-  }))).flat())
+  }))).flat()).then((found) => [...new Set(found)])
 }
 /** Every version that project.json asks for. Either all of them are made or none. */
 async function buildAll(folder, onlyShort) {

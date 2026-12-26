@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.1
+
+- The skill works in Codex as well: `$kt` there. The README says how to install it.
+- Chrome does not start inside the sandbox of an agent. A command that needs it now says so and asks to be run outside the sandbox. Before, it only said that the command had failed, or that Chrome did not start.
+
 ## 0.15.0
 
 - The engine of the document can serve other skills. What makes it a knowledge transfer now stands in three files: the command `kt.mjs`, `profile.mjs` and `complete.mjs`. The other files of `scripts/pdf/` name no skill.
