@@ -366,6 +366,10 @@ try {
     if (dirs.length !== 19 || much.lost.length || much.rows.length !== 29 || both !== wide.length + 1 || !much.rows.some((x) => x.name === 'F17x9.java' && x.tone === 'a') || columns(much.rows).some((c) => c.length > 16)) fail('the tree of a module with many folders', JSON.stringify({dirs: dirs.length, lost: much.lost, rows: much.rows.length, both}))
     const lost = treeRows({files: [...Array(33)].map((_, i) => `m/d${String(i).padStart(2, '0')}/A.java`), start: {}, named: new Set()}).lost
     if (lost.at(-1) !== 'd32') fail('folders that do not fit must be named', JSON.stringify(lost))
+    // A deep folder at the top of the second column keeps the end of its path, a short path stays whole.
+    const deep = (base) => columns(treeRows({files: [...Array(14)].flatMap((_, i) => [`m/${base}/a${String(i).padStart(2, '0')}/A.java`, `m/${base}/b${String(i).padStart(2, '0')}/B.java`]).concat('m/z/Z.java').slice(-27), start: {}, named: new Set()}).rows)[1][0]
+    const cut = deep('services/backend/passport/controllers'), whole = deep('src')
+    if (!cut.name.startsWith('…/') || cut.name.length > 30 || !cut.dir.endsWith(cut.name.slice(2)) || whole.name !== whole.dir) fail('the path at the top of the second column', JSON.stringify([cut, whole]))
     const icons = [['`OrderRepository`', 'en', 'database'], ['`OrderServiceTest`', 'en', 'test-tube'], ['Удаление заказа', 'ru', 'trash'], ['Очередь задач', 'ru', 'queue'], ['Payment', 'en', 'credit-card']]
     for (const [head, language, want] of icons) if (iconsFor(head, language)[0] !== want) fail('the icon of a title', `${head}: ${iconsFor(head, language)}, expected ${want} first`)
   }

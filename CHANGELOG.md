@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.2
+
+- A document of 100 pages and more passes the check of its contents: the column of the page numbers grows for three digits. Shorter documents stay as they are.
+- The tree shows only the end of a long path at the top of its second column. Before, a deep folder ran over itself there, and no check said so. A name in the tree that is too long now leaves its row, and the check of the layout finds it.
+
 ## 0.15.1
 
 - The skill works in Codex as well: `$kt` there. The README says how to install it.

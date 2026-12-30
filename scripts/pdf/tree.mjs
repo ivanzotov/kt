@@ -51,13 +51,22 @@ export function treeRows({files, start, named}) {
   return {root, rows: rows.slice(0, room), lost: rows.slice(room).filter((r) => r.kind === 'folder').map((r) => r.dir)}
 }
 
+/** A path of at most 30 characters, so that the note beside it has room: whole, or its last folders. */
+const ending = (dir) => {
+  if (dir.length <= 30) return dir
+  const parts = dir.split('/')
+  let n = 1
+  while (n < parts.length && parts.slice(-n - 1).join('/').length + 2 <= 30) n++
+  return '…/' + parts.slice(-n).join('/')
+}
+
 /** Two columns. A folder that goes on in the second column is named there again. */
 export function columns(rows) {
   if (rows.length <= ROWS) return [rows]
   // Break before a folder near the middle, rather before a big one than inside of it.
   const half = Math.ceil(rows.length / 2)
   const at = rows.map((r, i) => i).filter((i) => rows[i].kind === 'folder' && i <= ROWS && rows.length - i <= ROWS).sort((a, b) => Math.abs(a - half) + rows[a].depth * 4 - Math.abs(b - half) - rows[b].depth * 4)[0]
-  if (at) return [rows.slice(0, at), [{...rows[at], name: rows[at].dir}, ...rows.slice(at + 1)]]
+  if (at) return [rows.slice(0, at), [{...rows[at], name: ending(rows[at].dir)}, ...rows.slice(at + 1)]]
   const cut = Math.max(half, rows.length - ROWS + 1), open = rows.slice(0, cut).findLast((r) => r.kind === 'folder')
-  return [rows.slice(0, cut), [{...open, name: open.dir, again: true}, ...rows.slice(cut)]]
+  return [rows.slice(0, cut), [{...open, name: ending(open.dir), again: true}, ...rows.slice(cut)]]
 }
