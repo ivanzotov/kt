@@ -63,8 +63,8 @@ One command makes two versions in one file. A switch at the top leads from one t
 
 <table>
 <tr>
-<td width="50%" valign="top"><b>Short</b>: 20 pages, about 15 minutes<br><br><a href="https://ivanzotov.github.io/kt-example/#s-cover"><img alt="All 20 pages of the short version" src=".github/assets/short.webp"></a></td>
-<td width="50%" valign="top"><b>Full</b>: 70 pages, about 50 minutes<br><br><a href="https://ivanzotov.github.io/kt-example/#cover"><img alt="All 70 pages of the full version" src=".github/assets/full.webp"></a></td>
+<td width="50%" valign="top"><b>Short</b>: 20 pages, about 15 minutes<br><br><a href="https://ivanzotov.github.io/kt-example/#s-p1"><img alt="All 20 pages of the short version" src=".github/assets/short.webp"></a></td>
+<td width="50%" valign="top"><b>Full</b>: 70 pages, about 50 minutes<br><br><a href="https://ivanzotov.github.io/kt-example/#p1"><img alt="All 70 pages of the full version" src=".github/assets/full.webp"></a></td>
 </tr>
 <tr>
 <td valign="top"><b>For</b> a reviewer, or the first day with the code</td>
