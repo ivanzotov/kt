@@ -32,6 +32,7 @@ Read the code. Then ${first > 1 ? `add questions ${first} to ${ASKED + first - 1
 - Each asks for something the reader has to do: \`find\` (where is it, where to look), \`predict\` (what happens if), \`run\` (how to start or check it), \`change\` (what to touch, what else breaks). Use every kind at least twice.
 - Ask about what matters: the usual path, the main failure, the limits, the data, the common change. No trivia, no names to learn by heart.
 - A good developer who has never seen this system must not be able to guess the answer. "What happens if the service does not answer?" can be guessed. Ask for what is special here.
+- One of the \`predict\` questions is about the decisive step of the system: the same failure just before it or just after it, where a developer must act differently.
 - One question asks one thing and is answered in one to three sentences.
 
 \`\`\`json

@@ -223,7 +223,7 @@ It cannot be started without keys or hardware you do not have? Follow a test or 
 
 **Silent stops.** Look for every place where the work can end and the user is not told: an error that only goes to the log, an early `return`, an answer nobody checks, a row that keeps its old state. For each: where it is in the code, what the data looks like then, where the cause can be seen. For a pull request look at the changed code and at what calls it. The short version has at most 20 pages, so this page replaces another one there, for example an idea the change does not touch.
 
-**Local start.** Only commands you have run, with what the reader should see. **Changes.** The other side of a contract counts too, also in another repository. If no test proves a change, say so.
+**Local start.** Only commands you have run, with what the reader should see. Name the smallest command or test that shows the main example, and say what is replaced (a fake payment service, a clock), where the failure is introduced and what the reader can observe. If a test reaches the same result by another path, say which part it covers. A part that nothing tests is named as such. **Changes.** The other side of a contract counts too, also in another repository. If no test proves a change, say so.
 
 ### The full version
 
@@ -285,7 +285,7 @@ Take 3–5 fields that matter, at most six. A large screen becomes several pages
 A fifth of the pages gives most of the understanding. The reader gets it in 10–15 minutes and can then talk about the module, find the main code and recognize the main failure.
 
 - **10–20 pages**, with the cover, the contents and the answers. No chapters, no index.
-- **First page: `essentials`**, the whole module in six texts: `purpose`, `flow`, `start`, `sure` (what is guaranteed), `breaks` (the known problem), `before` (what to know before a change). Titles and icons are fixed. Somebody who reads only this page already knows the main thing.
+- **First page: `essentials`**, the whole module in six texts: `purpose`, `flow`, `start`, `sure` (what is guaranteed), `breaks` (the known problem), `before` (what to know before a change). Titles and icons are fixed. Somebody who reads only this page already knows the main thing, so `sure` and `before` carry their condition with them: not "a paid cart is never charged again" but "once the order is saved, the cart is never charged again". One condition is enough, the one that changes what a developer does.
 - **Then the story in the order of [Structure](#structure)**, with pages of the full version taken over by `reuse('id')`: who talks to whom and the words, the real run, the ideas, the tree and the one function to know, the main failure, for a pull request the silent stops, the limits, the local start, the changes. The stack and the complaints stay in the full version if there is no room. Give such a page an `id` in `pages.mjs`. A page is never copied, so the two versions cannot disagree.
 - **Last page: three questions** about the main thing, not taken from the full version. Their answers are added by themselves.
 - **How to choose a page**: would a newcomer make a mistake or get lost in the first week without it? If not, leave it out. Rare cases, reference lists, all endpoints and all classes stay in the full version.

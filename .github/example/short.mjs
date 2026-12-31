@@ -7,7 +7,7 @@ essentials(null, {from: ['read']}, {
   purpose: 'Two quick clicks on "Pay" charged the card twice. After this change the second click gets the order of the first one.',
   flow: 'The cart is locked and one copy of the book is set aside. Only then is the card charged.',
   start: 'Read `pay` in `OrderService`. This method sets the new order of the steps.',
-  sure: 'The second click waits. If the first payment succeeded, it gets the same order.',
+  sure: 'The second click waits. After the order from the first click is saved, both clicks receive it.',
   breaks: 'The lock is kept in the memory of one server. With two servers, or when the answer of Stripe is lost, a double charge is still possible.',
   before: 'Decide whether the shop will ever run on more than one server.',
 })

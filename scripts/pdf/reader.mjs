@@ -39,12 +39,16 @@ const letters = (html) => unescape_(html.replace(/<[^>]+>/g, ' '))
 
 // ---- the pages
 
+/** Changes the tags and the styles only. A piece of code on a page has id="..." and href="..." too, and stays as it is in the file. */
+export const inTags = (html, change) => html.replace(/<style\b[^>]*>[\s\S]*?<\/style>|<[a-zA-Z](?:[^">]|"[^"]*")*>/g, change)
+
 /** Two pages may use one name inside their drawings. In one document each needs its own. */
-function ownNames(html, page, pages) {
-  const inside = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]).filter((id) => !pages.has(id) && !id.startsWith('to-'))
+export function ownNames(html, page, pages) {
+  const inside = [...(html.match(/<[a-zA-Z](?:[^">]|"[^"]*")*>/g) ?? []).join('').matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]).filter((id) => !pages.has(id) && !id.startsWith('to-'))
   for (const id of new Set(inside)) {
     const to = `${page}-${id}`, name = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    html = html.replace(new RegExp(`(\\sid="|\\shref="#|url\\((?:&quot;|["'])?#)${name}(?=["'&)])`, 'g'), (_, a) => a + to)
+    const old = new RegExp(`(\\sid="|\\shref="#|url\\((?:&quot;|["'])?#)${name}(?=["'&)])`, 'g')
+    html = inTags(html, (tag) => tag.replace(old, (_, a) => a + to))
   }
   return html
 }
@@ -70,12 +74,12 @@ export function makeReader({versions, project, colors, work, stamp = '', pack}) 
         .replace(/<a href="#answers[^"]*">[^<]*? ([\d.]+)<\/a>/g, (all, number) => v.answers[number] ? `<details class="told"><summary><span class="shut">${esc(words.show)}</span><span class="open">${esc(words.hide)}</span></summary><div>${v.answers[number]}</div></details>` : all)
         .replace(/ data-size="(\d+)x(\d+)" style="/g, (_, w, h) => ` style="--bw:${w * 118 - 24}px;--bh:${h * 96 - 24}px;`)
         .replace(/<img src="\.\.\/([^"]+)" alt="([^"]*)" data-crop="([^"]*)"[^>]*>/g, (_, file, alt, crop) => { pictures.push({file: path.join(work, unescape_(file)), crop: JSON.parse(crop)}); return `<img src="\u0006${pictures.length - 1}\u0006" alt="${alt}">` })
-        .replace(/(src|href)="\.\.\/([^"]+)"/g, (_, name, file) => { pictures.push({file: path.join(work, unescape_(file))}); return `${name}="\u0006${pictures.length - 1}\u0006"` })
         .replace(/<a href="https:/g, '<a target="_blank" rel="noopener" href="https:')
         .replace(/<\/footer>/, () => after ? `<a class="after" href="#${after.id}">${esc(words.next)}: ${esc(after.title)}</a></footer>` : '</footer>')
+      html = inTags(html, (tag) => tag.replace(/(src|href)="\.\.\/([^"]+)"/g, (_, name, file) => { pictures.push({file: path.join(work, unescape_(file))}); return `${name}="\u0006${pictures.length - 1}\u0006"` }))
       html = ownNames(html, id(p.id), known)
       // The names of the short version get a letter in front, so that both versions fit into one document.
-      html = html.replace(/ href="#=?([^"]+)"| id="([^"]+)"/g, (all, to, name) => all.includes('"#=') ? ` href="#${to}"` : name ? ` id="${v.ids.includes(name) ? id(name) : name}"` : v.ids.includes(to) ? ` href="#${id(to)}"` : all)
+      html = inTags(html, (tag) => tag.replace(/ href="#=?([^"]+)"| id="([^"]+)"/g, (all, to, name) => all.includes('"#=') ? ` href="#${to}"` : name ? ` id="${v.ids.includes(name) ? id(name) : name}"` : v.ids.includes(to) ? ` href="#${id(to)}"` : all))
       return `<div class="page${i ? '' : ' first'}" id="${id(p.id)}"><div class="fit"><section class="${kind}" aria-label="${attr(p.title)}">${html}</section></div></div>`
     }).join('\n')
     const steps = v.pages.map((p, i) => {

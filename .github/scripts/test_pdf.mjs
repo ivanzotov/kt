@@ -18,7 +18,7 @@ import {checkScreens, lead, linesOf, shows, spread, withoutGaps, writeAnswer} fr
 import {claimsOf, noPlace, takeFacts, writeFacts} from '../../scripts/pdf/truth.mjs'
 import {checkQuestions, countPoints, handOver, openAnswers} from '../../scripts/pdf/newcomer.mjs'
 import {isVisual} from '../../scripts/pdf/survey.mjs'
-import {makeReader} from '../../scripts/pdf/reader.mjs'
+import {makeReader, ownNames} from '../../scripts/pdf/reader.mjs'
 import {main} from '../../scripts/pdf/engine.mjs'
 import {limitsOf, timesOf} from '../../scripts/pdf/complete.mjs'
 import {inspect, next, python, tryHtml} from '../../scripts/pdf/kt.mjs'
@@ -563,6 +563,12 @@ try {
     if (clean.length) fail('the HTML of the sample must be clean', clean.join('\n  '))
     if (/(?:src|href)="(?!#|https:|data:)/.test(made.html) || /url\((?!data:|#|&quot;#|"#)/.test(made.html)) fail('the HTML needs another file', made.html.match(/.{40}url\((?!data:|#|&quot;#|"#).{40}/)?.[0] ?? '')
     if (!make((v) => ({...v, dom: v.dom.replace('</h1>', ' \u4e2d</h1>')})).problems[0]?.includes('no letters for: \u4e2d')) fail('a letter the font does not have', '')
+    // Code on a page has names and addresses of its own. They stay as they are in the file, also beside a drawing with the same name.
+    const shown = '&lt;main id="app"&gt;&lt;a href="#map"&gt;&lt;img src="../logo.svg"&gt; url(#app) &lt;i id="map"&gt;', drawn = '<svg id="app"><use href="#app"></use><path fill="url(#app)" d="M0 0"></path></svg>'
+    const named = ownNames(drawn + shown, 'code', new Set(['map']))
+    if (named !== drawn.replace('id="app"', 'id="code-app"').replace('"#app"', '"#code-app"').replace('(#app)', '(#code-app)') + shown) fail('a name in a drawing and in code', named)
+    const quoted = make((v) => ({...v, dom: v.dom.replaceAll('</h1>', ` <code>${shown}</code></h1>`)})), times = (s) => s.split(shown).length - 1
+    if (times(quoted.html) < seen.reduce((n, x) => n + x.view.dom.split('</h1>').length - 1, 0)) fail('code on a page is changed in the HTML', `${times(quoted.html)} of ${seen.map((x) => x.view.dom.split('</h1>').length - 1).join(' + ')} are whole`)
     // Each damage: what to change in the finished document, and what must be said about it.
     const damage = [
       ['a page without its address', 'leads nowhere', (s) => s.replace('id="map"', 'id="mop"')],

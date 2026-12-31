@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.2
+
+- **Code on a page stays as it is in the file.** The HTML gave `id="app"` in a piece of code a new name when a page showed HTML. Now only the tags of the page are changed.
+- **The main guarantee is tried on its nearest exception.** The reader of the facts takes the same failure just before and just after the decisive step, and the test on a newcomer asks about it.
+- **The local start says what it proves**: what is replaced, where the failure is introduced and what can be observed.
+- The example of the README says when a second click gets the same order, and that the local shop has no list of payments.
+
 ## 0.16.1
 
 - **The run is really a run.** The build stops when it has only one page, or when a step shows no data or does not say where in the code it happens.

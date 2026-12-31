@@ -5,7 +5,7 @@ cover({title: 'One payment per cart', art: 'art/cover.svg'})
 
 chapter('What the module does', {
   icon: 'compass', art: 'art/purpose.svg',
-  text: 'The module turns a cart into a paid order. If the first click is paid, the second gets the same order.',
+  text: 'The module turns a cart into a paid order. After the order from the first click is saved, the second click receives it too.',
   goals: [['chat-circle-text', 'Explain the change to a colleague in two minutes'], ['map-trifold', 'Say which part calls which'], ['folder-open', 'Open the right file first']],
 })
 
@@ -22,7 +22,7 @@ page('What changes for the buyer and for the shop', {id: 'change', from: ['run']
     ['user', {title: 'The buyer saw only an order number', text: 'The page did not say which book was paid for.'}],
   ], {tone: 'bad', even: true}))],
   [6, 5, panel({icon: 'check-circle', tone: 'good', title: 'Now'}, list([
-    ['hourglass-medium', {title: 'The second click waits', text: 'If the first payment succeeded, it gets the same order.'}],
+    ['hourglass-medium', {title: 'The second click waits', text: 'After the order from the first click is saved, both clicks receive it.'}],
     ['books', {title: 'The book comes first', text: 'Without a free copy the card is never charged.'}],
     ['user', {title: 'The buyer sees the book', text: 'The page shows title, author and total.'}],
   ], {tone: 'good', even: true}))],
@@ -389,7 +389,7 @@ page('Double charges are prevented only for clicks on one server', {id: 'rules',
 
 whatIf(null, {id: 'whatif', from: ['run'], proof: ['tests', 'lost', 'unknown']}, {
   holds: [
-    ['cursor-click', 'The buyer clicks twice', 'If the first click is paid, both get the same order.'],
+    ['cursor-click', 'The buyer clicks twice', 'After the order from the first click is saved, both clicks receive it.'],
     ['credit-card', 'The card is refused', 'The cart keeps its copy, the buyer can try again.'],
     ['bookmark-simple', 'The last copy is gone', 'The answer is 410, the card is not charged.'],
     ['cloud-slash', 'Stripe cannot be reached', 'The request fails, and the module answers 503.'],
@@ -397,7 +397,7 @@ whatIf(null, {id: 'whatif', from: ['run'], proof: ['tests', 'lost', 'unknown']},
   hands: [
     ['envelope-simple', 'The answer of Stripe is lost', 'The second attempt charges again. Refund one payment.', 'problem'],
     ['play', 'A second server is started', 'Double charges are possible. Return to one server.', ['intended', 'https://github.com/ivanzotov/kt-example/pull/1']],
-    ['power', 'The server is restarted', 'The orders are gone. Compare with the payments in Stripe.', ['intended', 'README.md:3']],
+    ['power', 'The server is restarted', 'The orders are gone. A real Stripe still lists the payments.', ['intended', 'README.md:3']],
     ['shopping-cart', 'The number of the cart is wrong', 'The server stops and loses all orders. Start it again.', 'problem'],
   ],
 })
@@ -405,11 +405,11 @@ whatIf(null, {id: 'whatif', from: ['run'], proof: ['tests', 'lost', 'unknown']},
 page('In four cases something goes wrong and nobody is told', {id: 'silent', role: 'silent', from: ['run', 'read'], proof: ['refused', 'odd', 'unknown', 'lost'], status: 'problem'},
   [12, 5, table(['What happens', 'Where in the code', 'What the data looks like', 'Where the cause can be seen'], [
     [['warning-circle', 'The payment fails, the page shows nothing'], '`index.html` does not check the status', 'No order. After 402 and 503 the cart holds a copy', 'In the browser: 402 refused, 410 sold out, 503 no answer'],
-    [['cloud-slash', 'Stripe answers with an error, such as 500'], '`charge` in `StripeClient` checks only 402', 'An order without a payment number', 'Only in Stripe: the payment is missing'],
+    [['cloud-slash', 'Stripe answers with an error, such as 500'], '`charge` in `StripeClient` checks only 402', 'An order without a payment number, shown as paid', 'Only in Stripe: the payment is missing'],
     [['envelope-simple', 'The card is charged, the answer is lost'], '`charge` in `StripeClient`', 'After a second attempt: one order, two payments', 'Two payments in Stripe'],
     [['shopping-cart', 'The cart does not exist'], '`pay` in `OrderService` does not check it', 'The server stops, all orders are gone', 'The output of the server'],
   ], [28, 24, 25, 23])],
-  [12, 1, note('info', 'The module writes no log. The first three cases can be seen only in the browser or in Stripe.')])
+  [12, 1, note('info', 'The module writes no log. Payments can be checked only in a real Stripe: `server.js` replaces Stripe and stores no payments.')])
 
 failure('With two servers the card can be charged twice again', {id: 'failure', from: ['run'], proof: 'two-servers', example: true, status: ['intended', 'https://github.com/ivanzotov/kt-example/pull/1'], sub: 'The pull request names it as a known limit. The lock is kept in memory, so it works for one server only.'}, {
   steps: [
@@ -438,11 +438,11 @@ failure('A lost answer of Stripe leads to a second charge', {id: 'lost', from: [
 complaints(null, {id: 'complaints', from: ['idea', 'run'], proof: ['lost', 'refused']}, {
   rows: [
     ['copy', 'I was charged twice', 'Payments in Stripe for the same card and total', 'Ask the buyer how many books they wanted, then refund the extra payment', 'bad'],
-    ['cursor-click', 'The button "Pay" does nothing', 'Status of `POST /orders` in the browser: 402, 410 or 503', 'Tell the buyer the reason'],
+    ['cursor-click', 'The button "Pay" does nothing', 'Status of `POST /orders` in the browser: 402, 410 or 503', 'Tell the buyer the reason. After a 503, first check whether the card was charged'],
     ['receipt', 'My order has disappeared', 'The time of the last restart, then the payments in Stripe', 'Refund the payment if the book was not sent', 'bad'],
     ['books', 'The book is sold out, but copies are on the shelf', 'Copies held by carts without an order, visible only in a debugger', 'Explain it to the buyer. The repair needs new code'],
   ],
-  note: ['info', 'The module writes no log. For a payment, the list in Stripe is the only record that survives a restart.'],
+  note: ['info', 'The module writes no log. Only the payment list in a real Stripe survives a restart. The replacement in `server.js` keeps no payments.'],
 })
 
 assessment(null, {}, [
@@ -544,7 +544,7 @@ chapter('Practice', {
 page('Run the tests first, then the shop', {id: 'commands', role: 'local', from: ['run', 'read'], proof: ['tests', 'one-test']},
   [6, 2, example({title: 'All tests', lang: 'bash', text: 'node --test', proof: 'tests'})],
   [6, 2, example({title: 'Only the test with two clicks', lang: 'bash', text: 'node --test --test-name-pattern=clicks', proof: 'one-test'})],
-  [12, 1, note('info', 'The tests and the running shop use a fake Stripe. Neither can charge a real card.')],
+  [12, 1, note('info', 'The shop uses a fake Stripe that always answers and lists no payments. The test with two clicks counts one charge and one order.')],
   [3, 3, tile({icon: 'play', tone: 'none', title: 'Start the shop', text: 'Run `npm start` and open the address from the first line of `server.js`.'})],
   [3, 3, tile({icon: 'bug', tone: 'none', title: 'First breakpoint', text: 'Set it in `pay`, on the line that calls `setAside`, and press the button twice.'})],
   [3, 3, tile({icon: 'repeat', tone: 'none', title: 'Repeat the payment', text: 'A paid cart stays paid. Restart the shop to pay once more.'})],

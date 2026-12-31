@@ -67,6 +67,9 @@ How to read:
 - Open the code for every text. A method with a fitting name is no proof: read what it does, and who calls it.
 - Look hard at "always", "never", "only", "every", "before", "after", at numbers with a unit, at what happens on a failure, and at reasons ("because", "so that"). That is where mistakes hide.
 - A heading or a label is read with the text under it. It is wrong only if both together leave a false picture, not because it is short.
+- For the main guarantee and the main advice (the first page after the cover, the ideas, the changes) find the nearest case where the reader must act differently. Try the same failure just before the decisive step and just after it, such as a request that was never sent and one whose answer was lost. If the text fails in one of them, it is wrong, and the missing condition is what is true instead. An exception on a later page does not repair it.
+- A command or a test proves only what it does. Look at what it replaces and where its failure starts. If it reaches the same result by another path than the page describes, the page is wrong until it says so.
+- A place to look for a cause must exist where the reader works. If the page sends them to an outside service that the local start replaces, it has to say so, once on the page is enough.
 - A page about a run is compared with its record in \`proofs\` or \`screens\` too. A record shows what happened once, not that it always does.
 - A plan, an opinion or the reason of a decision is "ok" when the page names where it comes from (its source or its mark) and that place says so. Without one it is "unsure".
 - The source "idea" marks a suggestion of the author, and the reader sees that mark. Its advice is "ok" when the code does not speak against it and following it does no harm. What it says about the code still needs its proof.
