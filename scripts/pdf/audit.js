@@ -156,7 +156,7 @@ document.fonts.ready.then(() => {
       const code = block.querySelector('.code:not(.linked .code)')
       if (code) {
         const low = b.bottom - Math.max(...ink.map((r) => r.bottom))
-        if (low > 108) say(`the code leaves ${round(low)}px empty: take ${Math.floor(low / 96)} rows less`)
+        if (low > 108) say(`the code leaves ${round(low)}px empty: take ${Math.floor(low / 96)} rows less, or on a ready page show ${Math.floor(low / 24) - 1} more lines of the file`)
       }
       if (!block.querySelector('.panel, .sheet, .note, .endpoint, .map, .seq, .shot, .view, .code, .notes') && h > 1 && !listed) {
         const low = b.bottom - Math.max(...ink.map((r) => r.bottom))
@@ -227,11 +227,13 @@ document.fonts.ready.then(() => {
     const letters = [...body.querySelectorAll('.block')].filter((b) => !b.querySelector('.code')).reduce((n, b) => n + b.textContent.trim().length, 0)
     if (!visual && icons < 3) say(`text only: ${icons} icons and no picture. Use tiles, steps, a map or a screenshot`)
     if (letters > 1100) say(`${letters} characters are too much for one page: split it`)
-    if (!answers) stats.push({n: i + 1, kind: page.dataset.kind, visual, table: !!page.querySelector('.sheet:not(.matrix)')})
+    if (!answers) stats.push({n: i + 1, kind: page.dataset.kind, series: page.dataset.series, visual, table: !!page.querySelector('.sheet:not(.matrix)')})
   })
 
+  // Pages of one series show one thing after another, so they may look alike.
+  const together = (a, b) => a.series && a.series === b.series
   stats.forEach((s, i) => {
-    if (i > 1 && s.kind !== 'code' && s.kind === stats[i - 1].kind && s.kind === stats[i - 2].kind && s.n - stats[i - 2].n === 2) found.push(`pages ${s.n - 2} to ${s.n}: three pages of the kind "${s.kind}" in a row`)
+    if (i > 1 && s.kind !== 'code' && s.kind === stats[i - 1].kind && s.kind === stats[i - 2].kind && s.n - stats[i - 2].n === 2 && !(together(s, stats[i - 1]) && together(s, stats[i - 2]))) found.push(`pages ${s.n - 2} to ${s.n}: three pages of the kind "${s.kind}" in a row`)
   })
   const tables = stats.filter((s) => s.table).length, plain = stats.filter((s) => !s.visual).length
   if (stats.length > 9 && tables > stats.length / 4) found.push(`${tables} of ${stats.length} pages are tables. Keep it under a quarter: show the rest as tiles, steps, a matrix or a map`)

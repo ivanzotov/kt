@@ -12,6 +12,7 @@ import {fileURLToPath} from 'node:url'
 import {makeClaims} from './claims.mjs'
 import {makePatterns} from './patterns.mjs'
 import {findText, lead, linesOf, readScreen, shows, spread, valueAt, withoutGaps, writeAnswer} from './screen.mjs'
+import {failed, silentlyCut, unrecorded} from './facts.mjs'
 import {skill} from './skill.mjs'
 
 const COL = 118, ROW = 96, GAP = 24
@@ -53,7 +54,7 @@ export function makeKit({work, project, source, colors}) {
   const require = createRequire(path.join(work, 'package.json'))
   const {words, logos} = project, ORIGINS = {...FROM, ...skill.origins}, MARKS = {...STATES, ...skill.states}
   const pages = [], questions = [], used = {icons: new Set(), arts: [], facts: new Set(), proofs: new Set(), lines: new Set(), web: new Map(), stack: null}
-  let shelter = null, pending = [], texts = [], chapterNow = 0, full = null, now = '', data = []
+  let shelter = null, cellNow = null, pageProof = [], pending = [], texts = [], chapterNow = 0, full = null, now = '', data = []
   const fixed = new Set([words, words.titles ?? {}].flatMap(Object.values).filter((x) => typeof x === 'string'))
   /** What a block shows, kept for the proofs of logic.mjs. */
   const record = (kind, x) => { data.push({kind, ...x}) }
@@ -130,7 +131,7 @@ export function makeKit({work, project, source, colors}) {
     const parts = s.split(/(`[^`]+`)/)
     const code = (part) => part[0] === '`' && part.length > 2
     const filled = parts.map((part) => code(part) ? part : facts(part))
-    texts.push({raw: s, text: filled.join(''), kind: now, ...(shelter && {status: shelter}), ...(fixed.has(s) && {fixed: true})})
+    texts.push({raw: s, text: filled.join(''), kind: now, ...(shelter && {status: shelter}), ...(cellNow && {cell: cellNow}), ...(fixed.has(s) && {fixed: true})})
     return filled.map((part) => code(part)
       ? `<code>${esc(part.slice(1, -1))}</code>`
       : (brands ? esc(typograph(part, project.language)).replace(brands, '\u0001$1\u0002') : esc(typograph(part, project.language)))
@@ -148,6 +149,11 @@ export function makeKit({work, project, source, colors}) {
     const seen = new Set()
     return html.replace(/\u0001(.*?)\u0002/g, (_, name) => seen.has(name) ? name : (seen.add(name), `<span class="brand">${icon('logo:' + name, 20)}${name}</span>`))
   }
+  /** A text in a table is read together with its row and the head of its column. */
+  const cellOf = (row, column, draw) => { cellNow = {row: wordsIn(row), column: wordsIn(column)}; try { return draw() } finally { cellNow = null } }
+  const wordsIn = (c) => facts(String(Array.isArray(c) ? c[1] : c ?? ''))
+  /** The words on an arrow. */
+  const onArrow = (s) => { const html = rich(s); if (texts.at(-1)) texts.at(-1).arrow = true; return html }
   /** A paragraph: the running text of a block, as opposed to its titles and labels. */
   const p = (s) => { if (!s) return ''; const html = rich(s); texts.at(-1).body = true; return `<p>${html}</p>` }
 
@@ -233,6 +239,8 @@ export function makeKit({work, project, source, colors}) {
     const more = skill.page?.(o, {problem, title}) ?? {}, marks = (more.marks ?? []).filter((m) => MARKS[m])
     if (status === 'intended' && !o.sub) problem('options', 'the page is intended: say in sub why it was decided so')
     if (!chapterNow && pages.length === 0) problem('order', 'the first page must be the cover')
+    const before = pageProof
+    pageProof = [].concat(o.from ?? []).includes('run') ? [].concat(o.proof ?? []) : []
     const good = blocks.filter((b, i) => {
       if (!Array.isArray(b) || b.length !== 3 || !(b[2] instanceof Block)) { problem('block', `item ${i + 1} is not [columns, rows, block]. HTML and texts must go through a block`); return false }
       return true
@@ -246,6 +254,7 @@ export function makeKit({work, project, source, colors}) {
       now = block.kind
       return `<div class="block" data-kind="${block.kind}" data-size="${w}x${h}" style="grid-area:span ${h}/span ${w}">${block.render(w, h)}</div>`
     }).join('')
+    pageProof = before
     const kinds = good.map((b) => b[2].kind)
     const main = [...good].sort((a, b) => b[0] * b[1] - a[0] * a[1])[0]?.[2]
     const origins = [].concat(o.from ?? [])
@@ -255,7 +264,7 @@ export function makeKit({work, project, source, colors}) {
     else if (o.proof) problem('proof', `"proof" is only for pages with from: ['run']`)
     if (kinds.includes('code') !== kinds.includes('notes')) problem('notes', 'code and notes go together on one page')
     if (kinds.includes('matrix') && !kinds.includes('key')) problem('block', 'a matrix needs its key on the same page')
-    add({id: o.id, title, kinds, status, example: !!o.example, explains: [].concat(o.explains ?? []), kind: main?.kind ?? 'empty', from: origins.filter((x) => ORIGINS[x]), ...more.record, html: `<h1>${(now = 'title', rich(title))}</h1>${o.sub || status || marks.length ? `<div class="sub">${marks.map((m) => badge(m, false)).join('')}${badge(status, false)}<span>${o.sub ? (now = 'sub', rich(o.sub)) : esc(words.states?.[status ?? (marks.length === 1 ? marks[0] : '')]?.[1] ?? '')}</span></div>` : ''}<div class="body">${html}</div>`})
+    add({id: o.id, title, kinds, status, example: !!o.example, explains: [].concat(o.explains ?? []), kind: main?.kind ?? 'empty', from: origins.filter((x) => ORIGINS[x]), proof: [].concat(o.proof ?? []), ...more.record, html: `<h1>${(now = 'title', rich(title))}</h1>${o.sub || status || marks.length ? `<div class="sub">${marks.map((m) => badge(m, false)).join('')}${badge(status, false)}<span>${o.sub ? (now = 'sub', rich(o.sub)) : esc(words.states?.[status ?? (marks.length === 1 ? marks[0] : '')]?.[1] ?? '')}</span></div>` : ''}<div class="body">${html}</div>`})
     now = ''
   }
   // ---- the short version
@@ -279,6 +288,7 @@ export function makeKit({work, project, source, colors}) {
   }
 
   /** "Confirmed by running" needs a recorded run: the command prove <name> -- <command> */
+  const told = new Set()
   const proof = (given, what) => {
     const list = [].concat(given ?? [])
     if (!list.length) problem('proof', `${what} says "run" but names no proof. Record one: ${skill.name}.mjs prove <name> -- <command>, then write proof: '<name>'`)
@@ -286,7 +296,7 @@ export function makeKit({work, project, source, colors}) {
       const run = source.proofs[name] ?? (screenOf(name)?.recorded && !screenOf(name).sketch ? {...screenOf(name), exit: 0} : undefined)
       used.proofs.add(name)
       if (!run) problem('proof', `there is no recorded run "${name}". Recorded: ${Object.keys(source.proofs).join(', ') || 'none'}`)
-      else if (run.exit !== 0) problem('proof', `the run "${name}" failed with code ${run.exit}`)
+      else if (!run.texts && failed(name, run) && !told.has(name)) { told.add(name); problem('proof', failed(name, run)) }
       else if (run.commit !== source.commit && !(run.texts && run.commit === source.front?.commit)) problem('proof', `the run "${name}" was made on commit ${run.commit.slice(0, 8)}, the document describes ${source.commit.slice(0, 8)}. Run it again`)
     }
   }
@@ -326,15 +336,16 @@ export function makeKit({work, project, source, colors}) {
     // The items of a list have their own marks, unless the panel has one for all of them.
     return new Block('panel', [[4, 12], [3, 6]], () => {
       const flag = state(o.status, o.title, inner?.kind === 'list' ? 'none' : t)
-      const body = under(o.status, () => inner instanceof Block ? inner.render() : '')
-      return `<div class="panel ${o.tint ? 'tint' : ''} t-${t}"><header>${o.icon ? chip(o.icon, t) : ''}<h2>${rich(o.title)}</h2>${flag}</header>${body}</div>`
+      // The heading is written down before what stands under it.
+      const heading = rich(o.title), body = under(o.status, () => inner instanceof Block ? inner.render() : '')
+      return `<div class="panel ${o.tint ? 'tint' : ''} t-${t}"><header>${o.icon ? chip(o.icon, t) : ''}<h2>${heading}</h2>${flag}</header>${body}</div>`
     })
   }
   /** Paragraphs inside a panel. */
   const text = (...paragraphs) => new Block('text', [[0, 0], [0, 0]], () => paragraphs.map(p).join(''))
 
   /** One remark, 6-12 x 1. */
-  const note = (name, words_, t = 'accent', status) => new Block('note', [[6, 12], [1, 1]], () => `<div class="note t-${tone(t)}">${icon(name, 28)}${state(status, words_, t)}<p>${rich(words_)}</p></div>`)
+  const note = (name, words_, t = 'accent', status) => new Block('note', [[6, 12], [1, 1]], () => under(status, () => `<div class="note t-${tone(t)}">${icon(name, 28)}${state(status, words_, t)}<p>${rich(words_)}</p></div>`))
 
   // ---- blocks for data
 
@@ -349,10 +360,10 @@ export function makeKit({work, project, source, colors}) {
     const good = rowsOf('table', head, rows, 3, 8)
     if (good.some((r) => !Array.isArray(r[0]))) problem('icon', 'table: every cell of the first column needs an icon: [icon, text, tone]')
     if (!Array.isArray(widths) || widths.length !== head.length || Math.abs(widths.reduce((a, b) => a + b, 0) - 100) > .5) problem('count', `table: give ${head.length} widths that make 100`)
-    return `<div class="sheet"><table data-rows="${good.length}"><colgroup>${(widths ?? []).map((w) => `<col style="width:${Number(w)}%">`).join('')}</colgroup><tr>${head.map((h) => `<th>${rich(h)}</th>`).join('')}</tr>${good.map((r) => `<tr>${r.map((c) => `<td>${cell(c)}</td>`).join('')}</tr>`).join('')}</table></div>`
+    return `<div class="sheet"><table data-rows="${good.length}"><colgroup>${(widths ?? []).map((w) => `<col style="width:${Number(w)}%">`).join('')}</colgroup><tr>${head.map((h) => `<th>${rich(h)}</th>`).join('')}</tr>${good.map((r) => `<tr>${r.map((c, i) => `<td>${cellOf(r[0], head[i], () => cell(c))}</td>`).join('')}</tr>`).join('')}</table></div>`
   })
   /** Who does what to what. marks: {name: [icon, tone, meaning]}; a cell is a mark's name or ''. */
-  const matrix = (head, rows, marks, first = 34) => new Block('matrix', [[8, 12], [4, 6]], () => (sameIcon(marks),
+  const matrix = (head, rows, marks, first = 34) => new Block('matrix', [[8, 12], [4, 6]], () => (sameIcon(marks), record('marks', {head: head.map(wordsIn), rows: (rows ?? []).filter(Array.isArray).map((r) => r.map((c, i) => i ? marks[c]?.[2] ?? '' : wordsIn(c)))}),
     `<div class="sheet matrix" data-visual><table><colgroup><col style="width:${Number(first)}%">${head.slice(1).map(() => '<col>').join('')}</colgroup><tr>${head.map((h) => `<th>${rich(h)}</th>`).join('')}</tr>${rowsOf('matrix', head, rows, 3, 8).map(([name, ...cells]) => `<tr><td>${cell(name)}</td>${cells.map((c) => {
       if (c && !marks[c]) problem('options', `matrix: there is no mark "${c}". Marks: ${Object.keys(marks).join(', ')}`)
       return `<td>${marks[c] ? chip(marks[c][0], marks[c][1], true).replace('aria-hidden="true"', () => `role="img" aria-label="${attr(marks[c][2])}"`) : ''}</td>`
@@ -451,7 +462,7 @@ export function makeKit({work, project, source, colors}) {
       const b = box[n.id], t = tone(n.tone ?? 'none')
       part(n.title, n.icon, t)
       return `<div class="node t-${t} ${n.main ? 'main' : ''}" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px">${chip(n.icon, t)}<div><b>${bare(n.icon, n.title)}</b>${n.text ? `<small>${rich(n.text)}</small>` : ''}</div></div>`
-    }).join('')}${lines.filter((l) => l.text).map((l) => `<div class="on" style="left:${l.lx}px;top:${l.ly}px;${l.mode === 'middle' ? 'transform:translateX(-50%)' : ''}">${rich(l.text)}</div>`).join('')}</div>`
+    }).join('')}${lines.filter((l) => l.text).map((l) => `<div class="on" style="left:${l.lx}px;top:${l.ly}px;${l.mode === 'middle' ? 'transform:translateX(-50%)' : ''}">${onArrow(l.text)}</div>`).join('')}</div>`
   })
 
   /** Order of calls, time runs down. people: [[id, title, icon, tone, file]]; a call like '`save`: the order' is looked up in the file of the caller; calls: [[from, to, text, 'back' | 'event' | '', tone]]: back is the answer to an earlier call, event is a notification nobody waits for */
@@ -469,7 +480,7 @@ export function makeKit({work, project, source, colors}) {
       if (!words_) problem('access', `sequence: call ${i + 1} has no words, so only its colour says what it is`)
       const y = 96 + 4 * Math.round((step * i + step / 2) / 4), dir = x[to] > x[from] ? 1 : -1
       lines += `<path class="wire t-${tone(t)} ${back ? 'back' : ''}" d="M${x[from]} ${y}H${x[to] - 5 * dir}" ${head(t)}/>`
-      labels += `<div class="on" style="left:${Math.min(x[from], x[to]) + cellW / 2}px;top:${y - 28}px;transform:translateX(-50%)">${rich(words_)}</div>`
+      labels += `<div class="on" style="left:${Math.min(x[from], x[to]) + cellW / 2}px;top:${y - 28}px;transform:translateX(-50%)">${onArrow(words_)}</div>`
     })
     return `<div class="seq" data-visual><svg class="e" role="img" aria-label="${arrows((calls ?? []).map(([from, to, text]) => ({from, to, text})), (id) => (people ?? []).find((x) => x[0] === id)?.[1])}" width="${w}" height="${h}">${lines}</svg>${people.map(([, title, name, t = 'none'], i) =>
       `<div class="who t-${tone(t)}" style="left:${i * cellW}px;width:${cellW - GAP}px">${icon(name, 28)}<b>${bare(name, title)}</b></div>`).join('')}${labels}</div>`
@@ -489,15 +500,16 @@ export function makeKit({work, project, source, colors}) {
   })
   /** Draws the trees when all pages are known: the files this document talks about are the ones it shows. */
   const growTrees = (found) => {
-    const start = {}, named = new Set()
+    const start = {}, named = new Set(), code = new Set()
     for (const p of pages) {
       for (const d of p.data ?? []) if (d.kind === 'start') Object.assign(start, d.files)
       for (const t of p.texts ?? []) for (const [, name] of t.text.matchAll(/`([\w$-]+)(?:\.\w+)?(?:#\w+)?`/g)) named.add(name)
-      for (const d of p.data ?? []) if (d.kind === 'file') named.add(path.basename(d.file).replace(/\.[^.]+$/, ''))
+      for (const d of p.data ?? []) if (d.kind === 'file') { code.add(d.file); named.add(path.basename(d.file).replace(/\.[^.]+$/, '')) }
     }
     for (const p of pages) p.html = p.html?.replace(/\u0005([\s\S]*?)\u0005/, (_, json) => {
-      const notes = JSON.parse(json), {root, rows, lost} = treeRows({files: source.scope.filter((f) => !TEST.test(f)), start, named})
+      const notes = JSON.parse(json), {root, rows, lost, unnamed} = treeRows({files: source.scope.filter((f) => !TEST.test(f)), start, named, code})
       if (lost.length) p.problems.push({id: 'tree', text: `tree: ${lost.length} folders do not fit: ${lost.join(', ')}. Split the module into several documents`})
+      if (unnamed.length) p.problems.push({id: 'tree', text: `tree: there is no room for ${unnamed.map(placeOf).join(', ')}, and the document shows its code or tells to read it first. Explain fewer files, or split the module into several documents`})
       const files = (r) => r.more ? ` · ${esc(String((r.shown ? words.moreFiles : words.allFiles) ?? '{n}').replace('{n}', r.more))}` : ''
       const draw = (r) => {
         const pad = `style="padding-left:${r.depth * 24}px"`
@@ -570,18 +582,23 @@ export function makeKit({work, project, source, colors}) {
       rows.forEach((r) => { r.text = r.cut ? ' '.repeat(2) + '…' : r.text.slice(indent) })
       for (const n of Object.keys(o.marks ?? {})) if (!rows.some((r) => r.n === Number(n))) problem('lines', `code: line ${n} has a note but is not on the page`)
       rows.forEach((r) => r.n && used.lines.add(String(r.n)))
-      record('file', {file: String(o.file)})
+      record('file', {file: String(o.file), lines: o.lines, marks: o.marks})
       const name = placeOf(o.file), ext = name.split('.').pop().toLowerCase()
       const url = project.web ? `${project.web.replace(/\/$/, '')}/${source.commit}/${o.file}#L${rows[0]?.n}` : ''
       return listing({caption: url ? `<a href="${esc(url)}"><code>${esc(name)}</code></a>` : `<code>${esc(name)}</code>`, lang: o.lang ?? LANGUAGES[ext] ?? 'clike', rows, marks: o.marks, t: tone(o.tone ?? 'accent')})
     }, {})
   }
-  /** Code that is not in a file: a request, an answer, a command, a query. Commands say themselves whether they were run. */
+  /** What a recorded run or a recorded screen shows, as text. */
+  const outputOf = (name) => { const run = source.proofs[name], seen = run ? null : screenOf(name); return run ? run.output : seen?.answer ? JSON.stringify(seen.answer.body) : '' }
+  /** Code that is not in a file: a request, an answer, a command, a query. Commands say themselves whether they were run.
+      On a page that was confirmed by running, the data is compared with the runs of the page, or with proof of its own.
+      given: true is for what goes in, like the body of a request: it is not a result. */
   const example = (options) => {
-    const o = take('example', options, ['title', 'lang', 'text'], ['proof', 'tone'])
+    const o = take('example', options, ['title', 'lang', 'text'], ['proof', 'tone', 'given'])
     return new Block('example', [[4, 12], [2, 6]], () => {
       const body = String(o.text ?? '').replace(/^\n+|\s+$/g, '')
       source.checkExample(o.lang, body, problem)
+      record('example', {title: String(o.title), lang: o.lang, text: body})
       let extra = ''
       if (['bash', 'sh', 'shell'].includes(o.lang)) {
         if (o.proof) {
@@ -591,12 +608,21 @@ export function makeKit({work, project, source, colors}) {
           if (run && !flat(run.command).includes(flat(body))) problem('proof', `the run "${o.proof}" recorded another command: ${run.command}`)
         }
         extra = esc(o.proof ? words.run : words.unchecked)
+      } else if (!o.given) {
+        const runs = [].concat(o.proof ?? pageProof)
+        if (o.proof) proof(o.proof, `the example "${o.title}"`)
+        const outputs = runs.map(outputOf).filter(Boolean)
+        if (runs.length) {
+          const lost = unrecorded(body, o.lang, outputs), more = o.lang === 'json' ? silentlyCut(body, outputs) : []
+          if (lost.length) problem('proof', `the example "${o.title}" shows ${lost.slice(0, 3).join(', ')}, but the run ${runs.map((n) => `"${n}"`).join(', ')} does not. Copy the values from the record, name the run they come from as proof of the example, or write given: true if it is what goes in and not a result`)
+          else if (more.length) problem('proof', `the example "${o.title}" leaves out ${more.slice(0, 3).join(', ')} of the recorded answer and does not say so. Put … where something is left out`)
+        }
       }
       return listing({caption: rich(o.title), lang: o.lang === 'sh' || o.lang === 'shell' ? 'bash' : o.lang, rows: body.split('\n').map((l, i) => ({n: i + 1, text: l})), t: tone(o.tone ?? 'accent'), extra})
     })
   }
   /** The notes of the code on the same page, one for every mark. Each one moves next to its line. [[title, text], ...] */
-  const notes = (items, t = 'accent') => new Block('notes', [[4, 6], [3, 6]], () => `<ol class="notes t-${tone(t)}">${count('notes', items, 2, 5, 'notes').map(([title, words_, status], i) => `<li data-note="${i + 1}"><span class="dot">${i + 1}</span>${status ? `<div class="head"><h2>${rich(title)}</h2>${state(status, title)}</div>` : `<h2>${rich(title)}</h2>`}${p(words_)}</li>`).join('')}</ol>`)
+  const notes = (items, t = 'accent') => new Block('notes', [[4, 6], [3, 6]], () => `<ol class="notes t-${tone(t)}">${count('notes', items, 2, 5, 'notes').map(([title, words_, status], i) => under(status, () => `<li data-note="${i + 1}"><span class="dot">${i + 1}</span>${status ? `<div class="head"><h2>${rich(title)}</h2>${state(status, title)}</div>` : `<h2>${rich(title)}</h2>`}${p(words_)}</li>`)).join('')}</ol>`)
 
   const methods = {GET: 'accent', POST: 'good', PUT: 'warn', PATCH: 'warn', DELETE: 'bad'}
   /** The headline of an endpoint page, 12x1. */
@@ -777,11 +803,13 @@ export function makeKit({work, project, source, colors}) {
     if (!grades[o.grade]) problem('options', `judge: there is no grade "${o.grade}". Use: ${Object.keys(grades).join(', ')}`)
     if (!ORIGINS[o.from]) problem('origin', `judge: there is no origin "${o.from}". Use: ${Object.keys(ORIGINS).join(', ')}`)
     if (o.from === 'run') proof(o.proof, `"${o.title}"`)
+    record('judged', {title: String(o.title), from: o.from, at: o.at, proof: o.proof})
     if (o.at) claims.evidence(o.at, `"${o.title}"`)
     else if (o.grade === 'change' && o.from !== 'run') problem('claim', `"${o.title}" says something should change but shows no evidence. Add at: 'File.java#method', 'File.java:31' or 'https://...', or prove it with a run`)
     const [name, t] = grades[o.grade] ?? grades.good
-    return new Block('judge', [[4, 4], [3, 3]], () =>
-      `<div class="panel judge t-${t}"><header><span class="tag t-${t}">${icon(name, 20)}${esc(words[o.grade] ?? '')}</span>${origin(ORIGINS[o.from] ? o.from : 'read')}</header><h2>${rich(o.title)}</h2>${p(o.text)}<div class="do">${icon('arrow-right', 28)}<p>${rich(o.todo)}</p></div></div>`)
+    // The verdict stands on the page, so whoever gets only the texts has to know it too.
+    return new Block('judge', [[4, 4], [3, 3]], () => under(grades[o.grade] && o.grade !== 'good' ? `verdict: ${words[o.grade]}` : null, () =>
+      `<div class="panel judge t-${t}"><header><span class="tag t-${t}">${icon(name, 20)}${esc(words[o.grade] ?? '')}</span>${origin(ORIGINS[o.from] ? o.from : 'read')}</header><h2>${rich(o.title)}</h2>${p(o.text)}<div class="do">${icon('arrow-right', 28)}<p>${rich(o.todo)}</p></div></div>`))
   }
   /** One question to the reader, 12x2, three on a page. answer: [short, why]. Numbers and the pages with answers appear by themselves. */
   const ask = (options) => {
@@ -789,7 +817,7 @@ export function makeKit({work, project, source, colors}) {
     if (!Array.isArray(o.answer) || o.answer.length !== 2) problem('options', 'ask: answer is [short answer, why]')
     return new Block('ask', [[12, 12], [2, 2]], () => {
       const number = `${chapterNow ? chapterNow + '.' : ''}${questions.filter((q) => q.chapter === chapterNow).length + 1}`
-      questions.push({chapter: chapterNow, number, icon: o.icon, answer: o.answer ?? ['', ''], html: quiet(() => withLogos(`<b>${rich(o.answer?.[0] ?? '')}</b><span>${rich(o.answer?.[1] ?? '')}</span>`))})
+      questions.push({chapter: chapterNow, number, question: String(o.question), icon: o.icon, answer: o.answer ?? ['', ''], html: quiet(() => withLogos(`<b>${rich(o.answer?.[0] ?? '')}</b><span>${rich(o.answer?.[1] ?? '')}</span>`))})
       return `<div class="panel ask t-accent">${chip(o.icon)}<strong>${number}</strong><p>${rich(o.question)}</p><div><small>${rich(o.hint)}</small><small><a href="#answers${chapterNow || ''}">${esc(words.answer)} ${number}</a></small></div></div>`
     })
   }
@@ -798,7 +826,7 @@ export function makeKit({work, project, source, colors}) {
     const openers = pages.filter((x) => x.kind === 'opener' && questions.some((q) => q.chapter === x.chapter))
     if (full && questions.length) {
       page(words.answers, {id: 'answers', from: ['read'], example: questions.some((q) => q.example)}, ...questions.map((q) => [12, 2, tile({icon: q.icon, title: `${q.number}. ${q.answer[0]}`, text: q.answer[1], wide: true})]))
-      Object.assign(pages.at(-1), {from: [], kind: 'answers'})
+      Object.assign(pages.at(-1), {from: [], kind: 'answers', asked: questions.map((q) => [q.number, q.question])})
     }
     chapterNow = 0
     for (let i = 0; i < openers.length; i += 2) {
@@ -808,6 +836,7 @@ export function makeKit({work, project, source, colors}) {
         list(questions.filter((q) => q.chapter === x.chapter).map((q) => [q.icon, {title: `${q.number} ${q.answer[0]}`, text: q.answer[1]}]), {even: true}))]))
       pages.at(-1).from = []
       pages.at(-1).kind = 'answers'
+      pages.at(-1).asked = questions.filter((q) => pair.some((x) => x.chapter === q.chapter)).map((q) => [q.number, q.question])
       pages.at(-1).alias = pair.slice(1).map((x) => 'answers' + x.chapter)
     }
   }

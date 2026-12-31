@@ -223,8 +223,8 @@ footer .num { min-width: 72px; text-align: right; font-variant-numeric: tabular-
 .tree header { display: flex; align-items: center; gap: 24px; height: 40px; border-bottom: 1px solid var(--line); font-size: 17px; line-height: 24px }
 .tree header code { margin-right: auto; font-size: 17px }
 .tree .mark { display: flex; align-items: center; gap: 8px; color: var(--mute); white-space: nowrap }
-.tree .mark::before { content: ''; width: 12px; height: 12px; border-radius: 4px; background: var(--ink) }
-.tree .mark.start::before { background: linear-gradient(90deg, var(--a) 50%, var(--b) 50%) }
+.tree .mark.named { color: var(--ink) }
+.tree .mark.start::before { content: ''; width: 12px; height: 12px; border-radius: 4px; background: linear-gradient(90deg, var(--a) 50%, var(--b) 50%) }
 .tree > div { display: grid; grid-template-columns: 1fr 1fr; gap: 24px }
 .tree li { display: flex; align-items: center; gap: 8px; height: 28px; font-size: 17px; line-height: 24px; color: var(--mute); white-space: nowrap }
 .tree .roomy li { height: 36px }

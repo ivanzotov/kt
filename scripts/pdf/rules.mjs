@@ -196,10 +196,28 @@ export function checkTexts({page, project, source, lines, say}) {
   }
 }
 
+const NOUN = 'а я у ю е и ы ом ем ём ой ей ою ею ов ев ёв ам ям ами ями ах ях'.split(' ')
+const ADJECTIVE = 'ый ий ой ого его ому ему ым им ом ем ых их ыми ими ая яя ую юю ей ое ее ые ие'.split(' ')
+const VERB = 'ть т ю ют ет ем ешь ете л ла ло ли й йте'.split(' ')
+/** A Russian word with any of its endings, as a pattern. Only endings: "ран" is in "раном", not in "раньше". */
+export function russian(word) {
+  const w = word.toLowerCase(), any = (stems, ends) => `(?:${stems.join('|')})(?:${[...new Set(ends)].sort((a, b) => b.length - a.length).join('|')})`
+  if (w.length < 3) return w
+  if (/[аеиоуя]ть(ся)?$/.test(w)) return any([w.replace(/ть(ся)?$/, '')], VERB) + '(?:ся|сь)?'
+  if (w.length > 4 && /(ый|ой|ая|яя|ое|ее|ые)$/.test(w)) return any([w.slice(0, -2)], ADJECTIVE)
+  // "сценарий" and "синий" look the same, so both kinds of endings are taken.
+  if (w.length > 4 && /ий$/.test(w)) return any([w.slice(0, -2)], [...ADJECTIVE, ...['', ...NOUN].map((x) => 'и' + x), 'ий'])
+  const stem = w.replace(/[аеёиоуыэюяйь]$/, ''), stems = [stem], whole = stem === w
+  // A vowel that comes and goes: список and списка, покупка and покупок.
+  if (whole && /[^аеёиоуыэюя][оеё][кц]$/.test(w)) stems.push(w.slice(0, -2) + w.at(-1), w.slice(0, -2) + 'ь' + w.at(-1))
+  if (!whole && /[^аеёиоуыэюя][кнцлмр]$/.test(stem)) stems.push(...['о', 'е'].map((v) => stem.slice(0, -1).replace(/[ьй]$/, '') + v + stem.at(-1)))
+  return any(stems, ['', ...NOUN, ...(whole ? [] : ['о', 'ь', 'й', 'ью', 'ья', 'ье', 'ьи'])])
+}
+
 /** One thing has one name, and a word is explained before it is used. */
-export function checkTerms({pages, project, say, plain, short = false}) {
-  // Endings change, so the search is for the beginning of every word.
-  const stem = (w) => /\p{Script=Cyrillic}/u.test(w) ? (w.length > 3 ? w.slice(0, w.length > 5 ? -2 : -1) : w) + '\\p{L}{0,4}' : w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "(?:s|es|'s)?"
+export function checkTerms({pages, project, say, advise = () => {}, plain, short = false}) {
+  // Endings change, so the search is for every form of the word.
+  const stem = (w) => /\p{Script=Cyrillic}/u.test(w) ? russian(w) : w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "(?:s|es|'s)?"
   const search = (name) => new RegExp(`(?<![\\p{L}\\d_-])${name.trim().split(/\s+/).map(stem).join('\\s+')}(?![\\p{L}\\d_-])`, 'iu')
   const spoken = (t) => t.text.replace(/`[^`]*`|«[^»]*»|"[^"]*"|\]\([^)]*\)/g, ' ')
   const terms = project.terms ?? {}, where = {}
@@ -217,7 +235,8 @@ export function checkTerms({pages, project, say, plain, short = false}) {
     if (!home) { say('terms', `project.json: terms["${word}"]: no page explains it. Put it into the glossary, or name it in explains of its page`); continue }
     const early = pages.find((p) => p.number < home.number && p.texts?.some((t) => search(word).test(spoken(t))))
     if (early && !known) say('terms', `page ${early.number} (${plain(early.title)}): "${word}" is used, but only page ${home.number} explains it. Say it in other words, explain it here (explains: ['${word}']), or give the reason in known of terms`)
-    if (!early && known && !short) say('terms', `project.json: terms["${word}"].known is not needed, no page uses the word before page ${home.number}`)
+    // The short version may need the reason, because its first page stands before every explanation.
+    if (!early && known && !short) (project.versions ?? ['full', 'short']).includes('short') ? advise(`terms["${word}"].known is needed at most by the short version, no page of the full one uses the word before page ${home.number}`) : say('terms', `project.json: terms["${word}"].known is not needed, no page uses the word before page ${home.number}`)
     for (const other of instead) for (const p of pages) {
       if (p.explains?.includes(word) || p === home) continue
       const t = p.texts?.find((x) => search(other).test(spoken(x)))

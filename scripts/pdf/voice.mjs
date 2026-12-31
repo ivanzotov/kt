@@ -34,7 +34,9 @@ export function checkExample({pages, project, say, plain}) {
     if (early && !(title.raw in style)) say('example', `${at}: the title names "${early}". The reader meets it in the contents, before anybody has explained it. Say what the module or the user does`)
     if (used.length && !p.example) say('example', `${at}: "${used[0]}" appears on a page about the module in general. Write "the user", "the customer", or add example: true to the options of the page if it really follows the example`)
     if (used.length && (!meet || p.number < meet.number)) say('example', `${at}: "${used[0]}" appears before ${meet ? `page ${meet.number}, which introduces it` : 'anybody introduced it. Add a page meet(...)'}`)
-    if (p.example && !used.length && p !== meet) say('example', `${at}: it is marked as an example, but shows nothing of the example. Remove example: true`)
+    // A value inside a request or an answer is enough to follow the example.
+    const inData = (p.data ?? []).some((x) => x.kind === 'example' && given.some((n) => search(n).test(x.text ?? '')))
+    if (p.example && !used.length && !inData && p !== meet) say('example', `${at}: it is marked as an example, but shows nothing of the example. Remove example: true`)
   }
   if (meet) for (const n of given) if (!meet.texts.some((t) => search(n).test(open(t)))) say('example', `project.json: example has "${n}", and the page meet(...) does not introduce it`)
 }
@@ -68,6 +70,8 @@ export function writeList({work, pages}) {
 /** answers: {"1": "ok", "2": "the new wording", ...}. Puts the new wordings into the pages and remembers what was read. */
 export function takeAnswers({work, answers}) {
   const texts = JSON.parse(fs.readFileSync(path.join(work, 'out/read-list.json'), 'utf8')), wrong = []
+  // The mark before a text belongs to the list, a reader may copy it with the text.
+  answers = Object.fromEntries(Object.entries(answers).map(([n, a]) => [n, typeof a === 'string' && !texts[n - 1]?.startsWith('(') ? a.replace(/^\((solved|problem|intended|open|verdict: [^)]*)\)\s+/, '') : a]))
   const missing = texts.map((_, i) => String(i + 1)).filter((n) => typeof answers[n] !== 'string' || !answers[n].trim())
   if (missing.length) return {problems: [`no answer for ${missing.length} texts: ${missing.slice(0, 12).join(', ')}. Answer "ok" or give the new wording`]}
   // "?" is an answer too: the reader cannot tell whether this is a problem or meant. The text stays unread until the page says it.

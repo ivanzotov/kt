@@ -2,7 +2,7 @@
 // Pages are made only of the blocks this function receives. A long document may keep each chapter in its own file.
 // Ready pages (scripts/pdf/patterns.mjs) for the usual topics, blocks (scripts/pdf/kit.mjs) for everything else.
 // null as a title takes the usual title of a ready page. A person of the example appears only after meet(...) and on pages with example: true.
-export default ({assessment, bars, beforeAfter, chapter, complaints, cover, failure, firstFiles, list, map, meet, note, page, panel, questions, request, operations, screenData, sequence, stack, stat, tile, tree, walkthrough}) => {
+export default ({assessment, bars, beforeAfter, chapter, code, complaints, cover, endpoint, example, failure, firstFiles, list, map, meet, note, notes, page, panel, questions, request, operations, screenData, sequence, stack, stat, steps, table, text, tile, tree, walkthrough}) => {
 
 cover({title: 'Order payment', art: 'art/shop.svg'})
 
@@ -115,7 +115,38 @@ page('The order is saved only after Stripe confirms the payment', {id: 'path', f
   [4, 3, tile({icon: 'lock', tone: 'none', title: 'One request at a time', text: 'The lock is held until the order is saved, so a second click has to wait'})],
   [4, 3, tile({icon: 'warning-circle', tone: 'warn', title: 'The slowest step', text: 'Stripe answers in about a second. The cart stays locked during this time'})])
 
-request('Payment takes one request', {id: 'pay', from: ['run'], proof: 'tests'}, {
+// One real run from the request to the answer. Every step shows its data, taken from the record "run", and its place in the code.
+page('One click sends a cart and a card', {id: 'run-1', role: 'run', from: ['run'], proof: 'run', example: true},
+  [12, 1, endpoint('POST', '/orders', 'Anna presses the button "Pay"')],
+  [5, 2, example({title: 'What comes in', lang: 'json', text: '{\n  "cart": 77,\n  "card": "card"\n}'})],
+  [7, 5, panel({icon: 'code', tone: 'a', title: 'What the code does'}, list([
+    ['plugs', {title: 'Endpoint', text: '`routes.js` takes the cart and the card from it.'}],
+    ['credit-card', {title: 'Payment', text: 'It calls `pay` in `OrderService`. The other steps happen there.'}, 'a'],
+    ['shopping-cart', {title: 'Price of the cart', text: 'The request has no price. The module takes it from the cart.'}],
+  ], {tone: 'none', even: true}))],
+  [5, 3, tile({icon: 'user', tone: 'none', title: 'What Anna sees', text: 'Nothing changes on the page until the answer arrives'})])
+
+page('The cart is locked, then the book is kept', {id: 'run-2', role: 'run', from: ['run'], proof: 'run', example: true},
+  [5, 2, example({title: 'What is kept for the cart', lang: 'json', text: '{\n  "cart": 77,\n  "book": "The Long Road"\n}'})],
+  [7, 5, panel({icon: 'code', tone: 'a', title: 'What the code does'}, list([
+    ['lock', {title: 'Lock', text: '`lockById` lets one request of this cart in.'}],
+    ['magnifying-glass', {title: 'Search', text: '`findByCart` finds no order, so the cart is not paid yet.'}],
+    ['bookmark-simple', {title: 'Reservation', text: '`setAside` in `Stock` takes one copy for this cart.'}, 'b'],
+  ], {tone: 'none', even: true}))],
+  [5, 3, tile({icon: 'user', tone: 'none', title: 'If Anna clicks again', text: 'Her second request waits at the lock and gets the same order later'})],
+  [12, 1, note('info', 'Nothing has been paid yet. If no copy of "The Long Road" is left, the payment stops here.')])
+
+page('Stripe charges the card and returns a number', {id: 'run-3', role: 'run', from: ['run'], proof: 'run'},
+  [6, 2, example({title: 'What Stripe gets', lang: 'json', text: '{\n  "card": "card",\n  "amount": 12\n}'})],
+  [6, 6, panel({icon: 'code', tone: 'a', title: 'What the code does'}, list([
+    ['credit-card', {title: 'Payment', text: '`charge` in `StripeClient` sends the price of the cart.'}, 'a'],
+    ['hourglass-medium', {title: 'Wait', text: 'It waits ten seconds at most. The cart stays locked.'}],
+    ['receipt', {title: 'Order', text: 'The payment is saved first, then the order.'}],
+  ], {tone: 'none', even: true}))],
+  [6, 2, example({title: 'What Stripe answers', lang: 'json', text: '{\n  "id": "ch_1"\n}'})],
+  [6, 2, tile({wide: true, icon: 'bookmark-simple', tone: 'none', title: 'Why the number matters', text: 'A refund needs it to find the payment'})])
+
+request('Payment takes one request', {id: 'pay', role: 'run', from: ['run'], proof: ['tests', 'order']}, {
   method: 'POST', route: '/orders', when: 'The button "Pay" in the cart',
   request: '{\n  "cart": 77\n}',
   status: 'Answer 201', answer: '{\n  "order": 1042,\n  "book": "The Long Road",\n  "paid": true\n}',
@@ -127,7 +158,7 @@ request('Payment takes one request', {id: 'pay', from: ['run'], proof: 'tests'},
   ],
 })
 
-screenData('Every field of the answer appears on the order card', {id: 'screen', example: true}, {
+screenData('Every field of the answer appears on the order card', {id: 'screen', role: 'run', example: true}, {
   method: 'POST', route: '/orders', when: 'The button "Pay" in the cart',
   screen: 'order', alt: 'The card of a paid order with its number, the book and the label Paid', component: 'web/OrderCard.js',
   links: [
@@ -156,6 +187,35 @@ walkthrough('The cart is locked before the card is charged', {id: 'code', from: 
   ],
 })
 
+// The ideas: how it works, why it is so, what breaks without it. The reason names its source.
+page('A cart stays locked until its order is saved', {id: 'idea-lock', role: 'idea', from: ['read']},
+  [7, 5, code({file: 'src/OrderService.js', lines: '9-22', marks: {10: 1, 12: 2, 20: 3}})],
+  [5, 5, notes([
+    ['How the lock works', '`pay` locks the cart in its first line. A second request of the same cart waits there.'],
+    ['Why it is so', 'A cart is paid exactly once, as the comment above `OrderService` says. The second request finds the order.'],
+    ['What breaks without it', 'Both requests find no order and charge the card. An error unlocks the cart too, so nobody waits forever.'],
+  ])],
+  [12, 1, note('test-tube', 'The test `paysOnce` sends two requests at the same moment and expects one charge.')])
+
+page('The book is kept before the money is taken', {id: 'idea-book', role: 'idea', from: ['read']},
+  [4, 3, tile({icon: 'bookmark-simple', tone: 'b', title: 'How a book is kept', text: '`setAside` takes a copy for the cart. A second attempt keeps the same copy'})],
+  [4, 3, tile({icon: 'question', tone: 'none', title: 'Why it is so', text: 'The owner of the cart is paying at this moment, as the comment in `Stock` says'})],
+  [4, 3, tile({icon: 'warning', tone: 'none', title: 'What breaks without it', text: 'A buyer pays for a book that somebody else has just bought'})],
+  [12, 3, steps([
+    {icon: 'books', tone: 'b', title: 'Keep the book', text: 'No copy is left? Then the payment stops here.'},
+    {icon: 'credit-card', tone: 'a', title: 'Charge the card', text: 'The money is taken for a book that is there.'},
+    {icon: 'receipt', tone: 'none', title: 'Save the order', text: 'The order is the last step, so it is always paid.'},
+  ])])
+
+// The document of a pull request must have such a page, others may have it.
+page('In three places the work stops and nobody is told', {id: 'silent', role: 'silent', from: ['read']},
+  [12, 5, table(['What stops', 'Where in the code', 'State of the data', 'Where it can be seen'], [
+    [['envelope-simple', 'A receipt that cannot be sent', 'd'], '`send` in `Letters`', 'The order is paid and stays saved', 'The log of letters: the address and the error'],
+    [['arrow-u-up-left', 'A refund that Stripe refuses'], '`refund` in `RefundService`', 'The payment is marked as returned', 'Only in Stripe: the answer is not checked'],
+    [['bookmark-simple', 'A reservation that is too old', 'b'], '`releaseOld` in `Stock`', 'The copy is back in the stock, the cart keeps the book', 'Nowhere: no record is written'],
+  ], [24, 24, 26, 26])],
+  [12, 1, note('info', 'To find a refused refund, compare the refunds in Stripe with the returned payments.')])
+
 failure('The order is not saved when Stripe does not answer in time', {id: 'failure', from: ['run'], proof: 'tests', example: true, status: 'problem'}, {
   steps: [
     {icon: 'cursor-click', tone: 'none', when: '14:00:00', title: 'Anna presses "Pay"', text: 'The cart is locked and the book is reserved.'},
@@ -178,6 +238,30 @@ complaints(null, {id: 'complaints', from: ['run'], proof: 'tests'}, {
   ],
   note: ['info', 'Check the table first. The log contains only the errors that the module has recorded.'],
 })
+
+page('Two limits of time and one wait without a limit', {id: 'limits', role: 'limits', from: ['read']},
+  [12, 5, table(['Limit', 'Value', 'What happens then', 'Where it is set'], [
+    [['clock', 'Answer of Stripe'], '10 seconds', 'The buyer gets 503 and can try again', '`WAIT_FOR_STRIPE_SECONDS`'],
+    [['bookmark-simple', 'Reservation of a book', 'b'], '15 minutes', '`releaseOld` returns the copy to the stock', '`KEEP_MINUTES`'],
+    [['lock', 'Lock of a cart'], 'No limit', 'The next request waits until the first one ends', '`pay` in `OrderService`'],
+  ], [24, 16, 36, 24])],
+  [12, 1, note('info', 'The module repeats nothing by itself. Three impatient clicks can wait 30 seconds together, ten for each.')])
+
+page('The tests start without a database and without Stripe', {id: 'local', role: 'local', from: ['run'], proof: 'tests'},
+  [6, 2, example({title: 'Run all tests', lang: 'bash', text: 'node --test', proof: 'tests'})],
+  [6, 2, tile({wide: true, icon: 'check-circle', tone: 'good', title: 'What you should see', text: 'All {tests} tests pass, and none of them fails'})],
+  [4, 3, tile({icon: 'package', tone: 'none', title: 'What you need', text: 'Only Node.js. The project has no library to install'})],
+  [4, 3, tile({icon: 'plugs', tone: 'none', title: 'What is replaced', text: 'The tests answer in the place of Stripe, so no card is charged'})],
+  [4, 3, tile({icon: 'bug', tone: 'none', title: 'First breakpoint', text: 'Stop in `pay`, on the line with `setAside`, and run `paysOnce`'})],
+  [12, 1, note('info', 'There is no server to start in this repository. The tests call the endpoint directly.')])
+
+page('Three frequent changes and what they affect', {id: 'change', role: 'change', from: ['read']},
+  [12, 5, table(['Change', 'What to edit', 'What else is affected', 'Which test shows it'], [
+    [['brackets-curly', 'The price in the answer'], '`routes.js`', '`OrderCard.js` on the website draws the answer', 'None yet, write one for the endpoint'],
+    [['clock', 'A longer wait for Stripe'], '`StripeClient.js`', 'The cart is locked for longer', '`silentStripe keeps the book and saves no order`'],
+    [['bookmark-simple', 'A longer reservation', 'b'], '`Stock.js`', 'Other buyers wait longer for the last copy', '`old books are released`'],
+  ], [24, 18, 30, 28])],
+  [12, 1, note('info', 'The website reads the answer by the names of its fields. Rename a field in both places at once.')])
 
 assessment(null, {}, [
   {grade: 'good', title: 'A second click is safe', text: 'The lock and the check come first.', todo: 'Keep the order of the steps', from: 'run', proof: 'tests'},

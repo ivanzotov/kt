@@ -37,7 +37,7 @@ HTML and PDF are made from the same pages, so asking for a PDF later costs one m
 3. **Plan**: the list of pages for a document, the script for a video.
 4. **Show a sample and wait for the answer**, as the format's file describes.
 5. **Build** everything.
-6. **Check** with scripts and by eye, and fix what they find.
+6. **Check** with scripts and by eye, and fix what they find. Then other agents take over what a writer cannot see: one compares every text with the code, one reads the language, and one who has never seen the code tries the document out.
 7. **Hand over**.
 
 If the user wants the skill itself to work or look better, read [references/improving.md](references/improving.md).
@@ -81,11 +81,11 @@ A short version or video covers skill 1, the start of 2 and the idea behind 3. S
 4. Nothing found? Propose one brand colour and one pair of fonts, and show them in the sample.
 5. Fonts must support the language, for example Cyrillic.
 
-What stays the same in every project: the goal, the order of the story, the accuracy and writing rules, the layout grid and the checks.
+What stays the same in every project: the goal, [the order of the story](references/document.md#structure), the accuracy and writing rules, the layout grid and the checks.
 
 ## Adapting
 
-The structures describe a backend with screens. Keep the order and replace what is missing with its closest equivalent:
+The structures describe a backend with screens. The story of a document always follows one real run, and [what counts as a run](references/document.md#structure) depends on the target. Keep the order and replace what is missing with its closest equivalent:
 
 | Situation | Use instead |
 |---|---|
@@ -102,7 +102,7 @@ Do not create empty sections. If something important does not exist, say so in o
 - The code and migrations are the truth. When a document disagrees with them, say so.
 - Mark the source of every claim about problems and plans: team plan / documented / suggestion / confirmed by running. Never present your own ideas as the team's plans.
 - Whenever the text describes something that sounds bad, say at once what it is: a current problem, meant this way, not clear, or already repaired. "Meant" needs the place where it was decided: a comment, a document, a commit or the owner's answer. Without one it is "not clear", and it goes into the questions for the owner.
-- Run the commands you show and keep the record. In a document a claim "confirmed by running" does not pass without one. Reproduce serious weak spots with a test in a separate copy of the project. Say plainly what you did not check.
+- Run the commands you show and keep the record. In a document a claim "confirmed by running" does not pass without one. Reproduce serious weak spots with a test in a separate copy of the project. Name with each record the words that prove the claim, because a command can end well with the wrong answer. Say plainly what you did not check.
 - Do not change the module's code. Include no secrets and no real customer data.
 
 ## Writing
@@ -120,4 +120,12 @@ Write like good product documentation: neutral, plain, in full sentences about w
 
 ## Hand over
 
-Give a link to the result. For a pull request, offer to put the HTML into its Artifacts tab, and do it only after a yes: see [On a pull request](references/document.md#on-a-pull-request). In a few lines say what was confirmed by running it and what was not checked. Then ask which questions the reader could not answer, and work through those in chat.
+Give a link to the result. For a pull request, offer to put the HTML into its Artifacts tab, and do it only after a yes: see [On a pull request](references/document.md#on-a-pull-request).
+
+For a document the last lines of `kt.mjs next` hold the facts to pass on. In a few lines say:
+
+- what was confirmed by running it, and what comes from reading alone;
+- the result of the test on a newcomer, and **whether people or AI agents were the readers**. An agent that understands the document is no proof that a person does;
+- which pages changed after that test, which steps were left out and why, and what else was not checked.
+
+Then ask which questions the reader could not answer, and work through those in chat.

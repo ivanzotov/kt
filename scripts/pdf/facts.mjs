@@ -139,11 +139,12 @@ export function readSource({work, project, problem}) {
   }
   source.checkExample = (lang, body, say) => {
     if (lang === 'json') {
-      const strict = body.replace(/^\s*…\s*$/gm, '').replace(/,(\s*[}\]])/g, '$1')
+      // `…` marks what is left out, on a line of its own or inside one: {"order": 1042, …}. In a text it is a letter like any other.
+      const strict = body.replace(/"(?:[^"\\]|\\.)*"|:\s*…|…/g, (x) => x[0] === '"' ? x : x[0] === ':' ? ': null' : '').replace(/,(?=\s*,)/g, '').replace(/([{[]\s*),/g, '$1').replace(/,(\s*[}\]])/g, '$1')
       try { JSON.parse(strict) } catch (e) { say('example', `the JSON is broken: ${e.message}`) }
       for (const [, k] of body.matchAll(/"([^"]+)"\s*:/g)) {
         const camel = k.replace(/_([a-z])/g, (_, c) => c.toUpperCase())
-        if (!known(k) && !known(camel)) tell('the field', k, say)
+        if (!known(k) && !known(camel) && !(k in (project.numbers ?? {}))) tell('the field', k, say)
       }
     }
     if (lang === 'sql') for (const w of body.replace(/'[^']*'|:\w+/g, ' ').match(IDENT) ?? []) if (w.length > 2 && !SQL.has(w.toLowerCase()) && !known(w)) tell('the name', w, say)
@@ -151,16 +152,97 @@ export function readSource({work, project, problem}) {
   return source
 }
 
-/** The command prove <name> [--in folder] -- <command>: runs it and writes down what happened. */
-export function prove({work, project, name, folder, command}) {
+const MOST = 20000
+const flat = (s) => String(s).replace(/\s+/g, ' ')
+/** The expected lines that an output does not have. How they are broken into lines does not matter. */
+const lacking = (output, expect) => expect.filter((line) => !flat(output).includes(flat(line).trim()))
+const PROVE = () => `${skill.name}.mjs prove <name> [--in <folder>] --expect '<what the output must say>' -- <command>`
+
+/** The command prove: runs a command and writes down what happened, and whether the output says what was expected.
+    Without a command it looks for the expected lines in the record that is there. */
+export function prove({work, project, name, folder, command, expect = []}) {
+  if (!/^[a-z][\w-]*$/.test(name ?? '') || (!command && !expect.length)) throw new Error(PROVE())
+  const file = path.join(work, 'proofs', name + '.json')
+  for (const line of expect) if (line.replace(/[^\p{L}\d]/gu, '').length < 3) throw new Error(`--expect '${line}' is too short to prove anything. Take words that only a good result prints`)
+  if (!command) {
+    if (!fs.existsSync(file)) throw new Error(`there is no recorded run "${name}". Record it: ${PROVE()}`)
+    const run = JSON.parse(fs.readFileSync(file, 'utf8')), missing = lacking(run.output, expect)
+    // A wrong guess must not spoil a good record, so it is only reported.
+    if (missing.length) throw new Error(`the record "${name}" does not say "${missing[0]}"${run.cut ? '. It holds only the end of the output, so run the command again with --expect' : ''}. Nothing was changed`)
+    run.expect = [...new Set([...run.expect ?? [], ...expect])]
+    fs.writeFileSync(file, JSON.stringify(run, null, 1))
+    return run
+  }
   const where = path.resolve(folder ?? repoFolder(work, project))
-  if (!/^[a-z][\w-]*$/.test(name ?? '') || !command) throw new Error(`${skill.name}.mjs prove <name> [--in <folder>] -- <command>`)
   const commit = git(where, 'rev-parse', 'HEAD')
   const started = new Date()
   let exit = 0, output = ''
   try { output = execSync(command + ' 2>&1', {cwd: where, encoding: 'utf8', shell: '/bin/bash', maxBuffer: 1 << 28}) } catch (e) { exit = e.status ?? 1; output = String(e.stdout ?? e.message) }
-  const run = {command, exit, commit, changed: git(where, 'status', '--porcelain').split('\n').filter(Boolean), at: started.toISOString(), seconds: Math.round((Date.now() - started) / 1000), output: output.replace(/\x1b\[[0-9;]*m/g, '').slice(-20000)}
-  fs.mkdirSync(path.join(work, 'proofs'), {recursive: true})
-  fs.writeFileSync(path.join(work, 'proofs', name + '.json'), JSON.stringify(run, null, 1))
+  output = output.replace(/\x1b\[[0-9;]*m/g, '')
+  const missing = lacking(output, expect)
+  const run = {command, exit, expect, ...(missing.length && {missing}), commit, changed: git(where, 'status', '--porcelain').split('\n').filter(Boolean), at: started.toISOString(), seconds: Math.round((Date.now() - started) / 1000), ...(output.length > MOST && {cut: true}), output: output.slice(-MOST)}
+  fs.mkdirSync(path.dirname(file), {recursive: true})
+  fs.writeFileSync(file, JSON.stringify(run, null, 1))
   return run
+}
+
+/** Why a record proves nothing, or an empty text. */
+export function failed(name, run) {
+  if (run.exit !== 0) return `the run "${name}" failed with code ${run.exit}`
+  if (run.missing?.length) return `the run "${name}" ended without an error, but its output does not say "${run.missing[0]}"`
+  if (!run.expect?.length) return `the run "${name}" does not say what its output had to show. An exit code of 0 is no proof: a server may have answered 404. Add it without a new run: ${skill.name}.mjs prove ${name} --expect '<words of the good result>'`
+  return ''
+}
+
+/** The values of an example that the records do not have, as the reader sees them. … stands for what is left out.
+    A value of JSON is looked for together with its name, everything else line by line. */
+export function unrecorded(text, lang, outputs) {
+  // Quotes and their escapes differ between a page, a log and JSON inside of JSON.
+  const bare = (s) => String(s).replace(/\\+[nrt]/g, ' ').replace(/[\\"'`]/g, '').replace(/\s+/g, ' ').trim()
+  const all = outputs.map(bare), quote = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const near = (key, value) => {
+    const whole = !/…$/.test(value), pieces = value.split('…').map((x) => x.trim()).filter(Boolean)
+    if (!pieces.length) return true
+    const middle = pieces.map(quote).join('[\\s\\S]*?')
+    const re = new RegExp(`${key === null ? '(?<![\\p{L}\\d_])' : `(?<![\\p{L}\\d_])${quote(key)}\\s*[:=]\\s*${/^…/.test(value) ? '[\\s\\S]*?' : ''}`}${middle}${whole ? '(?![\\p{L}\\d_]|[.,]\\d)' : ''}`, 'u')
+    return all.some((x) => re.test(x))
+  }
+  if (lang === 'json') {
+    let body
+    try { body = JSON.parse(text.replace(/\[…\]/g, '[]').replace(/\{…\}/g, '{}').replace(/,?\s*…(?=\s*(?:[}\]]|$))/g, '').replace(/^\s*…\s*$/gm, '').replace(/,(\s*[}\]])/g, '$1')) } catch { return [] }
+    const lost = []
+    const walk = (x, key) => {
+      if (Array.isArray(x)) x.forEach((y) => walk(y, null))
+      else if (x && typeof x === 'object') Object.entries(x).forEach(([k, y]) => walk(y, k))
+      else if (!near(key, bare(x))) lost.push(key === null ? JSON.stringify(x) : `${key}: ${JSON.stringify(x)}`)
+    }
+    walk(body, null)
+    return lost
+  }
+  return text.split('\n').map(bare).filter((l) => /[\p{L}\d]/u.test(l) && !near(null, l.replace(/^[^\p{L}\d…]+/u, ''))).map((l) => `"${l}"`)
+}
+
+/** The names that a recorded answer has beside the ones of the example, if the example does not say that something is left out. */
+export function silentlyCut(text, outputs) {
+  if (text.includes('…')) return []
+  let shown
+  try { shown = JSON.parse(text) } catch { return [] }
+  if (!shown || typeof shown !== 'object' || Array.isArray(shown)) return []
+  const keys = Object.keys(shown), extra = []
+  for (const out of outputs) for (let i = out.indexOf('{'); i >= 0; i = out.indexOf('{', i + 1)) {
+    let depth = 0, end = i, inside = false
+    for (; end < out.length; end++) {
+      const c = out[end]
+      if (inside) { if (c === '\\') end++; else if (c === '"') inside = false } else if (c === '"') inside = true
+      else if (c === '{') depth++
+      else if (c === '}' && !--depth) break
+    }
+    let body
+    try { body = JSON.parse(out.slice(i, end + 1)) } catch { continue }
+    if (!keys.length || !keys.every((k) => JSON.stringify(body[k]) === JSON.stringify(shown[k]))) continue
+    const more = Object.keys(body).filter((k) => !keys.includes(k))
+    if (!more.length) return []
+    extra.push(more)
+  }
+  return extra[0] ?? []
 }

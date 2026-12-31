@@ -30,7 +30,7 @@
     "refund_lines": "wc -l < src/RefundService.js",
     "tests": {"proof": "tests", "match": "pass (\\d+)"}
   },
-  "numbers": {"20": "how long Anna was away", "77": "a made-up cart number", "1042": "a made-up order number"},
+  "numbers": {"20": "how long Anna was away", "30": "three clicks of ten seconds each", "77": "a made-up cart number", "1042": "a made-up order number"},
   "notInCode": {},
   "notInIndex": []
 }

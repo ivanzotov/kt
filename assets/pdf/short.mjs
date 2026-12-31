@@ -13,20 +13,32 @@ essentials(null, {from: ['read']}, {
   before: 'Money is returned only manually, so an error in the payment creates work for support.',
 })
 
+// Why it exists and who it talks to.
 reuse('map')
 reuse('words')
-reuse('stack')
-reuse('tree')
-reuse('path')
-reuse('code')
 reuse('meet')
+// One real run, step by step.
+reuse('run-1')
+reuse('run-2')
+reuse('run-3')
 reuse('screen')
+// The ideas behind it.
+reuse('idea-lock')
+reuse('idea-book')
+// Where it is in the code.
+reuse('tree')
+reuse('code')
+// What goes wrong, and when.
 reuse('failure')
-reuse('complaints')
+// In a document about a pull request, reuse('silent') stands here: where the work stops and nobody is told.
+reuse('limits')
+// Start it and change it.
+reuse('local')
+reuse('change')
 
 questions(null, {}, [
   {icon: 'cursor-click', question: 'A buyer pressed the button twice. How many times is the card charged?', hint: 'Look at the first page', answer: ['Once', 'The second request waits for the lock and returns the same order.']},
   {icon: 'folder-open', question: 'You have ten minutes to study the code. Which file do you open?', hint: 'Look at the first page', answer: ['`OrderService`', 'The whole payment is in its method `pay`.']},
-  {icon: 'magnifying-glass', question: 'A buyer has paid but has no order. Where do you look for the cause?', hint: 'Look at the page with complaints', answer: ['In the table `payments`', 'A row without an order means that the answer came too late.']},
+  {icon: 'magnifying-glass', question: 'A buyer has paid but has no order. Where do you look for the cause?', hint: 'Look at the page with the failure', answer: ['In the table `payments`', 'A row without an order means that the answer came too late.']},
 ])
 }

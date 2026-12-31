@@ -29,7 +29,7 @@ Each skill has its own job:
 - Do not build pages from design-taste-frontend or hallmark.
 - When rules conflict, the order is: this skill, the company's design system, the other skill. Ignore website rules (animation, mobile, hero section, photos).
 - Run impeccable (detect), hallmark (sloplint) and diagram-design (verify_geometry). Fix what a reader would see.
-- If a skill is missing, ask for permission to install it and read its scripts first.
+- If a skill is missing, ask for permission to install it and read its scripts first. If nobody can answer, go on without it: draw the picture with a small script of your own, in the colours of `theme.css`, and say so in the hand-over.
 
 ## Icons
 

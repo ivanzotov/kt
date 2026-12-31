@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.16.0
+
+- **A new structure.** The short version tells how the system works before it shows where the code is: the map, one real run step by step with its data, two to five ideas with their reasons, the code, what goes wrong, the local start, frequent changes. Every page of this story has a `role`. The build stops when a role is missing or, in the short version, stands in the wrong place.
+- **A pull request needs a page about silent stops**: every place where the work ends and the user is not told. In a trial on a real pull request no reader could answer the question about them.
+- **One page for the limits** as soon as the texts name three or more different spans of time. This page and the silent stops may be left out for a reason in `noPage`.
+- **Every text is compared with the code** by somebody who has not written it: `kt.mjs facts`. The build waits until nothing is wrong or unsure.
+- **A test on a newcomer**: `kt.mjs newcomer` prepares questions, a control reader, a reader who has only the document, and a grader who does not know whose answer is whose. Every incomplete answer needs a correction or a reason.
+- **A record proves something only with `--expect`**: the words that only the right result prints. Values on a page are compared with the record, and `…` marks what is left out.
+- A check no longer removes a finished document that nobody has touched since. If the pages are newer, it says that the old one is gone.
+- The reader of the texts sees the verdict of every finding.
+- `…` may stand anywhere in a JSON: `{"order": 1042, …}`.
+- Clearer messages: the leftovers of the sample are all named, `survey` says which `scope` it looked at, and a helper script belongs beside the work folder.
+- `beforeAfter` has room for three changes under wide pictures.
+- Advice no longer stops a build. An icon that fits the text but not the title is shown by `check --advice`.
+- A name that must not be used is found in all its Russian forms and in no other word.
+- The tree names every file whose code is explained and every file to read first.
+
+### Work folders from before
+
+A finished document stays as it is. To build a folder of 0.15 again:
+
+1. Name what each record proves, without running it again: `kt.mjs prove <name> --expect '<words of the output>'`. The message of the check gives the command.
+2. Give the pages their `role` and add those that are missing, see Structure in `references/document.md`. For a pull request set `base` in `project.json`.
+3. Run `kt.mjs next`. It asks for the comparison with the code and for the test on a newcomer. `kt.mjs newcomer --skip '<reason>'` leaves the test out, and the hand-over says so.
+
 ## 0.15.2
 
 - A document of 100 pages and more passes the check of its contents: the column of the page numbers grows for three digits. Shorter documents stay as they are.

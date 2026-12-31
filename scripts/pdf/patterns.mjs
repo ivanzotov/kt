@@ -95,7 +95,7 @@ export function makePatterns({blocks, words, project, take, count, problem, page
     /** One endpoint. request and answer: JSON as text; status: 'the heading of the answer'; errors: 3-4 [icon, title, text, tone] */
     request: ready('request', ['method', 'route', 'when', 'request', 'status', 'answer', 'errors'], [], (d) => [
       [12, 1, endpoint(d.method, d.route, d.when)],
-      [6, 2, example({title: words.request, lang: 'json', text: d.request})],
+      [6, 2, example({title: words.request, lang: 'json', text: d.request, given: true})],
       [6, 5, panel({icon: 'warning-circle', tone: 'warn', title: words.errors}, rows('request errors', d.errors, 3, 4, 'warn'))],
       [6, 3, example({title: d.status, lang: 'json', text: d.answer})]]),
 
@@ -129,7 +129,7 @@ export function makePatterns({blocks, words, project, take, count, problem, page
       // High components stand beside the changes, wide ones above them.
       const high = [a, b].some((s) => s && s.height > s.width * .8)
       const looks = [look(old.screen, old.alt, words.lookBefore, marks('before')), look(now.screen, now.alt, planned ? words.lookPlanned ?? words.lookNow : words.lookNow, marks('after'), planned)]
-      page(title, {...seenBy([now.screen]), ...options}, ...(high ? [...looks.map((x) => [4, 6, x]), [4, 6, panel({title: words.changes, icon: 'list-numbers', tone: 'none'}, told)]] : [...looks.map((x) => [6, 4, x]), [12, 2, told]]))
+      page(title, {...seenBy([now.screen]), ...options}, ...(high ? [...looks.map((x) => [4, 6, x]), [4, 6, panel({title: words.changes, icon: 'list-numbers', tone: 'none'}, told)]] : [...looks.map((x) => [6, changes.length > 2 ? 3 : 4, x]), [12, changes.length > 2 ? 3 : 2, told]]))
       pages.at(-1).pattern = 'beforeAfter'
     },
 

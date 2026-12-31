@@ -2,6 +2,7 @@
 // Every rule here has an answer to "why is it wrong", and the message says it.
 
 import {hasWords, iconsFor} from './signs.mjs'
+import {skill} from './skill.mjs'
 
 const PARTS = ['a', 'b', 'c', 'd'], STATUS = ['good', 'warn', 'bad']
 const VERDICT = ['check-circle', 'warning', 'warning-circle', 'x-circle']
@@ -31,8 +32,9 @@ export function crossings(lines) {
   return found
 }
 
-/** pages: with data, what the blocks noted while they were drawn. Returns the rules that were really tested, with the number of tests. */
-export function checkLogic({pages, project, found, say, plain, strict}) {
+/** advise: for what could be better and deceives nobody, like an icon that is not the best one.
+    pages: with data, what the blocks noted while they were drawn. Returns the rules that were really tested, with the number of tests. */
+export function checkLogic({pages, project, found, say, advise = () => {}, plain, strict}) {
   const parts = Object.entries(project.parts ?? {}), tones = parts.map(([, x]) => x.tone), tested = {}
   const low = (s) => String(s ?? '').replace(/[`*]/g, '').toLowerCase()
   const nameOf = (tone) => parts.find(([, x]) => x.tone === tone)?.[0]
@@ -41,6 +43,7 @@ export function checkLogic({pages, project, found, say, plain, strict}) {
     const title = p.texts?.find((t) => t.kind === 'title')?.raw ?? p.title
     const wrong = (rule, text) => { if (!(title in (project.style ?? {}))) say('logic', `page ${p.number} (${plain(p.title).slice(0, 40)}): ${text}. Why: ${RULES[rule]}. If the page is right this way, give the reason in style of project.json under the title of the page`) }
     const test = (rule, ok, text) => { tested[rule] = (tested[rule] ?? 0) + 1; if (!ok) wrong(rule, text) }
+    const better = (rule, ok, text) => { tested[rule] = (tested[rule] ?? 0) + 1; if (!ok && !(title in (project.style ?? {}))) advise(`page ${p.number} (${plain(p.title).slice(0, 40)}): ${text}`) }
     const all = (kind) => (p.data ?? []).filter((x) => x.kind === kind)
 
     for (const {icon, tone} of all('chip')) {
@@ -55,8 +58,8 @@ export function checkLogic({pages, project, found, say, plain, strict}) {
       if (owner || icon.startsWith('number-circle') || icon === 'user' && Object.keys(project.example ?? {}).some((n) => head.includes(n)) || VERDICT.includes(icon) && STATUS.includes(tone)) continue
       const fit = iconsFor(head, project.language, project.icons), name = plain(head)
       if (brand) test('sign', low(head).includes(low(brand)), `the title "${name}" stands beside the logo of ${brand} and does not name it. Name it in the title, or write null instead of the icon`)
-      else if (fit.length) test('sign', fit.includes(icon), `the title "${name}" stands beside the icon "${icon}". Icons that fit this title: ${fit.slice(0, 4).join(', ')}. Write null and the skill takes the first`)
-      else if (hasWords(icon)) test('sign', !iconsFor(text, project.language).includes(icon), `the icon "${icon}" fits the text, but not the title "${name}". Name the same thing in the title, or take an icon for the title`)
+      else if (fit.length) better('sign', fit.includes(icon), `the title "${name}" stands beside the icon "${icon}". Icons that fit this title: ${fit.slice(0, 4).join(', ')}. Write null and the skill takes the first`)
+      else if (hasWords(icon)) better('sign', !iconsFor(text, project.language).includes(icon), `the icon "${icon}" fits the text, but not the title "${name}". Name the same thing in the title, or take an icon for the title`)
     }
     // The usual pages with a meaning of their own: the marks, the assessment, the codes of an answer, "Known problem" at a glance.
     if (!['legend', 'assessment', 'request', 'essentials', 'operations', 'meet'].includes(p.pattern) && !p.id?.startsWith('answers')) {
@@ -111,7 +114,7 @@ export function checkLogic({pages, project, found, say, plain, strict}) {
     }
     for (const r of all('ranks')) { const n = r.tones.map((t) => ({bad: 0, warn: 1}[t] ?? 2)); test('rank', n.every((v, i) => !i || v >= n[i - 1]), 'a less serious problem stands above a more serious one') }
     if (p.pattern === 'tree') first.tree ??= p
-    if (p.pattern === 'firstFiles' || p.kinds?.includes('code')) first.file ??= p
+    if (p.pattern === 'firstFiles' || (p.kinds?.includes('code') && !skill.early?.(p))) first.file ??= p
     if (p.pattern === 'size') first.size ??= p
     if (p.kinds?.includes('code')) first.path ??= p
     if (p.kinds?.includes('code') || p.kinds?.includes('sequence')) first.detail ??= p

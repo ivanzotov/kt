@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {fileURLToPath, pathToFileURL} from 'node:url'
 import {promisify} from 'node:util'
-import {repoFolder, prove, readSource} from './facts.mjs'
+import {failed, repoFolder, prove, readSource} from './facts.mjs'
 import {nearestColor, palette, projectPalette} from './colors.mjs'
 import {checkLinks, checkStack, libraries} from './claims.mjs'
 import {checkScreens, recordScreen, chromeStopped, STOPPED} from './screen.mjs'
@@ -89,7 +89,7 @@ function compose({project, kit, stamp, grid, work, short, colors}) {
   const ids = pages.flatMap((p) => [p.id, ...(p.alias ?? [])])
   // A page taken over from the full version may lead to a page that stayed there.
   for (const p of pages) if (p.reused) p.html = p.html.replace(/<a href="#([^"]+)"[^>]*>([\s\S]*?)<\/a>/g, (all, id, text) => ids.includes(id) ? all : `<span data-full="${id}">${text}<i> (${esc(words.inFull)})</i></span>`)
-  const sections = pages.map((p) => `<section id="${p.id}" class="${['cover', 'opener', 'contents', 'index'].includes(p.kind) ? p.kind : ''}" data-kind="${p.kind ?? 'page'}">${(p.alias ?? []).map((id) => `<a id="${id}" class="alias">&nbsp;</a>`).join('')}${withLogos(breakable(p.html))}${p.kind === 'cover' ? '' : footer(p)}${stamp ? `<b class="stamp">${stamp}</b>` : ''}</section>`).join('\n')
+  const sections = pages.map((p) => `<section id="${p.id}" class="${['cover', 'opener', 'contents', 'index'].includes(p.kind) ? p.kind : ''}" data-kind="${p.kind ?? 'page'}"${skill.series?.(p) ? ` data-series="${esc(skill.series(p))}"` : ''}>${(p.alias ?? []).map((id) => `<a id="${id}" class="alias">&nbsp;</a>`).join('')}${withLogos(breakable(p.html))}${p.kind === 'cover' ? '' : footer(p)}${stamp ? `<b class="stamp">${stamp}</b>` : ''}</section>`).join('\n')
   for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) problems.push(`two pages have the id "${id}"`)
   for (const p of pages) for (const [, id] of p.html.matchAll(/href="#([^"]+)"/g)) if (!ids.includes(id)) problems.push(`page ${p.number} (${plain(p.title)}): a link leads to "#${id}", there is no such page. Ids: ${ids.filter((x) => !/^p\d+$/.test(x)).join(', ')}`)
 
@@ -155,14 +155,21 @@ async function write(kit, work, files) {
   }
 }
 
+/** Has a file of the document changed since this moment? What the commands write into out does not count. */
+const touched = (work, since) => fs.readdirSync(work, {recursive: true}).some((f) => !/^(node_modules|out)([\\/]|$)/.test(f) && fs.statSync(path.join(work, f), {throwIfNoEntry: false})?.mtimeMs > since)
+
 export async function inspect(folder, mode = 'check', {browser = true, short = false, keep = false} = {}) {
   const work = path.resolve(folder), out = path.join(work, 'out'), tag = short ? '-short' : ''
-  const problems = [], say = (id, text) => problems.push({id, text})
+  const problems = [], advice = [], say = (id, text) => problems.push({id, text})
   fs.mkdirSync(out, {recursive: true})
   // An old result must never be taken for a new one.
   // The guide only asks, so it leaves the finished document where it is.
-  for (const f of ['result.pdf', 'sample.pdf', 'sample.html', 'grid.pdf', 'printed.pdf', 'info.json', 'pages.html'].slice(keep ? 1 : 0)) fs.rmSync(path.join(out, f.replace('.', tag + '.')), {force: true})
-  if (!keep) fs.rmSync(path.join(out, 'result.html'), {force: true})
+  for (const f of ['sample.pdf', 'sample.html', 'grid.pdf', 'printed.pdf', 'info.json', 'pages.html']) fs.rmSync(path.join(out, f.replace('.', tag + '.')), {force: true})
+  // A check of a finished document that nobody has touched since leaves it where it is.
+  if (!keep) for (const f of [`result${tag}.pdf`, 'result.html'].map((x) => path.join(out, x))) if (fs.existsSync(f) && (mode === 'build' || touched(work, fs.statSync(f).mtimeMs))) {
+    fs.rmSync(f)
+    if (mode !== 'build') console.log(`${path.relative(work, f)} was made from older pages and is removed. Build it again when the pages are ready`)
+  }
   for (const f of ['project.json', 'theme.css', 'package.json']) if (!fs.existsSync(path.join(work, f))) { say('folder', `${work} has no ${f}. Make the folder with: ${skill.name}.mjs new <folder> --repo <project>`); return {problems} }
   if (!fs.existsSync(path.join(work, 'node_modules/@phosphor-icons/core'))) { say('folder', `run npm install in ${work}`); return {problems} }
 
@@ -185,7 +192,7 @@ export async function inspect(folder, mode = 'check', {browser = true, short = f
   for (const [k, v] of Object.entries({files: found.files, lines: found.lines, endpoints: found.endpoints.length, tables: found.tables.length})) source.facts[k] ??= number.format(v)
   const kit = makeKit({work, project, source, colors})
   for (const f of fs.readdirSync(work, {recursive: true}).filter((x) => /\.m?js$/.test(x) && !/^(node_modules|out)[\\/]/.test(x)))
-    for (const [, goal] of fs.readFileSync(path.join(work, f), 'utf8').matchAll(/(?:\bfrom|\bimport)\s*\(?\s*['"]([^'"]+)['"]/g)) if (!/^\.\.?\//.test(goal)) say('import', `${f} imports "${goal}". Pages use only the blocks they are given and files of this folder`)
+    for (const [, goal] of fs.readFileSync(path.join(work, f), 'utf8').matchAll(/(?:\bfrom|\bimport)\s*\(?\s*['"]([^'"]+)['"]/g)) if (!/^\.\.?\//.test(goal)) say('import', `${f} imports "${goal}". Pages use only the blocks they are given and files of this folder. A helper script or a copy of the code stands beside the work folder, not in it`)
   if (problems.some((p) => p.id === 'import')) return {problems}
   try {
     await write(kit, work, [...(versions.includes('full') ? ['pages.mjs'] : []), ...(short ? ['short.mjs'] : [])])
@@ -213,10 +220,10 @@ export async function inspect(folder, mode = 'check', {browser = true, short = f
     checkTexts({page: p, project, source, lines: kit.used.lines, say: (id, text) => say(id, `${where}: ${text}`)})
   }
   done.problems.forEach((text) => say('link', text))
-  checkTerms({pages: kit.pages, project, say, plain, short})
+  checkTerms({pages: kit.pages, project, say, advise: (text) => advice.push(text), plain, short})
   checkExample({pages: kit.pages, project, say, plain})
   skill.checkPages?.({pages: kit.pages, project, source, work, say, plain, mode, short})
-  const proofs = checkLogic({pages: kit.pages, project, found, say, plain, strict: mode === 'build'})
+  const proofs = checkLogic({pages: kit.pages, project, found, say, advise: (text) => advice.push(text), plain, strict: mode === 'build'})
   if (mode === 'build') { const left = unread(work, kit.pages).length; if (left) say('read', `${left} texts were not read by a second pair of eyes. Run: ${skill.name}.mjs read`) }
   // The short version may show a part of the stack, and leftovers are looked for in the full one.
   if (!short) checkStack({source, project, used: kit.used, say})
@@ -253,7 +260,7 @@ export async function inspect(folder, mode = 'check', {browser = true, short = f
   // A page looks the same as long as its content, the colours and the fonts are the same.
   const look = JSON.stringify(colors) + fs.readFileSync(path.join(work, 'theme.css'), 'utf8')
   const marks = kit.pages.map((p) => createHash('sha1').update(look + p.html).digest('hex').slice(0, 12))
-  return {problems: unique, proofs, pages: kit.pages, summary, out, source, project, remarks, marks, colors, view: {...done.parts, dom}}
+  return {problems: unique, advice: [...new Set(advice)], proofs, pages: kit.pages, summary, out, source, project, remarks, marks, colors, view: {...done.parts, dom}}
 }
 const untouched = (work) => ['pages.mjs', 'theme.css'].every((f) => fs.existsSync(path.join(work, f)) && fs.readFileSync(path.join(work, f), 'utf8') === fs.readFileSync(path.join(skill.template, f), 'utf8'))
 
@@ -297,6 +304,7 @@ export async function main([mode, ...rest]) {
     const work = path.resolve(rest[0] ?? '.'), project = withWords(JSON.parse(fs.readFileSync(path.join(work, 'project.json'), 'utf8'))), wrong = []
     const source = readSource({work, project, problem: (id, text) => wrong.push(text)})
     if (!source.commit || !source.scope.length) throw new Error([...wrong, 'Set repo and scope in project.json first'].join('\n'))
+    console.log(`Looked at ${[].concat(project.scope).join(', ')}${project.base ? `, compared with ${project.base}` : ''}: scope and base in project.json`)
     console.log(surveyText(survey(source), libraries(source)))
     return 0
   }
@@ -311,7 +319,7 @@ export async function main([mode, ...rest]) {
     const {versions = ['full', 'short']} = JSON.parse(fs.readFileSync(path.join(work, 'project.json'), 'utf8')), pages = []
     for (const v of versions) { const seen = await inspect(work, 'check', {browser: false, short: v === 'short', keep: true}); if (!seen.pages) throw new Error(seen.problems.map((p) => p.text).join('\n')); pages.push(...seen.pages) }
     const {file, count} = writeList({work, pages})
-    console.log(count ? `${count} texts are in ${file}, without the layout.\nGive this file and ${path.join(HERE, '../../references/voice.md')} to a fresh agent that has not written them, or read them yourself aloud, one by one.\nThe answer is a JSON file: {"1": "ok", "2": "the new wording", ...}. Then: ${skill.name}.mjs read --answers <file> [folder]` : 'Every text has been read')
+    console.log(count ? `${count} texts are in ${file}, without the layout.\nGive this file and ${path.join(HERE, '../../references/voice.md')} to a fresh agent that has not written them. The words the check refuses are in ${path.join(HERE, 'wording.json')}. Or read them yourself aloud, one by one.\nThe answer is a JSON file: {"1": "ok", "2": "the new wording", ...}. Then: ${skill.name}.mjs read --answers <file> [folder]` : 'Every text has been read')
     return 0
   }
   if (mode === 'logic') {
@@ -341,12 +349,15 @@ export async function main([mode, ...rest]) {
     return 0
   }
   if (mode === 'prove') {
-    const cut = rest.indexOf('--')
-    const command = cut < 0 ? '' : rest.splice(cut).slice(1).join(' '), folder = option('--in'), work = option('--work') ?? '.'
-    const run = prove({work, project: JSON.parse(fs.readFileSync(path.join(work, 'project.json'), 'utf8')), name: rest[0], folder, command})
+    const cut = rest.indexOf('--'), expect = []
+    const command = cut < 0 ? '' : rest.splice(cut).slice(1).join(' ')
+    for (let line; (line = option('--expect')) !== undefined;) expect.push(line)
+    const folder = option('--in'), work = option('--work') ?? '.'
+    const run = prove({work, project: JSON.parse(fs.readFileSync(path.join(work, 'project.json'), 'utf8')), name: rest[0], folder, command, expect}), why = failed(rest[0], run)
+    if (!command) { console.log(`proofs/${rest[0]}.json says ${expect.map((x) => `"${x}"`).join(', ')}${why ? `, but ${why}` : '. It is a proof now'}`); return why ? 1 : 0 }
     console.log(run.output.split('\n').slice(-15).join('\n'))
-    console.log(`proofs/${rest[0]}.json: ${run.exit === 0 ? 'passed' : `FAILED with code ${run.exit}, cannot be used as a proof`}, ${run.seconds} s`)
-    return run.exit === 0 ? 0 : 1
+    console.log(`proofs/${rest[0]}.json: ${why ? `NOT A PROOF, ${why}` : 'passed'}, ${run.seconds} s`)
+    return why ? 1 : 0
   }
   const old = mode === 'compare' ? path.resolve(rest.shift() ?? '') : ''
   if (old && !/\.pdf$/.test(old)) throw new Error(`${skill.name}.mjs compare <old.pdf> [folder]`)
@@ -357,9 +368,11 @@ export async function main([mode, ...rest]) {
 
   const short = rest.includes('--short')
   if (short) rest.splice(rest.indexOf('--short'), 1)
+  const all = rest.includes('--advice')
+  if (all) rest.splice(rest.indexOf('--advice'), 1)
   const folder = rest[0] ?? '.'
   if (mode === 'build') return buildAll(folder, short)
-  const seen = await one(folder, mode, short)
+  const seen = await one(folder, mode, short, all)
   if (!seen.pages) return 1
   const {problems, out} = seen, tag = short ? '-short' : '', at = (name) => path.join(out, name.replace('.', tag + '.'))
   if (mode === 'check') return problems.length ? 1 : 0
@@ -421,18 +434,20 @@ export async function next(folder) {
   const built = readList(path.join(work, 'out/built.json')), now = runs.map((r) => r.marks.join(''))
   const files = resultFiles(work, runs[0].project, runs.map((r) => r.short))
   if (built.join() !== [formatsOf(runs[0].project).join(), ...now].join() || !files.every((f) => fs.existsSync(f))) return say(total - 1, 'Everything passes. Make the document.', [`${me} build ${folder}`])
-  return say(total, 'Nothing is left. Hand over.', [...files, ...publishing(runs[0]), skill.handOver], true)
+  return say(total, 'Nothing is left. Hand over.', [...files, ...publishing(runs[0]), ...[].concat(typeof skill.handOver === 'function' ? skill.handOver({work, runs}) : skill.handOver)], true)
 }
 
 const NOTHING = 'Nothing was made. Fix every problem above, in the content and not in the skill'
-const print = (out, tag) => chromeRun(out, `pages${tag}.html`, '--no-pdf-header-footer', `--print-to-pdf=${path.join(out, `printed${tag}.pdf`)}`)
+export const print = (out, tag) => chromeRun(out, `pages${tag}.html`, '--no-pdf-header-footer', `--print-to-pdf=${path.join(out, `printed${tag}.pdf`)}`)
 
 /** Checks one version and prints what it found. */
-async function one(folder, mode, short) {
+async function one(folder, mode, short, all = false) {
   const seen = await inspect(folder, mode, {short})
   seen.problems.forEach((p) => console.log(`[${p.id}] ${p.text}`))
   if (seen.pages) console.log(`${short ? 'Short: ' : ''}${seen.pages.length} pages. ${seen.summary}. Problems: ${seen.problems.length}`)
   for (const r of seen.remarks ?? []) console.log(`Link: ${r}`)
+  if (all) (seen.advice ?? []).forEach((x) => console.log(`Advice: ${x}`))
+  else if (seen.advice?.length) console.log(`Advice: ${seen.advice.length}. It stops nothing: ${skill.name}.mjs check ${folder}${short ? ' --short' : ''} --advice`)
   return seen
 }
 /** Prints one version, adds bookmarks and details, and checks the file itself. */

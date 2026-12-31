@@ -8,7 +8,7 @@
 //   checkShort      is anything missing in the short version
 //   steps           the kinds of problems, in the order "next" asks to fix them: [[title, [ids]], ...]
 //   start           what "next" says while the pages are still the sample: {title, lines: (me, folder) => [...]}
-//   handOver        the last line of "next"
+//   handOver        the last lines of "next": a text, or ({work, runs}) => [texts]
 //   artifact        the name of the document on a pull request. Without it nobody is told to publish
 //   patterns        ready pages of the skill itself, made like makePatterns of patterns.mjs
 //   words           fixed words of the skill itself: {en: {...}, ru: {...}}
@@ -18,6 +18,8 @@
 //   states          more marks beside "problem" and "intended", each [icon, tone]. A block takes one as its status. Their words: words.<language>.states
 //   pageOptions     more options of page(...), as names
 //   page            what they mean: (options, {problem, title}) => ({marks: [names of states shown under the title], record: {kept with the page}})
+//   series          pages that belong together and may look alike in a row: (page) => the name of the row, or nothing
+//   early           (page) => may it show code before the tree of the files
 //   settings        more settings of project.json that may be left out
 //   reasons         those of them that are {name: 'a reason in words'}
 //   notCode         files of the repository that are not its code: ({work, project, repo}) => (file) => true or false, or nothing

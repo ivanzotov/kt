@@ -5,17 +5,22 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {checkLinks, checkStack} from '../../scripts/pdf/claims.mjs'
 import os from 'node:os'
+import {failed, prove, unrecorded} from '../../scripts/pdf/facts.mjs'
 import {checkSurvey, survey} from '../../scripts/pdf/survey.mjs'
 import {checkFonts, typograph} from '../../scripts/pdf/typography.mjs'
 import {palette} from '../../scripts/pdf/colors.mjs'
-import {checkPalette} from '../../scripts/pdf/rules.mjs'
+import {checkPalette, russian} from '../../scripts/pdf/rules.mjs'
 import {iconsFor} from '../../scripts/pdf/signs.mjs'
 import {columns, treeRows} from '../../scripts/pdf/tree.mjs'
 import {crossings} from '../../scripts/pdf/logic.mjs'
 import {takeAnswers, unread, writeList} from '../../scripts/pdf/voice.mjs'
 import {checkScreens, lead, linesOf, shows, spread, withoutGaps, writeAnswer} from '../../scripts/pdf/screen.mjs'
+import {claimsOf, noPlace, takeFacts, writeFacts} from '../../scripts/pdf/truth.mjs'
+import {checkQuestions, countPoints, handOver, openAnswers} from '../../scripts/pdf/newcomer.mjs'
 import {isVisual} from '../../scripts/pdf/survey.mjs'
 import {makeReader} from '../../scripts/pdf/reader.mjs'
+import {main} from '../../scripts/pdf/engine.mjs'
+import {timesOf} from '../../scripts/pdf/complete.mjs'
 import {inspect, next, python, tryHtml} from '../../scripts/pdf/kt.mjs'
 
 const work = path.resolve(process.argv[2])
@@ -51,6 +56,7 @@ const cases = [
   ['an intended page without the reason', 'options', 'say in sub why', 'pages.mjs', "example: true, status: 'problem'}", "example: true, status: ['intended', 'owner']}"],
   ['a note where four parts fill the page', 'count', 'leave out the note', 'pages.mjs', 'tree(null,', firstFiles(", note: ['info', 'Start with the payment.']") + 'tree(null,', false, 'check'],
   ['a mistyped option', 'options', 'no option "colour"', 'pages.mjs', "tone: 'a', title: 'Payment'", "colour: 'b', title: 'Payment'"],
+  ['a role that does not exist', 'options', 'there is no role "rum"', 'pages.mjs', "{id: 'run-1', role: 'run'", "{id: 'run-1', role: 'rum'"],
   ['an unknown block', 'content', 'tiles is not defined', 'pages.mjs', "tile({icon: 'receipt'", "tiles({icon: 'receipt'"],
   ['an import', 'import', 'node:fs', 'pages.mjs', '// SAMPLE', "import fs from 'node:fs'\n// SAMPLE"],
   ['an unknown logo', 'logo', 'Payhub', 'pages.mjs', "icon: 'logo:Stripe', title: 'Stripe'", "icon: 'logo:Payhub', title: 'Stripe'"],
@@ -64,6 +70,8 @@ const cases = [
   ['lines beyond the file', 'lines', 'are wrong', 'pages.mjs', "lines: ['7-23']", "lines: ['7-230']"],
   ['a note without its line', 'lines', 'line 40 has a note', 'pages.mjs', '[15, 16, 18]', '[15, 16, 40]'],
   ['broken JSON', 'example', 'JSON is broken', 'pages.mjs', '"cart": 77\\n}', '"cart" 77\\n}'],
+  ['broken JSON with something left out', 'example', 'JSON is broken', 'pages.mjs', '"cart": 77\\n}', '"cart" 77, …}'],
+  ['a helper script in the work folder', 'import', 'stands beside the work folder', 'pages.mjs', '// SAMPLE', "// SAMPLE import x from 'node:http'"],
   ['a field that does not exist', 'name', 'basket', 'pages.mjs', '"cart": 77', '"basket": 77'],
   ['a number typed into a counter', 'counted', 'typed by hand', 'pages.mjs', "'{source_files}'", "'14'"],
   ['a number typed into a text', 'counted', 'number 61', 'pages.mjs', ...text('It has 61 tests')],
@@ -72,6 +80,11 @@ const cases = [
   ['a fact that does not count', 'counted', 'not a number', 'project.json', 'find src -type f | wc -l', 'ls src'],
   ['a claim without a run', 'proof', 'names no proof', 'pages.mjs', "from: ['run'], proof: 'tests'", "from: ['run']"],
   ['a run that failed', 'proof', 'failed with code 1', 'proofs/tests.json', '"exit": 0', '"exit": 1'],
+  ['a run that does not say what it had to show', 'proof', "prove tests --expect '", 'proofs/tests.json', /"expect": \[[^\]]*\]/, '"expect": []'],
+  ['a run without the expected words', 'proof', 'does not say "201 Created"', 'proofs/tests.json', '"exit": 0', '"exit": 0, "missing": ["201 Created"]'],
+  ['a value the run does not have', 'proof', 'shows order: 1043', 'pages.mjs', '"order": 1042,', '"order": 1043,'],
+  ['values of another run', 'proof', 'the run "tests" does not', 'pages.mjs', "proof: ['tests', 'order']", "proof: 'tests'"],
+  ['an answer cut without a word', 'proof', 'leaves out book', 'pages.mjs', '"book": "The Long Road",\\n  "paid": true\\n}\',\n  errors', '"paid": true\\n}\',\n  errors'],
   ['a run on another commit', 'proof', 'Run it again', 'proofs/tests.json', /"commit": "\w{8}/, '"commit": "00000000'],
   ['a run on changed code', 'proof', 'changed src/Stock.js', 'proofs/tests.json', '"changed": []', '"changed": [" M src/Stock.js"]'],
   ['no origin of a page', 'origin', 'where the page comes from', 'pages.mjs', "{from: ['read']}", '{}'],
@@ -137,12 +150,22 @@ const cases = [
   ['a title of two lines', 'layout', 'does not fit on one line', 'pages.mjs', "'Who changes which table'", "'Who changes which table " + 'and why it matters so much '.repeat(3) + "'", LAYOUT],
   ['only one chapter of seven', 'chapters', 'seven are needed', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
   ['a sample left inside', 'unfinished', 'text of the sample', 'pages.mjs', '// SAMPLE', '// sample', false, 'build'],
-  ['a short version without the main path', 'short', 'the main path in order', 'short.mjs', "reuse('path')", '', false, 'build'],
-  ['a short version that is too short', 'short', 'has 9 pages', 'short.mjs', "reuse('map')\nreuse('words')\nreuse('stack')\nreuse('tree')\nreuse('path')\nreuse('code')\n", '', false, 'build'],
+  ['a short version without the main path', 'story', 'no page has the role "run"', 'short.mjs', "reuse('run-1')\nreuse('run-2')\nreuse('run-3')\nreuse('screen')\n// The ideas behind it.\nreuse('idea-lock')\nreuse('idea-book')\n", '', false, 'build'],
+  ['an idea before the run', 'story', 'Swap them', 'short.mjs', "reuse('run-1')\n", "reuse('idea-lock')\nreuse('run-1')\n", false, 'build'],
+  ['a failure before the run', 'story', '(what goes wrong) stands before "One click sends', 'short.mjs', "reuse('run-1')\n", "reuse('failure')\nreuse('run-1')\n", false, 'build'],
+  ['a short version without ideas', 'story', '1 pages have the role "idea"', 'short.mjs', "reuse('idea-lock')\n", '', false, 'build'],
+  ['a short version without a local start', 'story', 'no page has the role "local"', 'short.mjs', "reuse('local')\n", '', false, 'build'],
+  ['a short version without the changes', 'story', 'no page has the role "change"', 'short.mjs', "reuse('change')\n", '', false, 'build'],
+  ['a full version without a local start', 'story', 'no page has the role "local"', 'pages.mjs', "id: 'local', role: 'local'", "id: 'local'", false, 'build'],
+  ['a pull request without the silent stops', 'story', 'no page has the role "silent"', 'project.json', '"scope":', '"base": "HEAD", "scope":', false, 'build', true],
+  ['a role left out that every document needs', 'settings', 'only silent and limits', 'project.json', '"notInCode": {}', '"notInCode": {}, "noPage": {"local": "it cannot be started here"}'],
+  ['a reason that is not needed', 'settings', 'noPage["silent"] is not needed', 'project.json', '"notInCode": {}', '"notInCode": {}, "noPage": {"silent": "every error reaches the user"}'],
+  ['a page left out without a reason', 'settings', 'needs a reason', 'project.json', '"notInCode": {}', '"notInCode": {}, "noPage": {"limits": ""}'],
+  ['a short version that is too short', 'short', 'has 9 pages', 'short.mjs', "reuse('map')\nreuse('words')\nreuse('meet')\n// One real run, step by step.\nreuse('run-1')\nreuse('run-2')\nreuse('run-3')\nreuse('screen')\n// The ideas behind it.\nreuse('idea-lock')\nreuse('idea-book')\n// Where it is in the code.\nreuse('tree')\nreuse('code')\n", '', false, 'build'],
   ['a short version without the main thing first', 'short', 'must be essentials', 'short.mjs', "essentials(null, {from: ['read']}, {", "reuse('map')\nessentials(null, {from: ['read']}, {", false, 'build'],
   ['a page twice in the short version', 'short', 'two pages have the title', 'short.mjs', "reuse('words')", "reuse('words')\nreuse('words')", false, 'build'],
   ['a sample left in the short version', 'unfinished', 'still in short.mjs', 'short.mjs', '// SAMPLE', '// sample', false, 'build'],
-  ['a page the full version does not have', 'short', 'no page with this id', 'short.mjs', "reuse('path')", "reuse('road')"],
+  ['a page the full version does not have', 'short', 'no page with this id', 'short.mjs', "reuse('code')", "reuse('road')"],
   ['a chapter in the short version', 'short', 'has no chapters', 'short.mjs', 'export default ({cover, essentials, questions, reuse}) => {', "export default (k) => {\nconst {cover, essentials, questions} = k, reuse = (id) => id === 'map' ? k.chapter({title: 'One', idea: 'One thing.', icon: 'compass', art: 'art/shop.svg', goals: ['a', 'b', 'c']}) : k.reuse(id)"],
   ['a word the short version does not explain', 'terms', 'Refund', 'short.mjs', "reuse('words')\n", ''],
   ['five thoughts instead of six', 'options', '"sure" is missing', 'short.mjs', "sure: '", "shure: '"],
@@ -157,14 +180,12 @@ const cases = [
   ['a colour without its part', 'logic', 'the colour of no part', 'project.json', ', "tone": "d"}', ', "tone": "good"}'],
   ['the icon of a part for something else', 'logic', 'belongs to the part "Payments"', 'pages.mjs', "icon: 'receipt', tone: 'none', title: 'Order'", "icon: 'credit-card', tone: 'none', title: 'Order'"],
   ['two things with one icon', 'logic', 'have the same icon', 'pages.mjs', "icon: 'receipt', tone: 'none', title: 'Order'", "icon: 'shopping-cart', tone: 'none', title: 'Order'"],
-  ['an icon that fits only the text', 'logic', 'fits the text, but not the title', 'pages.mjs', "icon: 'receipt', tone: 'none', title: 'Order', text: 'A paid cart that never changes again. Table `orders`'", "icon: 'lock', tone: 'none', title: 'Its state', text: 'A lock keeps the paid cart'"],
-  ['an icon of another thing than the title', 'logic', 'Icons that fit this title: trash', 'pages.mjs', "icon: 'receipt', tone: 'none', title: 'Order'", "icon: 'receipt', tone: 'none', title: 'Removed files'"],
   ['a logo beside a title without the brand', 'logic', 'the logo of Stripe and does not name it', 'pages.mjs', "icon: 'receipt', tone: 'none', title: 'Order'", "icon: 'logo:Stripe', tone: 'none', title: 'Order'"],
   ['a title no icon fits', 'icon', 'no icon fits the title', 'pages.mjs', "icon: 'receipt', tone: 'none', title: 'Order'", "tone: 'none', title: 'Umbrella'"],
   ['a folder nobody explains', 'tree', 'what the folder "db" holds', 'pages.mjs', ", db: 'the tables'", ''],
   ['a folder that does not exist', 'tree', 'there is no folder "sql"', 'pages.mjs', "db: 'the tables'", "db: 'the tables', sql: 'the tables'"],
   ['a short version without the tree', 'short', 'where the files are', 'short.mjs', "reuse('tree')\n", '', false, 'build'],
-  ['code before the tree', 'logic', 'where the files are before a file is named', 'short.mjs', "reuse('tree')\nreuse('path')\nreuse('code')", "reuse('path')\nreuse('code')\nreuse('tree')", false, 'build'],
+  ['code before the tree', 'logic', 'where the files are before a file is named', 'short.mjs', "reuse('tree')\nreuse('code')", "reuse('code')\nreuse('tree')", false, 'build'],
   ['a map without a part', 'logic', 'leaves out "Stock"', 'pages.mjs', "icon: 'books', tone: 'b', title: 'Stock', text", "icon: 'archive', tone: 'none', title: 'Shelf', text"],
   ['an answer to somebody who did not ask', 'logic', 'never asked', 'pages.mjs', "['pay', 'web', 'order 1042', 'back', 'c']", "['db', 'web', 'order 1042', 'back', 'c']"],
   ['bars that do not add up', 'logic', 'add up to', 'pages.mjs', "'Lines of code in the largest files'", "'Where the {lines} lines are'"],
@@ -236,6 +257,73 @@ try {
     restore()
   }
 
+  // A run is a proof only if its output says what was expected. An answer may be shortened if the reader sees it.
+  if (turn(6)) {
+    const project = JSON.parse(files['project.json']), run = (command, ...expect) => prove({work, project, name: 'try', command, expect}), says = (...expect) => prove({work, project, name: 'try', expect})
+    const refused = (name, act, part) => { try { act(); fail(name, 'nothing was said') } catch (e) { if (!e.message.includes(part)) fail(name, e.message) } }
+    try {
+      if (!failed('try', run('echo status 404', '201 Created')).includes('201 Created')) fail('a command that ends well with a wrong answer', '')
+      if (!failed('try', run('echo status 201')).includes("prove try --expect")) fail('a run without an expectation', '')
+      const at = JSON.parse(fs.readFileSync(path.join(work, 'proofs/try.json'), 'utf8')).at
+      refused('an expectation the record does not have', () => says('status 500'), 'Nothing was changed')
+      refused('an expectation too short to prove anything', () => says('01'), 'too short')
+      const kept = says('status 201')
+      if (failed('try', kept) || kept.at !== at) fail('an expectation for a run that is recorded already', JSON.stringify(kept))
+      run('yes line | head -9000; echo end of it', 'end of it')
+      refused('a record with only the end of the output', () => says('the beginning'), 'only the end')
+    } finally { fs.rmSync(path.join(work, 'proofs/try.json'), {force: true}) }
+    const log = ['answer {"id": 7, "total": 18.5, "who": {"name": "Anna"}, "items": [{"id": 1}, {"id": 2}]} in 5 ms']
+    const lost = [['{"id": 7, …}', 'json'], ['{\n  "total": 18.5,\n  …\n}', 'json'], ['{"items": [{"id": 1}, …]}', 'json'], ['{"who": {"name": "An…"}}', 'json'], ['answer … in 5 ms', 'text'], ['{"id": 8}', 'json'], ['{"total": 18}', 'json'], ['{"total": 7}', 'json'], ['in 50 ms', 'text']].map(([text, lang]) => unrecorded(text, lang, log).length)
+    if (lost.join() !== '0,0,0,0,0,1,1,1,1') fail('values compared with a record', lost.join())
+    put('pages.mjs', ['"book": "The Long Road",\\n  "paid": true\\n}\',\n  errors', '…\\n  "paid": true\\n}\',\n  errors'])
+    const cut = await inspect(work, 'check', {browser: false})
+    if (cut.problems.length) fail('an answer that says it is shortened', '', cut.problems)
+    restore()
+  }
+
+  // A pull request may say that nothing stops silently. Three spans of time need a page, two do not.
+  if (turn(3)) {
+    const story = async (short = true) => (await inspect(work, 'build', {browser: false, short})).problems.filter((x) => x.id === 'story')
+    if ((await story()).length || (await story(false)).length) fail('the story of the sample is complete', '', await story())
+    put('project.json', ['"scope":', '"base": "HEAD", "noPage": {"silent": "every error reaches the buyer"}, "scope":'])
+    if ((await story()).length) fail('a reason instead of the silent stops', '', await story())
+    restore()
+    const cut = ["reuse('limits')\n", ''], third = ["title: 'Search', text: '", "title: 'Search', text: 'It takes 200 ms at most. "]
+    put('short.mjs', cut)
+    if ((await story()).length) fail('two spans of time need no page', '', await story())
+    put('pages.mjs', third)
+    const three = await story()
+    if (!three.some((x) => x.text.includes('role "limits"') && x.text.includes('"200 ms"'))) fail('three spans of time without a page', '', three)
+    put('project.json', ['"notInCode": {}', '"notInCode": {}, "noPage": {"limits": "the table of errors has them all"}'])
+    if ((await story()).length) fail('a reason instead of the limits', '', await story())
+    restore()
+    const spans = (language, text, numbers) => Object.keys(timesOf([{texts: [{text, kind: 'tile'}, {text: 'waits 77 seconds', kind: 'code'}]}], {language, numbers})).map(Number).sort((a, b) => a - b).join()
+    for (const [language, text, wanted, numbers] of [
+      ['en', 'It waits ten seconds, 10 s at most, then 15 minutes. Once a day it cleans up', '10,900,86400'], ['en', 'Version 3 has 4 sections at 14:00:10 and 5 minor changes', ''], ['en', 'Anna was away for 20 minutes', '', {20: 'how long Anna was away'}],
+      ['ru', 'Ждёт десять секунд, раз в минуту проверяет, через 2 часа удаляет', '10,60,7200'], ['ru', 'Осталось 3 части, 5 минусов и 2 частых случая', ''],
+    ]) if (spans(language, text, numbers) !== wanted) fail('spans of time in a text', `${text}: ${spans(language, text, numbers)}, expected ${wanted}`)
+  }
+
+  // Advice is said and stops nothing, a sign that deceives still stops.
+  if (turn(7)) {
+    const order = "icon: 'receipt', tone: 'none', title: 'Order', text: 'A paid cart that never changes again. Table `orders`'"
+    for (const [name, part, fresh] of [
+      ['an icon that fits only the text', 'fits the text, but not the title', "icon: 'lock', tone: 'none', title: 'Its state', text: 'A lock keeps the paid cart'"],
+      ['an icon of another thing than the title', 'Icons that fit this title: trash', "icon: 'receipt', tone: 'none', title: 'Removed files', text: 'A paid cart that never changes again. Table `orders`'"],
+    ]) {
+      put('pages.mjs', [order, fresh])
+      const seen = await inspect(work, 'build', {browser: false})
+      if (!seen.advice?.some((x) => x.includes(part)) || seen.problems.some((x) => x.text.includes(part))) fail(name, `advice: ${seen.advice?.join(' | ')}`, seen.problems)
+      restore()
+    }
+    // A Russian word is found in all its forms and in no other word.
+    const forms = {ран: ['рана раном раны ран', 'раньше рано ранее'], корзина: ['корзин корзиной', 'корзинка'], покупка: ['покупок покупку', 'покупатель'], операция: ['операций операцию', 'оператор'], быстрый: ['быстрого быстрыми', 'быстро'], письмо: ['писем письма', 'письменный'], список: ['списка списками', 'списать']}
+    for (const [word, [same, others]] of Object.entries(forms)) {
+      const re = new RegExp(`^${russian(word)}$`, 'iu'), lost = same.split(' ').filter((x) => !re.test(x)), wrong = others.split(' ').filter((x) => re.test(x))
+      if (lost.length || wrong.length) fail('the forms of a Russian word', `${word}: not found ${lost}, found by mistake ${wrong}`)
+    }
+  }
+
   // The survey reads the usual ways to write an endpoint and a table, on a made-up project.
   if (turn(1)) {
     const made = {
@@ -275,6 +363,11 @@ try {
     fs.writeFileSync(kept, 'made before')
     await next(work)
     if (!fs.existsSync(kept)) fail('the guide must not remove a finished document', '')
+    await inspect(work, 'check', {browser: false})
+    if (!fs.existsSync(kept)) fail('a check of an untouched folder must not remove a finished document', '')
+    fs.utimesSync(kept, new Date(0), new Date(0))
+    await inspect(work, 'check', {browser: false})
+    if (fs.existsSync(kept)) fail('a document made from older pages must not stay', '')
     fs.rmSync(kept, {force: true})
   }
 
@@ -282,16 +375,130 @@ try {
   if (turn(2)) {
     const seen = await inspect(work, 'check', {browser: false}), first = writeList({work, pages: seen.pages}), list = JSON.parse(fs.readFileSync(path.join(work, 'out/read-list.json'), 'utf8'))
     const ok = Object.fromEntries(list.map((_, i) => [i + 1, 'ok'])), at = list.findIndex((x) => x.startsWith('A paid cart that'))
+    if (!/\(verdict: Should change\) /.test(fs.readFileSync(path.join(work, 'out/read.md'), 'utf8'))) fail('the verdict of a finding in the list for the reader', '')
     if (!takeAnswers({work, answers: {1: 'ok'}}).problems[0]?.includes('no answer for')) fail('texts without an answer', '')
     if (!takeAnswers({work, answers: ok}).problems[0]?.includes('five weakest')) fail('a reader who likes everything', '')
-    const done = takeAnswers({work, answers: {...ok, [at + 1]: "It's a paid cart. Table `orders`"}})
+    const done = takeAnswers({work, answers: {...ok, [at + 1]: "(solved) It's a paid cart. Table `orders`"}})
     const after = await inspect(work, 'check', {browser: false})
     if (done.changed !== 1 || !after.pages || unread(work, after.pages).length) fail('answers of the reader', JSON.stringify(done), after.problems)
+    if (fs.readFileSync(path.join(work, 'pages.mjs'), 'utf8').includes('(solved) It')) fail('a mark copied with the answer', '')
     if (first.count < 40) fail('the list of texts', String(first.count))
+    // What is left out may be marked in any place of a JSON, and a made-up number may be a key.
+    for (const json of ['"cart": 77, …}', '…, "cart": 77}', '"cart": {…}, "card": "…"}', '"cart": …, "77": 1}']) {
+      restore()
+      put('pages.mjs', ['"cart": 77\\n}', json])
+      const wrong = (await inspect(work, 'check', {browser: false})).problems.filter((x) => /JSON|"77"/.test(x.text))
+      if (wrong.length) fail(`something left out of a JSON: ${json}`, '', wrong)
+    }
+    // The reader sees the mark of a note beside the code.
+    restore()
+    put('pages.mjs', ["'It continues when the first one is finished.']", "'It goes on when the first one is finished.', 'problem']"])
+    const marked = await inspect(work, 'check', {browser: false})
+    writeList({work, pages: marked.pages})
+    if (!fs.readFileSync(path.join(work, 'out/read.md'), 'utf8').includes('(problem) It goes on')) fail('the mark of a note in the list for the reader', '', marked.problems)
+    restore()
     fs.rmSync(path.join(work, 'read.json'), {force: true})
     restore()
     const lines = [{from: 'a', to: 'b', points: [[0, 5], [10, 5]]}, {from: 'c', to: 'd', points: [[5, 0], [5, 10]]}, {from: 'a', to: 'e', points: [[0, 5], [5, 5], [5, 20]]}]
     if (crossings(lines).length !== 2) fail('arrows that cross', JSON.stringify(crossings(lines)))
+  }
+
+  // The comparison with the code: whole pages for the reader, a place for every mistake, and nothing is built before it is done.
+  if (turn(8)) {
+    const at = async (mode = 'check') => inspect(work, mode, {browser: false}), said = async () => (await at('build')).problems.filter((x) => x.id === 'facts').map((x) => x.text).join('\n')
+    const seen = await at(), {source} = seen, give = {work, commit: source.commit, repo: 'the shop'}, list = () => JSON.parse(fs.readFileSync(path.join(work, 'out/facts-list.json'), 'utf8')).list
+    try {
+      const {count} = writeFacts({...give, pages: seen.pages}), text = fs.readFileSync(path.join(work, 'out/facts.md'), 'utf8')
+      if (!/\[row "I paid, but there is no order"\][^[]*\d+\. What to do: Save the order manually/.test(text)) fail('a cell without the head of its column', text.slice(-600))
+      if (!/Source: run \(records: tests, order\)/.test(text) || !text.includes('Shows the code src/OrderService.js, lines 7-23. Note at line: 1 at 10')) fail('a page without its source', text.slice(0, 600))
+      if (!/\d+\. Payments → Stock: reserve the book/.test(text) || !/\d+\. Refund: .*orders only reads/.test(text)) fail('the arrows and the marks of a table are claims', '')
+      if (!(await said()).includes('were not compared with the code')) fail('texts nobody has compared', await said())
+      const n = 1 + list().findIndex((x) => x.text.startsWith('One attempt to charge a card')), all = Object.fromEntries(list().map((_, i) => [i + 1, 'ok']))
+      const take = (more) => takeFacts({work, answers: {...all, ...more}, source})
+      if (!take({[n]: {wrong: 'a card is charged twice', at: 'src/Paying.js:3'}}).problems[0]?.includes('there is no such file')) fail('a mistake in a file that does not exist', '')
+      if (!take({[n]: {wrong: 'a card is charged twice'}}).problems[0]?.includes('names no place')) fail('a mistake without a place', '')
+      if (!take({[n]: 'fine'}).problems[0]?.includes('Use "ok"')) fail('an answer nobody can use', '')
+      const places = ['OrderService.js:7', 'OrderService.js#pay', 'https://stripe.com/docs', 'OrderService.js:900', 'OrderService.js#fly', 'OrderService.js'].map((x) => noPlace(x, source) ? 0 : 1)
+      if (places.join('') !== '111000') fail('the place of a mistake', places.join(''))
+      if (take({[n]: {wrong: 'a card is charged twice', at: 'OrderService.js:7'}}).wrong.length !== 1 || !(await said()).includes('is not true: a card is charged twice (OrderService.js:7)')) fail('a text that is not true', await said())
+      take({[n]: {unsure: 'nobody wrote it down'}})
+      if (!(await said()).includes('nobody can tell whether')) fail('a text nobody can prove', await said())
+      const done = takeFacts({work, answers: all, source})
+      if (done.taken !== count || await said()) fail('a document that was compared', await said())
+      put('pages.mjs', ['One attempt to charge a card, an order may have several.', 'One try to charge a card, an order may have several.'])
+      const after = await at()
+      if (writeFacts({...give, pages: after.pages}).count !== 1 || !list()[0].text.startsWith('One try')) fail('only a changed text comes back', JSON.stringify(list().slice(0, 3)))
+      if (writeFacts({...give, commit: 'another', pages: after.pages}).count !== count) fail('another commit needs a new comparison', '')
+      const cells = claimsOf({texts: [['Refund', 'yes'], ['Payment', 'yes']].map(([row, text]) => ({text, raw: text, kind: 'table', cell: {row, column: 'Safe'}}))})
+      if (!cells[0].key || cells[0].key === cells[1].key) fail('the same short word in two rows', JSON.stringify(cells))
+    } finally { fs.rmSync(path.join(work, 'facts.json'), {force: true}); restore() }
+  }
+
+  // The test on a newcomer: made-up participants, every rule of the result, and what is said at the end.
+  if (turn(9)) {
+    const home = path.join(work, 'out/newcomer'), file = path.join(work, 'newcomer.json'), put_ = (f, x) => fs.writeFileSync(path.join(home, f), JSON.stringify(x)), read = (f) => fs.readFileSync(path.join(home, f), 'utf8')
+    const heard = [], log = console.log, run = async (...args) => { heard.length = 0; console.log = (x) => heard.push(x); try { await main(['newcomer', work, ...args]) } finally { console.log = log } return heard.join('\n') }
+    const stopped = async () => (await inspect(work, 'build', {browser: false})).problems.filter((x) => x.id === 'newcomer').map((x) => x.text).join('\n')
+    try {
+      if (!(await stopped()).includes('nobody who does not know the code')) fail('a document no newcomer has read', await stopped())
+      if (!(await run()).includes('Step 1 of 4') || !/open nothing outside the code/.test(read('1-questions/task.md'))) fail('the task for the questions', heard.join('\n'))
+      const kinds = ['find', 'predict', 'run', 'change'], questions = [...Array(10)].map((_, i) => ({question: `Question number ${i}?`, kind: kinds[i % 4], answer: `KEY ${i}`, one: 'a half', at: ['OrderService.js:7']}))
+      const {source} = await inspect(work, 'check', {browser: false})
+      const bad = checkQuestions([{...questions[0], at: ['Nowhere.js:1']}, {...questions[1], kind: 'recall'}, {...questions[2], at: []}], source).join('\n')
+      for (const part of ['no such file', 'kind is "recall"', 'names no place', '3 questions, 10 are needed', '"change" needs at least two']) if (!bad.includes(part)) fail('questions nobody can use', `${part} is not in ${bad}`)
+      put_('1-questions/questions.json', questions)
+      const two = await run()
+      if (!two.includes('2-control') || !two.includes('3-newcomer')) fail('the tasks for the readers', two)
+      if (!['2-control/task.md', '3-newcomer/task.md'].every((f) => read(f).includes('Open nothing outside this folder')) || /KEY/.test(read('2-control/questions.md') + read('3-newcomer/questions.md'))) fail('a reader who is told the key, or not told what is closed', '')
+      if (fs.readdirSync(path.join(home, '3-newcomer/pages')).some((f) => !/^page-\d+\.png$/.test(f))) fail('pictures with telling names', '')
+      const all = (x) => Object.fromEntries(questions.map((_, i) => [i + 1, x]))
+      put_('2-control/answers.json', all('GUESS')); put_('3-newcomer/answers.json', {...all({answer: 'READ', page: 3}), 4: {answer: ''}, stumbled: ['page 7: two words']})
+      if (!(await run()).includes('no answer yet to 4')) fail('a question without an answer', heard.join('\n'))
+      put_('3-newcomer/answers.json', {...all({answer: 'READ', page: 3}), stumbled: ['page 7: two words']})
+      await run()
+      const sheet = read('4-grade/answers.md'), firsts = [...sheet.matchAll(/^A: (\w+)$/gm)].map((x) => x[1])
+      if (!read('4-grade/task.md').includes('Open nothing outside this folder') || /newcomer|control/i.test(sheet + read('4-grade/task.md')) || new Set(firsts).size !== 2 || !sheet.includes('KEY 3')) fail('a grader who can tell who answered', firsts.join())
+      // The letters are mixed, so the grades are given by the word of the answer.
+      const grade = (points) => Object.fromEntries(questions.map((_, i) => { const [read_, guess] = points(i + 1); return [i + 1, {...(firsts[i] === 'READ' ? {A: read_, B: guess} : {A: guess, B: read_}), missing: 'the limit'}] }))
+      put_('4-grade/grades.json', grade((n) => [2, n < 6 ? 2 : 0]))
+      if (!(await run()).includes('only 5 count') || !read('1-questions/task.md').includes('from number 11 on') || fs.existsSync(file)) fail('too many questions that can be guessed', heard.join('\n'))
+      put_('4-grade/grades.json', {...grade(() => [2, 0]), 2: {A: 3, B: 0}})
+      if (!(await run()).includes('question 2: give A and B')) fail('a grade that does not exist', heard.join('\n'))
+      put_('4-grade/grades.json', grade((n) => [n === 3 ? 1 : n === 5 ? 0 : 2, n < 3 ? 2 : 0]))
+      const last = await run(), test = JSON.parse(fs.readFileSync(file, 'utf8'))
+      if (test.left !== 8 || test.points !== 13 || test.most !== 16 || test.control !== 0 || !last.includes('Stumbled: page 7')) fail('the points of the test', last)
+      const open = await stopped()
+      if (!open.includes('question 3') || !open.includes('question 5') || open.includes('question 1 ')) fail('an incomplete answer without a correction', open)
+      const answer = (n, x) => { Object.assign(test.questions[n - 1], x); fs.writeFileSync(file, JSON.stringify(test)) }
+      answer(3, {fixed: 'nowhere'}); answer(5, {why: 'The team decides this next month'})
+      if (!(await stopped()).includes('there is no page "nowhere"')) fail('a correction on a page that does not exist', await stopped())
+      answer(3, {fixed: 'words'})
+      if (!(await stopped()).includes('is the same as in the test')) fail('a correction that changed nothing', await stopped())
+      put('pages.mjs', ['Books that the buyer has chosen but not paid for.', 'Books that the buyer wants and has not paid for.'])
+      if (await stopped()) fail('a test with every answer followed up', await stopped())
+      const runs = [await inspect(work, 'build', {browser: false})], end = handOver({work, runs}).join('\n')
+      for (const part of ['13 of 16', 'an AI agent, not a person', 'not tried out again: words', 'The team decides', 'Confirmed by running: tests']) if (!end.includes(part)) fail('what is said at the end', `${part} is not in ${end}`)
+      if (!openAnswers({skipped: 'no'}, {}).length) fail('a test left out without a reason', '')
+      fs.rmSync(file)
+      await run('--skip', 'this place cannot start another agent')
+      if (await stopped() || !handOver({work, runs}).join('\n').includes('No newcomer has tried the document out: this place')) fail('a test left out with a reason', await stopped())
+      if (countPoints({questions: [questions[0]], grades: null}).problems.length !== 1) fail('no grades at all', '')
+    } finally { console.log = log; fs.rmSync(file, {force: true}); fs.rmSync(home, {recursive: true, force: true}); restore() }
+  }
+
+  // Steps of one run may look alike in a row, other pages may not.
+  if (turn(10)) {
+    const alike = async (role) => {
+      put('pages.mjs', ["// One real run", [1, 2, 3, 4].map((n) => `page('Step ${n} of the test', {from: ['read']${role}}, [12, 6, panel({icon: 'code', tone: 'none', title: 'The code'}, text('The module saves the order.'))])\n`).join('') + '// One real run'])
+      return (await inspect(work, 'check')).problems.filter((x) => /three pages of the kind "panel"/.test(x.text))
+    }
+    try {
+      if ((await alike(", role: 'run'")).length) fail('four steps of one run are allowed', '')
+      if (!(await alike('')).length) fail('four pages of one kind in a row', '')
+      restore()
+      const early = (await inspect(work, 'build', {browser: false, short: true})).problems.filter((x) => x.text.includes('where the files are'))
+      if (early.length) fail('the run and the ideas may show code before the tree', '', early)
+    } finally { restore() }
   }
 
   // What the user sees: small parts first, then what the survey asks for.
@@ -364,6 +571,12 @@ try {
     const wide = [...Array(18)].flatMap((_, i) => [...Array(i + 1)].map((_, k) => `m/d${String(i).padStart(2, '0')}/F${i}x${k}.java`)), much = treeRows({files: [...wide, 'm/Top.java'], start: {F17x9: 'a'}, named: new Set(wide.map((x) => x.split('/').at(-1).slice(0, -5)))})
     const dirs = much.rows.filter((x) => x.kind === 'folder'), both = dirs.reduce((n, x) => n + x.more, 0) + much.rows.filter((x) => x.kind === 'file').length
     if (dirs.length !== 19 || much.lost.length || much.rows.length !== 29 || both !== wide.length + 1 || !much.rows.some((x) => x.name === 'F17x9.java' && x.tone === 'a') || columns(much.rows).some((c) => c.length > 16)) fail('the tree of a module with many folders', JSON.stringify({dirs: dirs.length, lost: much.lost, rows: much.rows.length, both}))
+    // The files with code and the ones to read first keep their place where others are counted, and nobody forgets them silently.
+    const crowd = [...Array(12)].flatMap((_, i) => [...Array(4)].map((_, k) => `m/d${String(i).padStart(2, '0')}/F${i}x${k}.java`)), all = new Set(crowd.map((x) => x.split('/').at(-1).slice(0, -5)))
+    const needed = crowd.filter((x) => /x3/.test(x)), kept = treeRows({files: crowd, start: {F0x2: 'a'}, named: all, code: new Set(needed)}), names = kept.rows.map((x) => x.name)
+    if (kept.unnamed.length || !names.includes('F0x2.java') || needed.some((x) => !names.includes(x.split('/').at(-1)))) fail('the files with code in a crowded tree', JSON.stringify(kept.unnamed))
+    const full = treeRows({files: crowd, start: {}, named: all, code: new Set(crowd.slice(0, 24))})
+    if (full.unnamed.length !== 24 - full.rows.filter((x) => x.kind === 'file').length || !full.unnamed.length) fail('files with code that do not fit must be named', JSON.stringify(full.unnamed))
     const lost = treeRows({files: [...Array(33)].map((_, i) => `m/d${String(i).padStart(2, '0')}/A.java`), start: {}, named: new Set()}).lost
     if (lost.at(-1) !== 'd32') fail('folders that do not fit must be named', JSON.stringify(lost))
     // A deep folder at the top of the second column keeps the end of its path, a short path stays whole.
@@ -397,5 +610,5 @@ try {
   await checkLinks(new Map([['https://no-such-site.invalid/', 'Nothing']]), (id, text) => gone.push({id, text}))
   if (!gone.length) fail('a link to a site that does not exist', '')
 } finally { restore() }
-console.log(`Part ${part_} of ${parts}, ${cases.length + 43} planted mistakes in all, ${wrong} not caught`)
+console.log(`Part ${part_} of ${parts}, ${cases.length + 88} planted mistakes in all, ${wrong} not caught`)
 process.exit(wrong ? 1 : 0)

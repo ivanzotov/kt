@@ -63,15 +63,15 @@ One command makes two versions in one file. A switch at the top leads from one t
 
 <table>
 <tr>
-<td width="50%" valign="top"><b>Short</b>: 14 pages, about 10 minutes<br><br><a href="https://ivanzotov.github.io/kt-example/#s-cover"><img alt="All 14 pages of the short version" src=".github/assets/short.webp"></a></td>
-<td width="50%" valign="top"><b>Full</b>: 65 pages, about 45 minutes<br><br><a href="https://ivanzotov.github.io/kt-example/#cover"><img alt="All 65 pages of the full version" src=".github/assets/full.webp"></a></td>
+<td width="50%" valign="top"><b>Short</b>: 20 pages, about 15 minutes<br><br><a href="https://ivanzotov.github.io/kt-example/#s-cover"><img alt="All 20 pages of the short version" src=".github/assets/short.webp"></a></td>
+<td width="50%" valign="top"><b>Full</b>: 70 pages, about 50 minutes<br><br><a href="https://ivanzotov.github.io/kt-example/#cover"><img alt="All 70 pages of the full version" src=".github/assets/full.webp"></a></td>
 </tr>
 <tr>
 <td valign="top"><b>For</b> a reviewer, or the first day with the code</td>
 <td valign="top"><b>For</b> the developer who will change the code</td>
 </tr>
 <tr>
-<td valign="top">What changed, who talks to whom, the main path, the one method to know, the main failure, three questions</td>
+<td valign="top">Who talks to whom, one real run step by step, the ideas behind it, the one method to know, what can go wrong, how to start and change it, three questions</td>
 <td valign="top">Seven chapters: purpose, what the user sees, the module from the outside and from the inside, rules and failures, reading the code, practice</td>
 </tr>
 </table>
@@ -107,14 +107,14 @@ page 12  there is no recorded run "three-servers"
 - **Endpoints and tables** are listed by a script, and the document must show them all.
 - **Layout**: nothing touches or covers anything else, and all text is easy to read, also for colour-blind people.
 
-No script can tell whether a sentence is true. The agent reads the text against the code again, and a person who knows the module should too.
+No script can tell whether a sentence is true. So a fresh agent compares every sentence with the code, and nothing is made while one is wrong or unsure. A person who knows the module should read it too.
 
 ## How it works
 
 1. **Reads** the code, tests, git history and documents, and asks the owner up to seven questions.
 2. **Takes the style of your project**: brand colour, fonts and logo.
 3. **Shows a sample** and waits for your answer.
-4. **Builds and checks** every page, and has another agent read the texts.
+4. **Builds and checks** every page. One agent compares each text with the code, another reads the language, and one who has never seen the code answers questions from the document.
 5. **Offers to attach** the HTML to the pull request. It publishes only after your yes.
 
 It never changes the code it explains.

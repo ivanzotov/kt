@@ -1,11 +1,11 @@
 // The full version for a developer who will work with this code. The short version takes its best pages from here.
-export default ({assessment, bars, beforeAfter, chapter, code, complaints, cover, example, failure, firstFiles, glossary, key, legend, list, map, matrix, meet, note, notes, page, panel, priorities, questions, request, screenData, sequence, stack, stat, steps, tile, tree, walkthrough, whatIf}) => {
+export default ({assessment, bars, beforeAfter, chapter, code, complaints, cover, example, failure, firstFiles, glossary, key, legend, list, map, matrix, meet, note, notes, page, panel, priorities, questions, request, screenData, sequence, stack, stat, steps, tile, tree, walkthrough, whatIf, endpoint, table}) => {
 
 cover({title: 'One payment per cart', art: 'art/cover.svg'})
 
 chapter('What the module does', {
   icon: 'compass', art: 'art/purpose.svg',
-  text: 'The module turns a cart into a paid order. Two clicks charge the card only once.',
+  text: 'The module turns a cart into a paid order. If the first click is paid, the second gets the same order.',
   goals: [['chat-circle-text', 'Explain the change to a colleague in two minutes'], ['map-trifold', 'Say which part calls which'], ['folder-open', 'Open the right file first']],
 })
 
@@ -15,14 +15,14 @@ legend(null, {from: ['read']}, {
   origins: {run: 'the code was started and gave this result', read: 'the code says so, it was not started', idea: 'a proposal of this document, not a plan of the team'},
 })
 
-page('What changes for the buyer and for the shop', {id: 'change', from: ['run'], proof: 'before'},
+page('What changes for the buyer and for the shop', {id: 'change', role: 'run', from: ['run'], proof: ['clicks-before', 'clicks']},
   [6, 5, panel({icon: 'x-circle', tone: 'bad', title: 'Before', status: 'solved'}, list([
     ['cursor-click', {title: 'Every click charged the card', text: 'Two clicks made two payments and two orders.'}],
     ['credit-card', {title: 'The payment came first', text: 'A sold-out book was noticed only after the payment.'}],
     ['user', {title: 'The buyer saw only an order number', text: 'The page did not say which book was paid for.'}],
   ], {tone: 'bad', even: true}))],
   [6, 5, panel({icon: 'check-circle', tone: 'good', title: 'Now'}, list([
-    ['hourglass-medium', {title: 'The second click waits', text: 'It gets the same order, and the card is charged once.'}],
+    ['hourglass-medium', {title: 'The second click waits', text: 'If the first payment succeeded, it gets the same order.'}],
     ['books', {title: 'The book comes first', text: 'Without a free copy the card is never charged.'}],
     ['user', {title: 'The buyer sees the book', text: 'The page shows title, author and total.'}],
   ], {tone: 'good', even: true}))],
@@ -55,7 +55,7 @@ page('Delivery, refunds and real card data are not part of the module', {from: [
 
 glossary(null, {id: 'words', from: ['read']}, {words: [
   ['shopping-cart', 'Cart', 'The book a buyer wants to pay for, with its price. Every cart has a number.'],
-  ['receipt', 'Order', 'A cart that is paid. On one server, a cart has at most one order.'],
+  ['receipt', 'Order', 'The record of a payment for a cart. On one server, a cart has at most one order.'],
   ['key', 'Idempotency key', 'A text sent with a payment. For at least a day, Stripe charges only once for the same key.'],
   ['bookmark-simple', 'Held copy', 'A copy of a book that is taken from the stock for one cart.'],
   ['cloud', 'Server', 'One running copy of the shop. Two servers do not share their memory.'],
@@ -81,7 +81,7 @@ page('Every file is short enough to read in a few minutes', {id: 'size', from: [
     ['lock', '`CartLock`: one request at a time', '{lock_lines}', 'd', '{lock_lines} lines'],
   ])])
 
-tree(null, {id: 'tree', from: ['read']}, {notes: {src: 'payments and stock', web: 'what the buyer sees'}})
+tree(null, {id: 'tree', from: ['read']}, {notes: {src: 'payments and stock', web: 'what the buyer sees. A new file also goes into the list `files` of `server.js`'}})
 
 firstFiles(null, {from: ['read']}, {
   parts: {
@@ -103,7 +103,7 @@ assessment(null, {}, [
 
 questions(null, {}, [
   {icon: 'package', question: 'An order is paid and saved, but the book was never sent. Do you look for the cause in this module?', hint: 'Look at what the module does not do', answer: ['No, delivery is not part of it', 'The module ends when the order is saved.']},
-  {icon: 'folder-open', question: 'You have ten minutes to understand the change. Which file do you open?', hint: 'Look at the files to read first', answer: ['`OrderService.js`', 'Its method `pay` calls all other parts in the right order.']},
+  {icon: 'folder-open', question: 'You have ten minutes to understand the change. Which file do you open?', hint: 'Look at the files to read first', answer: ['`OrderService.js`', 'Its method `pay` calls the lock, the stock and Stripe in the right order.']},
   {icon: 'power', question: 'The server was restarted at night. Which orders can you find in the morning?', hint: 'Look at the assessment', answer: ['None from the day before', 'Orders are kept in memory, and a restart deletes them.']},
 ])
 
@@ -121,6 +121,28 @@ meet(null, {id: 'meet'}, {
     {icon: 'copy', tone: 'warn', title: 'Two servers', text: 'Later the shop grows and gets a second server.'},
   ],
 })
+
+// One real run: the same two clicks, sent to the code before and after the pull request.
+page('Two clicks send the same cart twice', {id: 'run-1', role: 'run', from: ['run'], proof: ['clicks-before', 'clicks'], example: true},
+  [12, 1, endpoint('POST', '/orders', 'Mia presses the button "Pay" twice')],
+  [5, 2, example({title: 'What each click sends', lang: 'json', text: '{\n  "cart": 77,\n  "card": "card"\n}'})],
+  [7, 5, panel({icon: 'code', tone: 'a', title: 'What the code does now'}, list([
+    ['plugs-connected', {title: 'Endpoint', text: '`routes.js` passes the cart and the card to `pay` in `OrderService`.'}],
+    ['lock', {title: 'Lock', text: '`hold` starts the first request. The second request of the cart waits.'}, 'd'],
+    ['bookmark-simple', {title: 'Copy of the book', text: '`setAside` takes one copy for the cart, before the payment.'}, 'b'],
+  ], {tone: 'none', even: true}))],
+  [5, 3, tile({icon: 'clock', tone: 'warn', title: 'Before the change', text: 'Both requests started at once, and each of them went to Stripe.', status: 'solved'})])
+
+page('The second click gets the order of the first one', {id: 'run-2', role: 'run', from: ['run'], proof: ['clicks-before', 'clicks']},
+  [6, 2, example({title: 'Before: what the second click got', lang: 'json', proof: 'clicks-before', text: '{\n  "order": 2072\n}'})],
+  [6, 2, example({title: 'Now: what both clicks get', lang: 'json', proof: 'clicks', text: '{\n  "order": 2071,\n  …\n}'})],
+  [12, 3, steps([
+    {icon: 'credit-card', tone: 'a', title: 'The card is charged', text: '`charge` sends the card and the total to Stripe.'},
+    {icon: 'receipt', tone: 'a', title: 'The order is saved', text: '`save` keeps the order with its payment number.'},
+    {icon: 'hourglass-medium', tone: 'd', title: 'The second click starts', text: 'The lock lets it run after the first request ends.'},
+    {icon: 'magnifying-glass', tone: 'good', title: 'It finds the order', text: '`findByCart` returns it, and Stripe is not called.'},
+  ])],
+  [12, 1, note('info', 'Before the change nothing looked for a finished order. The second click made a payment and an order of its own.')])
 
 beforeAfter('The buyer now sees what was paid for', {id: 'look', example: true}, {
   before: {screen: 'card-before', alt: 'The old card says thank you and shows only the number of the order'},
@@ -183,12 +205,12 @@ chapter('The module from the outside', {
   goals: [['paper-plane-tilt', 'Send a payment request by hand'], ['list-numbers', 'Tell the errors apart by their status'], ['pencil-simple', 'Name the data that every step changes']],
 })
 
-request('One request pays for the cart', {id: 'pay', from: ['run'], proof: 'tests'}, {
+request('One request pays for the cart', {id: 'pay', from: ['run'], proof: ['tests', 'card']}, {
   method: 'POST', route: '/orders', when: 'The button "Pay" on the page',
   request: '{\n  "cart": 77,\n  "card": "card"\n}',
   status: 'Answer 201', answer: '{\n  "order": 2071,\n  "paid": true,\n  "total": 18.5,\n  "book": {"title": "Night Train", "author": "Ida Holm"}\n}',
   errors: [
-    ['receipt', '201 The same order', 'The cart is paid already, so nothing is charged.', 'good'],
+    ['receipt', '201 The same order', 'No error: the cart is paid already, nothing is charged.', 'good'],
     ['warning-circle', '402 Refused by the bank', 'The cart keeps its copy for another card.', 'warn'],
     ['bookmark-simple', '410 No copy is left', 'The card was not charged.', 'warn'],
     ['cloud-slash', '503 No answer of Stripe', 'It is unknown whether the card was charged.', 'bad'],
@@ -225,7 +247,7 @@ page('All data is kept in the memory of the server', {id: 'state', from: ['read'
   [12, 1, note('info', 'A second server starts with its own lists. This is why it does not see the lock of the first one.')])
 
 assessment(null, {}, [
-  {grade: 'good', title: 'A repeated request is safe', text: 'A paid cart returns the same order again.', todo: 'Keep this check as the first step', from: 'run', proof: 'tests'},
+  {grade: 'good', title: 'A paid cart is not charged again', text: 'A repeated request returns its order.', todo: 'Keep this check as the first step', from: 'run', proof: 'tests'},
   {grade: 'good', title: 'Every expected failure has its own status', text: 'The caller can tell a refused card from a sold-out book.', todo: 'Give a new error a new status', from: 'read'},
   {grade: 'better', title: 'Errors have no text', text: 'The answer contains only a number.', todo: 'Add a short code of the error to the body', from: 'idea'},
   {grade: 'better', title: 'A held copy is never released', text: 'A buyer who gives up keeps the last copy.', todo: 'Return unpaid copies after some time', from: 'idea'},
@@ -245,6 +267,27 @@ chapter('The module from the inside', {
   goals: [['path', 'Follow a payment through the classes'], ['git-fork', 'Say which class makes which decision'], ['folder-open', 'Find the place for a new rule']],
 })
 
+// The ideas: how it works, why it is so, what breaks without it. The reason names its source.
+page('Requests of one cart run one after another', {id: 'idea-lock', role: 'idea', from: ['read', 'run'], proof: 'clicks-before'},
+  [12, 3, steps([
+    {icon: 'cursor-click', tone: 'none', title: 'A request arrives', text: '`hold` looks for an earlier request of the same cart.'},
+    {icon: 'hourglass-medium', tone: 'd', title: 'It waits', text: 'It starts when the earlier one ends, also after an error.'},
+    {icon: 'magnifying-glass', tone: 'a', title: 'It looks for an order', text: 'This is the first step of `pay` under the lock.'},
+  ])],
+  [4, 3, tile({icon: 'question', tone: 'none', title: 'Why it is so', text: 'A cart becomes an order exactly once, says the comment above `OrderService`.'})],
+  [4, 3, tile({icon: 'copy', tone: 'bad', title: 'What happened without it', text: 'Two clicks made two payments and two orders.', status: 'solved'})],
+  [4, 3, tile({icon: 'cloud', tone: 'warn', title: 'The limit', text: 'The lock is in the memory of one server. A second server does not see it.', status: ['intended', 'https://github.com/ivanzotov/kt-example/pull/1']})])
+
+page('A cart gets its copy of the book before the payment', {id: 'idea-book', role: 'idea', from: ['read', 'run'], proof: 'tests'},
+  [7, 4, code({file: 'src/Stock.js', lines: ['10-17'], marks: {12: 1, 14: 2, 16: 3}, tone: 'b'})],
+  [5, 4, notes([
+    ['One copy for each cart', 'A second attempt never takes another copy.'],
+    ['A payment needs a copy', 'The payment stops at this line.'],
+    ['The cart holds a copy', 'Nothing returns it after a failed payment.', 'problem'],
+  ], 'b')],
+  [6, 2, tile({wide: true, icon: 'question', tone: 'none', title: 'Why it is so', text: 'A sold-out book is never paid for, says the pull request.'})],
+  [6, 2, tile({wide: true, icon: 'warning', tone: 'bad', title: 'What happened without it', text: 'The card was charged first, also for a sold-out book.', status: 'solved'})])
+
 page('`OrderService` is the only class that calls the others', {id: 'classes', from: ['read']},
   [12, 5, map([
     {id: 'routes', at: [0, 2], icon: 'plugs-connected', tone: 'a', title: '`routes`', text: 'errors to status', file: 'routes.js'},
@@ -260,7 +303,7 @@ page('`OrderService` is the only class that calls the others', {id: 'classes', f
     {from: 'service', to: 'client', text: '`charge`', tone: 'a'},
     {from: 'service', to: 'memory', text: '`save`', tone: 'a', down: true, shift: 130},
   ])],
-  [12, 1, note('info', '`OrderService` receives the other objects from outside. The tests replace Stripe through the `post` given to `StripeClient`.')])
+  [12, 1, note('info', '`OrderService` receives the other objects from outside; it can create only the lock itself. The tests replace Stripe through the `post` given to `StripeClient`.')])
 
 page('The card is charged after the book is set aside', {id: 'path', from: ['read']},
   [8, 6, sequence([['web', 'Website', 'browser', 'c', 'routes.js'], ['pay', 'Payments', 'credit-card', 'a', 'OrderService.js'], ['lock', 'Cart lock', 'lock', 'd', 'CartLock.js'], ['stock', 'Stock', 'books', 'b', 'Stock.js'], ['stripe', 'Stripe', 'logo:Stripe', 'none', 'StripeClient.js']], [
@@ -325,7 +368,7 @@ questions(null, {}, [
 
 chapter('Rules and failures', {
   icon: 'shield-check', art: 'art/failures.svg',
-  text: 'The module prevents a double charge after two clicks on one server. This chapter shows where this protection ends.',
+  text: 'On one server, a cart with an order is never charged again. This chapter shows where this protection ends.',
   goals: [['shield-check', 'Name what is guaranteed and where'], ['lightning', 'Say what follows from each failure'], ['magnifying-glass', 'Get from a complaint to its cause']],
 })
 
@@ -334,32 +377,41 @@ page('Double charges are prevented only for clicks on one server', {id: 'rules',
   [4, 2, stat('envelope-simple', '{lost_charges}', 'charges after a lost answer', 'bad')],
   [4, 2, stat('copy', '{two_charges}', 'charges with two servers', 'bad')],
   [6, 4, panel({icon: 'check-circle', tone: 'good', title: 'Guaranteed on one server'}, list([
-    ['cursor-click', {title: 'Two clicks, one payment', text: '`CartLock` makes the second request wait.'}],
+    ['cursor-click', {title: 'No second charge after an order', text: '`CartLock` makes the second click wait for it.'}],
     ['books', {title: 'No payment for a sold-out book', text: '`setAside` runs before `charge`.'}],
     ['bookmark-simple', {title: 'One copy per cart', text: '`setAside` returns at once for a cart that holds a copy.'}],
   ], {tone: 'good', even: true}))],
   [6, 4, panel({icon: 'warning', tone: 'bad', title: 'Not guaranteed'}, list([
-    ['play', {title: 'After a second server is started', text: 'Each server has its own lock.', status: 'open'}],
+    ['play', {title: 'After a second server is started', text: 'Each server has its own lock.', status: ['intended', 'https://github.com/ivanzotov/kt-example/pull/1']}],
     ['envelope-simple', {title: 'After an answer of Stripe is lost', text: 'The next attempt charges the card again.', status: 'problem'}],
     ['power', {title: 'After a restart', text: 'All orders are gone, because they are kept in memory.', status: ['intended', 'README.md:3']}],
   ], {tone: 'bad', even: true}))])
 
 whatIf(null, {id: 'whatif', from: ['run'], proof: ['tests', 'lost', 'unknown']}, {
   holds: [
-    ['cursor-click', 'The buyer clicks twice', 'Both clicks get the same order.'],
+    ['cursor-click', 'The buyer clicks twice', 'If the first click is paid, both get the same order.'],
     ['credit-card', 'The card is refused', 'The cart keeps its copy, the buyer can try again.'],
     ['bookmark-simple', 'The last copy is gone', 'The answer is 410, the card is not charged.'],
-    ['cloud-slash', 'Stripe cannot be reached', 'Without other clicks, the answer is 503 after ten seconds at most.'],
+    ['cloud-slash', 'Stripe cannot be reached', 'The request fails, and the module answers 503.'],
   ],
   hands: [
     ['envelope-simple', 'The answer of Stripe is lost', 'The second attempt charges again. Refund one payment.', 'problem'],
-    ['play', 'A second server is started', 'Double charges are possible. Return to one server.', 'open'],
+    ['play', 'A second server is started', 'Double charges are possible. Return to one server.', ['intended', 'https://github.com/ivanzotov/kt-example/pull/1']],
     ['power', 'The server is restarted', 'The orders are gone. Compare with the payments in Stripe.', ['intended', 'README.md:3']],
     ['shopping-cart', 'The number of the cart is wrong', 'The server stops and loses all orders. Start it again.', 'problem'],
   ],
 })
 
-failure('With two servers the card can be charged twice again', {id: 'failure', from: ['run'], proof: 'two-servers', example: true, status: 'open', sub: 'No document says whether the shop may run on more than one server. Ask the team.'}, {
+page('In four cases something goes wrong and nobody is told', {id: 'silent', role: 'silent', from: ['run', 'read'], proof: ['refused', 'odd', 'unknown', 'lost'], status: 'problem'},
+  [12, 5, table(['What happens', 'Where in the code', 'What the data looks like', 'Where the cause can be seen'], [
+    [['warning-circle', 'The payment fails, the page shows nothing'], '`index.html` does not check the status', 'No order. After 402 and 503 the cart holds a copy', 'In the browser: 402 refused, 410 sold out, 503 no answer'],
+    [['cloud-slash', 'Stripe answers with an error, such as 500'], '`charge` in `StripeClient` checks only 402', 'An order without a payment number', 'Only in Stripe: the payment is missing'],
+    [['envelope-simple', 'The card is charged, the answer is lost'], '`charge` in `StripeClient`', 'After a second attempt: one order, two payments', 'Two payments in Stripe'],
+    [['shopping-cart', 'The cart does not exist'], '`pay` in `OrderService` does not check it', 'The server stops, all orders are gone', 'The output of the server'],
+  ], [28, 24, 25, 23])],
+  [12, 1, note('info', 'The module writes no log. The first three cases can be seen only in the browser or in Stripe.')])
+
+failure('With two servers the card can be charged twice again', {id: 'failure', from: ['run'], proof: 'two-servers', example: true, status: ['intended', 'https://github.com/ivanzotov/kt-example/pull/1'], sub: 'The pull request names it as a known limit. The lock is kept in memory, so it works for one server only.'}, {
   steps: [
     {icon: 'cursor-click', tone: 'none', when: 'first click', title: 'Server A takes it', text: 'It locks the cart in its own memory.'},
     {icon: 'cursor-click', tone: 'warn', when: 'second click', title: 'Server B takes it', text: 'Server B has no access to the lock of server A.'},
@@ -374,7 +426,7 @@ failure('With two servers the card can be charged twice again', {id: 'failure', 
 failure('A lost answer of Stripe leads to a second charge', {id: 'lost', from: ['run'], proof: 'lost', example: true, status: 'problem'}, {
   steps: [
     {icon: 'credit-card', tone: 'a', when: 'first attempt', title: 'Stripe charges the card', text: 'Mia\'s money is taken, and Stripe sends its answer.'},
-    {icon: 'cloud-slash', tone: 'bad', when: 'ten seconds later', title: 'The answer is lost', text: 'The module stops waiting and returns 503.'},
+    {icon: 'cloud-slash', tone: 'bad', when: 'a moment later', title: 'The answer is lost', text: 'The request ends without an answer, and the module returns 503.'},
     {icon: 'repeat', tone: 'warn', when: 'second attempt', title: 'Mia tries again', text: 'There is no order yet, so the payment starts again.'},
     {icon: 'copy', tone: 'bad', when: 'at the end', title: 'Charged twice', text: 'There are two payments, but only one order.'},
   ],
@@ -383,9 +435,9 @@ failure('A lost answer of Stripe leads to a second charge', {id: 'lost', from: [
   fix: 'Send Stripe an idempotency key. After a lost answer reuse it, after a refusal create a new one',
 })
 
-complaints(null, {id: 'complaints', from: ['run'], proof: ['lost', 'refused']}, {
+complaints(null, {id: 'complaints', from: ['idea', 'run'], proof: ['lost', 'refused']}, {
   rows: [
-    ['copy', 'I was charged twice', 'Payments in Stripe for the same card and total', 'Refund one if both paid for the same cart', 'bad'],
+    ['copy', 'I was charged twice', 'Payments in Stripe for the same card and total', 'Ask the buyer how many books they wanted, then refund the extra payment', 'bad'],
     ['cursor-click', 'The button "Pay" does nothing', 'Status of `POST /orders` in the browser: 402, 410 or 503', 'Tell the buyer the reason'],
     ['receipt', 'My order has disappeared', 'The time of the last restart, then the payments in Stripe', 'Refund the payment if the book was not sent', 'bad'],
     ['books', 'The book is sold out, but copies are on the shelf', 'Copies held by carts without an order, visible only in a debugger', 'Explain it to the buyer. The repair needs new code'],
@@ -398,14 +450,14 @@ assessment(null, {}, [
   {grade: 'good', title: 'A failed payment keeps the copy', text: 'The next attempt does not take another one.', todo: 'Keep the check at the start of `setAside`', from: 'run', proof: 'tests'},
   {grade: 'change', title: 'An error of Stripe counts as paid', text: 'If Stripe answers 500, the order is saved without a payment.', todo: 'Accept only a confirmed payment', from: 'run', proof: 'odd'},
   {grade: 'better', title: 'Nothing is logged', text: 'Support cannot see which payments failed.', todo: 'Log the cart and the status', from: 'idea'},
-  {grade: 'change', title: 'A lost answer costs money', text: 'The buyer pays twice for one order.', todo: 'Send an idempotency key', from: 'run', proof: 'lost'},
+  {grade: 'change', title: 'A lost answer costs money', text: 'The next attempt can charge the card a second time.', todo: 'Send an idempotency key', from: 'run', proof: 'lost'},
   {grade: 'change', title: 'A second server breaks the lock', text: 'Two clicks can charge the card twice.', todo: 'Share the lock and the data before a second server starts', from: 'run', proof: 'two-servers'},
 ])
 
 questions(null, {}, [
   {icon: 'envelope-simple', question: 'There are two payments in Stripe, but one order in the shop. The server was not restarted. What happened?', hint: 'Look at the two pages with failures', answer: ['The first answer of Stripe was lost', 'With two servers there would be two orders as well.']},
   {icon: 'shield-check', question: 'Would a shared lock for both servers be enough to prevent the double charge?', hint: 'Look at the second step of a payment', answer: ['No, the orders must be shared too', 'The second request finds the finished order only when both servers see the same list.']},
-  {icon: 'timer', question: 'Stripe does not answer, and an impatient buyer clicks three times. How long does the last click wait?', hint: 'The clicks run one after another', answer: ['Up to half a minute', 'Each of the three requests waits ten seconds for Stripe.']},
+  {icon: 'timer', question: 'Each request to Stripe fails after ten seconds, and an impatient buyer clicks three times at once. How long does the last click wait?', hint: 'The clicks run one after another', answer: ['Half a minute', 'The requests run one after another, and each one waits ten seconds.']},
 ])
 
 chapter('Reading the code', {
@@ -418,7 +470,7 @@ walkthrough('One method contains the main change', {id: 'code', from: ['run'], p
   file: 'src/OrderService.js', lines: ['3-20'],
   notes: [
     [10, 'The second request waits here', 'It goes on when the first one has finished.'],
-    [[11, 12], 'It finds the finished order', 'The same order is returned, and the card stays untouched.'],
+    [[11, 12], 'It looks for a finished order', 'If there is one, it is returned and the card is not charged.'],
     [[15, 16], 'The order of these lines matters', 'In the reverse order, a buyer can pay for a sold-out book.'],
   ],
 })
@@ -444,8 +496,8 @@ walkthrough('A cart takes a copy only once', {id: 'stock-code', from: ['run'], p
 walkthrough('No answer and a refused card are different errors', {id: 'stripe-code', from: ['read']}, {
   file: 'src/StripeClient.js', lines: ['1-18'],
   notes: [
-    [1, 'The longest wait', 'The cart stays locked during this time.'],
-    [13, 'Every failed request becomes "no answer"', 'After this line nobody can tell a lost answer from a request that never arrived.', 'problem'],
+    [1, 'The limit for an answer, in seconds', 'The limit goes with the request, which keeps the cart locked until it ends.'],
+    [13, 'A request that fails becomes "no answer"', 'After this line nobody can tell a lost answer from a request that never arrived.', 'problem'],
     [15, 'Stripe refused the card', 'This attempt certainly took no money.'],
   ],
 })
@@ -474,13 +526,13 @@ assessment(null, {}, [
   {grade: 'good', title: 'Comments explain the reason', text: 'The comment in `Stock` says why a cart keeps its copy.', todo: 'Write the reason, not the action', from: 'read'},
   {grade: 'better', title: 'One line of the lock is hard to read', text: 'It is not obvious why `work` is passed twice.', todo: 'Add a comment to this line', from: 'idea'},
   {grade: 'better', title: 'The page has no test', text: 'No test checks what the buyer sees after an error.', todo: 'Test the page with an answer 402', from: 'idea'},
-  {grade: 'change', title: 'No test for an unknown cart', text: 'This is how the crash of the server was missed.', todo: 'Add the test together with the repair', from: 'run', proof: 'unknown'},
+  {grade: 'change', title: 'No test for an unknown cart', text: 'No test notices that the server stops.', todo: 'Add the test together with the repair', from: 'run', proof: 'unknown'},
 ])
 
 questions(null, {}, [
   {icon: 'link', question: 'A colleague shortens `then(work, work)` to `then(work)`. What breaks?', hint: 'Look at the code of the lock', answer: ['A click that waits behind a failed one', 'A waiting request would fail with the error of the request before it.']},
   {icon: 'arrows-down-up', question: 'The check for a finished order is moved out of the lock, above it. Do two clicks still make one payment?', hint: 'Look at the code of the main method', answer: ['No, the card is charged twice', 'Both clicks look for the order before the first one has saved it.']},
-  {icon: 'test-tube', question: 'Which test shows why the copy must be taken before the charge?', hint: 'Look at the last lines of the tests', answer: ['The test with the sold-out book', 'It expects that a sold-out book is never charged.']},
+  {icon: 'test-tube', question: 'Which test shows why the copy must be taken before the charge?', hint: 'Look at the names of the tests', answer: ['The test with the sold-out book', 'It expects that a sold-out book is never charged.']},
 ])
 
 chapter('Practice', {
@@ -489,13 +541,14 @@ chapter('Practice', {
   goals: [['terminal-window', 'Start the shop and its tests'], ['pencil-simple', 'Make a small change and check it'], ['list-numbers', 'Say what should be repaired first']],
 })
 
-page('Two commands are enough to begin', {id: 'commands', from: ['run'], proof: ['tests', 'one-test']},
+page('Run the tests first, then the shop', {id: 'commands', role: 'local', from: ['run', 'read'], proof: ['tests', 'one-test']},
   [6, 2, example({title: 'All tests', lang: 'bash', text: 'node --test', proof: 'tests'})],
   [6, 2, example({title: 'Only the test with two clicks', lang: 'bash', text: 'node --test --test-name-pattern=clicks', proof: 'one-test'})],
-  [12, 1, note('info', 'The replaced Stripe always answers "paid". No command here can charge a real card.')],
-  [4, 3, tile({icon: 'play', tone: 'none', title: 'Start the shop', text: 'Run `npm start` and open the address from the first line of `server.js`.'})],
-  [4, 3, tile({icon: 'bug', tone: 'none', title: 'First breakpoint', text: 'Set it in `pay`, on the line that calls `setAside`, and press the button twice.'})],
-  [4, 3, tile({icon: 'repeat', tone: 'none', title: 'Repeat the payment', text: 'A paid cart stays paid. Restart the shop to pay once more.'})])
+  [12, 1, note('info', 'The tests and the running shop use a fake Stripe. Neither can charge a real card.')],
+  [3, 3, tile({icon: 'play', tone: 'none', title: 'Start the shop', text: 'Run `npm start` and open the address from the first line of `server.js`.'})],
+  [3, 3, tile({icon: 'bug', tone: 'none', title: 'First breakpoint', text: 'Set it in `pay`, on the line that calls `setAside`, and press the button twice.'})],
+  [3, 3, tile({icon: 'repeat', tone: 'none', title: 'Repeat the payment', text: 'A paid cart stays paid. Restart the shop to pay once more.'})],
+  [3, 3, tile({icon: 'prohibit', tone: 'none', title: 'Refuse the card', text: 'In `server.js`, let `post` return `{status: 402}`. Then restart the shop.'})])
 
 page('Three exercises lead from reading to a change', {id: 'exercises', from: ['idea']},
   [4, 5, panel({icon: 'magnifying-glass', tone: 'none', title: 'Find'}, list([
@@ -512,25 +565,28 @@ page('Three exercises lead from reading to a change', {id: 'exercises', from: ['
   ], {tone: 'none', even: true}))],
   [12, 1, note('info', 'For the last exercise, compare your solution with `BookIsGone`. The new error can be made in the same way.')])
 
-page('A change in one place needs a look at another', {id: 'checklist', from: ['read']},
-  [6, 3, tile({icon: 'textbox', tone: 'none', title: 'A new field in the answer', text: 'Change `routes.js`, then `OrderCard.js`. Check that the order has the field.'})],
-  [6, 3, tile({icon: 'warning-circle', tone: 'none', title: 'A new error', text: 'Create its class, give it a status in `routes.js` and add a test.'})],
-  [6, 3, tile({icon: 'list-checks', tone: 'none', title: 'One more step', text: 'Decide whether it may run twice. After the check it runs once per attempt, after `save` once per order.'})],
-  [6, 3, tile({icon: 'database', tone: 'none', title: 'A real database', text: 'Replace `memory.js` first, then the lists in `Stock` and `CartLock`.'})])
+page('A change in one place needs a look at another', {id: 'checklist', role: 'change', from: ['read']},
+  [12, 5, table(['Change', 'What to edit', 'What else is affected', 'Which test shows it'], [
+    [['textbox', 'A new field in the answer'], '`routes.js`', '`OrderCard.js` draws it, and `save` must keep it in the order', 'None yet: the tests check only the number of the order'],
+    [['warning-circle', 'A new error'], 'A new class and its status in `routes.js`', 'Add a message in `index.html`: it shows none for an error', '`a refused card` is a model for the new test'],
+    [['arrow-u-up-left', 'Free the copy after a refused card'], 'In `pay`, increase `Stock.copies` and remove the cart from `Stock.held`', 'After any 503 the cart must keep its copy: the card may be charged', 'No test yet. `the book waits for a second attempt` covers the 503'],
+    [['database', 'A real database', 'none'], '`memory.js`, and `OrderService`, which calls it without `await`', 'The lists in `Stock` and `CartLock` stay in memory', '`two clicks charge the card once`'],
+  ], [20, 26, 29, 25])],
+  [12, 1, note('info', 'Before a new step in `pay`, decide whether it may run twice: a second attempt starts from the beginning.')])
 
 priorities(null, {id: 'priorities', from: ['run', 'idea'], proof: ['odd', 'lost', 'unknown', 'refused', 'two-servers']}, {rows: [
   ['The amount is sent in dollars', 'Real payments are refused or wrong', 'Convert it to cents', 'read in the code', 'bad'],
-  ['The answer of Stripe is lost', 'The buyer pays twice for one order', 'Send an idempotency key', 'confirmed by running', 'bad'],
+  ['The answer of Stripe is lost', 'The buyer may pay twice', 'Send an idempotency key', 'confirmed by running', 'bad'],
   ['Errors of Stripe count as paid', 'Orders are saved without a payment', 'Accept only a real payment', 'confirmed by running', 'bad'],
   ['An unknown cart stops the server', 'The shop is closed for everybody', 'Answer 404', 'confirmed by running', 'bad'],
   ['Errors are not shown', 'The buyer does not know what to do', 'Show a message for each status', 'confirmed by running'],
-  ['Data is kept in memory', 'A restart deletes all orders', 'Add a database', 'confirmed by running'],
+  ['Data is kept in memory', 'A restart deletes all orders', 'Add a database', 'read in the code'],
   ['Copies are never released', 'The last copy cannot be sold', 'Release unpaid copies later', 'suggestion'],
 ]})
 
 questions(null, {}, [
   {icon: 'list-numbers', question: 'You have one hour before the first real sale. What do you repair first?', hint: 'Look at the first row of the priorities', answer: ['The amount that is sent to Stripe', 'It is wrong in every real payment. The other problems appear only in some cases.']},
-  {icon: 'database', question: 'The orders are now in a database, the lock is still in memory. May a second server start?', hint: 'Look at the checklist for a database', answer: ['Not yet', 'Two clicks on two servers can still run at the same moment.']},
-  {icon: 'chat-circle-text', question: 'Explain this pull request in two sentences. What do you say?', hint: 'Think of the lock and of the order of the steps', answer: ['One cart is paid once, and the book comes before the money', 'Requests of a cart wait for each other, and the copy comes before the charge. The page shows the book.']},
+  {icon: 'database', question: 'The orders are now in a database, the lock is still in memory. May a second server start?', hint: 'Look at the table of changes', answer: ['Not yet', 'Two clicks on two servers can still run at the same moment.']},
+  {icon: 'chat-circle-text', question: 'Explain this pull request in two sentences. What do you say?', hint: 'Think of the lock and of the order of the steps', answer: ['A paid cart is not charged again, and the book comes before the money', 'Requests of a cart wait for each other, and the copy comes before the charge. The page shows the book.']},
 ])
 }

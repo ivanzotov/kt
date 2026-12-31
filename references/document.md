@@ -10,7 +10,7 @@ The result is **one HTML file** with two versions: the full one with seven chapt
 
 The pages, the blocks and the checks do not depend on the format.
 
-Contents: [Steps](#steps) · [Evidence](#evidence) · [Stack](#stack) · [The tree](#the-tree) · [The example](#the-example) · [Logic](#logic) · [Structure](#structure) · [The short version](#the-short-version) · [The HTML document](#the-html-document) · [On a pull request](#on-a-pull-request) · [Navigation](#navigation) · [What the user sees](#what-the-user-sees) · [Length](#length) · [Check](#check)
+Contents: [Steps](#steps) · [Evidence](#evidence) · [Comparing with the code](#comparing-with-the-code) · [The test on a newcomer](#the-test-on-a-newcomer) · [Stack](#stack) · [The tree](#the-tree) · [The example](#the-example) · [Logic](#logic) · [Structure](#structure) · [The short version](#the-short-version) · [The HTML document](#the-html-document) · [On a pull request](#on-a-pull-request) · [Navigation](#navigation) · [What the user sees](#what-the-user-sees) · [Length](#length) · [Check](#check)
 
 ## Steps
 
@@ -23,31 +23,35 @@ At any moment `node <skill>/scripts/pdf/kt.mjs next <work folder>` names the one
    ```
    It holds only content. The blocks, the grid and the checks stay in the skill, so a page cannot be repaired by weakening a check.
    - `theme.css`: the project's fonts and corner radius. No colours.
-   - `project.json`: title, author, language, the brand `colors` ([how to choose](design.md#colours)), logos, the made-up `example`, the `parts` of the module with their icon and colour, the `terms` with the names not to use for them, the `scope` (every file the document must explain) and the `facts`.
+   - `project.json`: title, author, language, the brand `colors` ([how to choose](design.md#colours)), logos, the made-up `example`, the `parts` of the module with their icon and colour, the `terms` with the names not to use for them, the `scope` (every file the document must explain) and the `facts`. For a pull request also `base`. Set `repo`, `scope` and `base` before the first `survey`.
    - `formats` in `project.json`: `["html"]`, unless the user asks for a PDF, see above.
    - `versions` in `project.json`: `["full", "short"]`, or only one of them if the user wants one.
    - `short.mjs`: the pages of the short version, see [The short version](#the-short-version).
    - `pages.mjs`: the pages. The sample in it shows the blocks in use; replace all of it. A long document can have one file per chapter, imported here.
    - `art/`: the illustrations, one SVG of 802×696 for the cover and each chapter.
 3. **Agree on the style.** Read [design.md](design.md) first.
-   - No reference: build a 5-page sample with a chapter opener and its illustration, a diagram, the endpoint list, one endpoint in detail and a code walkthrough. Make it with `kt.mjs sample`, show it and **wait for the answer**.
+   - No reference: build a 5-page sample with a chapter opener and its illustration, a diagram, the endpoint list, one endpoint in detail and a code walkthrough. Make it with `kt.mjs sample`, show it and **wait for the answer**. If the user has said not to wait, judge it yourself against [design.md](design.md), go on, and say in the hand-over that nobody has agreed on the look.
    - Reference given: take the style from it and skip the sample.
-4. **Collect the evidence** before writing, see [Evidence](#evidence). Start with `kt.mjs survey`.
+4. **Collect the evidence** before writing, see [Evidence](#evidence). Start with `kt.mjs survey`. Scripts that make something happen, and copies of the project, stand **beside** the work folder, such as `../probes`: a record keeps the path of its command.
 5. **Build** chapter by chapter. After each one run `kt.mjs check` and fix every problem it lists.
 6. **Look** at the pages: `kt.mjs look`, then see [Check](#check).
-7. **Let somebody else read the texts**: `kt.mjs read`, see [voice.md](voice.md#reading-by-somebody-else).
-8. **Write the short version** when the full one is ready, and check it with `kt.mjs check --short`.
-9. **Finish** with `kt.mjs build`. It writes everything that `formats` and `versions` ask for, or nothing, and only when nothing is wrong. Never hand over another file.
+7. **Write the short version** when the full one is ready, and check it with `kt.mjs check --short`.
+8. **Let somebody else compare the texts with the code**: `kt.mjs facts`, see [Comparing with the code](#comparing-with-the-code).
+9. **Let somebody else read the texts**: `kt.mjs read`, see [voice.md](voice.md#reading-by-somebody-else). A new wording can change a fact, so `facts` lists the changed texts once more.
+10. **Let somebody who does not know the code try the document out**: `kt.mjs newcomer`, see [The test on a newcomer](#the-test-on-a-newcomer).
+11. **Finish** with `kt.mjs build`. It writes everything that `formats` and `versions` ask for, or nothing, and only when nothing is wrong. Never hand over another file.
 
 | Command, run in the work folder | What it does |
 |---|---|
 | `kt.mjs next` | The one step to do now. Says "Nothing is left" when the result is made from the pages as they are |
 | `kt.mjs survey` | The endpoints, tables, settings, tests and libraries a script finds in the module |
 | `kt.mjs read` | The texts nobody has read yet, without the layout. `--answers <file.json>` puts the new wordings into the pages |
+| `kt.mjs facts` | The texts nobody has compared with the code yet, in `out/facts.md`. `--answers <file.json>` takes the answers, `--by author` says that you compared them yourself |
+| `kt.mjs newcomer` | The test on somebody who has never seen the code, one step at a time. `--skip '<reason>'` leaves it out, `--by people` says that the readers are people, `--again` starts a new test |
 | `kt.mjs logic` | Which rules of logic were tested on the pages, how often, and what breaks them |
-| `kt.mjs check` | Every check except completeness. Use it after each chapter |
+| `kt.mjs check` | Every check except completeness. Use it after each chapter. `--advice` adds what could be better and stops nothing |
 | `kt.mjs look [12-20]` | Draws the pages as pictures, and sheets of 12, in `out/look` |
-| `kt.mjs prove <name> --in <folder> -- <command>` | Runs a command and records the result in `proofs/<name>.json` |
+| `kt.mjs prove <name> --in <folder> --expect '<words>' -- <command>` | Runs a command, looks for the words in its output and records the result in `proofs/<name>.json`. Without a command it looks in the record that is there |
 | `kt.mjs screen <name> <url> --select '.card' --data 'GET /orders/1'` | Takes a picture of a component in the running app and records where every text stands, and the answer behind it, see [What the user sees](#what-the-user-sees) |
 | `kt.mjs sample` | `out/sample.html` (or `.pdf`), marked SAMPLE |
 | `kt.mjs build` | The strict check, then every format and version of `project.json`. The HTML is opened and tried out page by page |
@@ -65,6 +69,12 @@ The document is made for one commit, and the checks compare it with that commit.
 - **The survey** is what a script finds without understanding: endpoints, tables, things that start by themselves, settings, tests. The document must show every endpoint as `POST /orders` and name every table, or give the reason in `leaveOut`. It is a floor: what you find by reading and the list does not have belongs in the document too. A table the module only reads counts.
 - **Numbers** come from `facts`: a command that counts them in a clean copy of the commit. In a text write `{files}`. Four are counted without a command: `{files}`, `{lines}`, `{endpoints}`, `{tables}`. A number from elsewhere goes to `numbers` with the reason.
 - **"Confirmed by running"** needs a proof. Record it with `kt.mjs prove` and name it on the page. A failed command proves nothing, and neither does a run on another commit. A command shown without a proof gets the mark "not run".
+- **A proof says what it proves.** An exit code of 0 is not enough: `curl` ends with 0 when the service answers 404. Every record names with `--expect` the words that only the right result prints, as many as needed:
+  ```bash
+  kt.mjs prove pay --expect '"status": 201' --expect '"paid": true' -- ./pay-a-cart.sh
+  ```
+  A record without it gets one later, without a new run: `kt.mjs prove pay --expect '"paid": true'`. Take the words from what the page claims, not from any line of the output.
+- **Data on a page comes from the record.** On a page with `from: ['run']` every value of an `example` is looked for in the runs of the page, or in the `proof` of the example itself. Write `…` where you leave something out: `{"order": 1042, …}`. What goes in, such as the body of a request, is marked `given: true`.
 - **Every page says where its claims come from**: `from` is `run`, `read`, `doc`, `plan` or `idea`. An assessment says it for each finding.
 - **Arrows** of a sequence or a map name the file of each side (`file`, or the fifth item of a column). A call like `` `save`: the order `` must be in the file of the caller. A drawing of classes lists its arrows in `calls`.
 - **Who changes which table**: `operations` gets the place of the queries for every row in `code`, for example `OrderService.js#pay`, and every mark is compared with them. List the functions that hold the queries, not the ones that call them.
@@ -86,6 +96,38 @@ The document is made for one commit, and the checks compare it with that commit.
 
 A reason is read by people. Do not use these lists to silence a mistake.
 
+## Comparing with the code
+
+A script knows that a method exists, not that it does what the text says. The writer reads what they meant. So somebody else compares every text with the code.
+
+1. `kt.mjs facts` writes `out/facts.md`: the task for the reader, then every page with its source, and its texts with numbers. A cell of a table stands with the head of its column.
+2. Give the file to a fresh agent that may open the code and nothing else of yours. A long list can go to several agents, each with a range of numbers. Compare about 200 texts at a time.
+3. `kt.mjs facts --answers <file.json>` takes the answers: `"ok"`, `{"wrong": "what is true", "at": "File.java:31"}` or `{"unsure": "why"}`.
+4. **Open the place of every "wrong" before you change a text.** The reader can be mistaken too, and is often strict with a short title. Correct the text, or make it more exact. For an "unsure" one, name the source, give it the [status](#evidence) `'open'` or take it out.
+5. Run `facts` again. It lists only what is new or changed, until nothing is left.
+
+The order is **facts, language, facts again**: a text that was reworded is a new claim. If no other agent can be started, compare the texts yourself, line by line, and add `--by author`. The hand-over then says so.
+
+## The test on a newcomer
+
+All checks can pass, and the reader still cannot work with the code. So somebody who has never seen it reads the document and answers questions that you have not seen. `kt.mjs newcomer` prepares a folder with a task for each participant. Run it again after every step, it says what comes next:
+
+| Step | Who | Gets | Must not open |
+|---|---|---|---|
+| 1 | The author of the questions | The code | The document |
+| 2 | The control reader | The name and the purpose of the system | The code and the document |
+| 2 | The newcomer | The pages of the short version as pictures, of the full one if there is no other | The code |
+| 3 | The grader | The questions, the key and two answers without names | Everything else |
+
+- **Every participant is a fresh agent**, or a person. Give them only the path of their task, with no word about the document.
+- **Do not read the questions before the answers are there.** You would write the document for the questions.
+- A question the control reader answers completely can be guessed, so it does not count. If fewer than six are left, the command asks for more.
+- The result stands in `newcomer.json`. **Every incomplete answer needs a decision**: correct a page and write `"fixed": "<id of the page>"` beside the question (a list for several), or say in `"why"` for what reason the document leaves it out. `build` waits for it.
+- Correct what the reader was missing, not the one question. The places where they stumbled are printed as well.
+- A new test after the corrections is not needed. The last lines of `next` name the pages that changed since, so that you can say it.
+- Cannot start another agent? `kt.mjs newcomer --skip '<reason>'`. The hand-over then says that nobody has tried the document out.
+- It costs four agents with 70,000 to 100,000 tokens each and a few minutes, for a short version of 14 to 20 pages.
+
 ## Stack
 
 A page in the first chapter, made with `stack`, right after the glossary. A newcomer sees what they have to know and where to read about it. More than nine items make two pages: standards, approaches and tools first, libraries after.
@@ -101,9 +143,9 @@ A page in the first chapter, made with `stack`, right after the glossary. A newc
 
 The reader has not opened the code yet, and will open it only after the last page. A class name alone tells them nothing about where they are.
 
-- `tree(null, {from: ['read']}, {notes: {'': 'the board and the tasks', connection: 'access to other services'}})` stands right after the size of the module and before the first file is named. The short version has it too.
+- `tree(null, {from: ['read']}, {notes: {'': 'the board and the tasks', connection: 'access to other services'}})` stands right after the size of the module and before the first file to read. In the short version it follows the real run and the ideas, which may show code before it.
 - The folders and files come from the commit. You write only `notes`: two to six words for every folder, what it holds.
-- Files to read first (from `firstFiles`) get the colour of their part. Files the document talks about are dark, the others grey. If there is no room, quiet files are counted: "12 more". A module with many folders shows the count in the row of the folder. No folder is ever left out: if they do not fit, the check says so.
+- Files to read first (from `firstFiles`) get the colour of their part. Files the document talks about are dark, the others grey. If there is no room, quiet files are counted: "12 more". The files to read first and the files whose code the document shows always keep their name: if one does not fit, the check names it. Tests are not in the tree, it only shows their folder. A module with many folders shows the count in the row of the folder. No folder is ever left out: if they do not fit, the check says so.
 - The caption above every piece of code shows the path from the folder of the module, as in the tree. The first page of the short version links to it.
 
 ## The example
@@ -122,7 +164,7 @@ Every page must have an answer to "why is it drawn like this". What can be prove
 - A colour and an icon of a part mean only this part. Everything else is grey, or has the colour of a verdict.
 - An overview shows every part, always in the order of `project.json`.
 - An answer returns to the one who asked. The first caller stands on the left. A notification is an `event`, not an answer.
-- An icon says the same as the title beside it, and a logo stands only beside the name of its brand.
+- A logo stands only beside the name of its brand.
 - Arrows do not cross. Different things on a page have different icons.
 - The bars of a chart add up to the number in its title, and "half" in a title is a half in the bars.
 - One name means one number: a fact called `tables` counts all tables of the module.
@@ -133,23 +175,70 @@ Every page must have an answer to "why is it drawn like this". What can be prove
 
 If a page is right another way, give the reason in `style` of `project.json` under its title.
 
+**Advice** is another list. It names what could be better and deceives nobody: an icon of the set that is not the best one for its title. `check` prints how many there are, `check --advice` prints them, and the document is built without them. Look at the list once, when everything else is done.
+
 ## Structure
 
-The cover, the contents, seven chapters, the answers to all questions, the index.
+A list of parts does not explain a system. The reader understands it by following **one real run**, then learns the ideas that make its behaviour logical, and only then the places in the code.
+
+| Order | What the reader gets | `role` |
+|---|---|---|
+| 1 | The main thing on one page | |
+| 2 | Why it exists, who it talks to, the words | |
+| 3 | One real run, step by step: the data of the step and the place in the code | `run` |
+| 4 | Two to five ideas: how it works, why, what breaks without it | `idea` |
+| 5 | The tree of the code and the main method | |
+| 6 | What goes wrong. For a pull request also where the work stops and nobody is told. All limits of time and size | `silent`, `limits` |
+| 7 | How to start it on your own computer | `local` |
+| 8 | Frequent changes: what to edit, what else is affected, which test proves it | `change` |
+| 9 | Questions | |
+
+Give the `role` in the options of a page: `page('...', {id: 'run-1', role: 'run', from: ['run'], proof: 'order'}, ...)`. Any blocks and most ready pages can fill it. Steps of one run may look alike in a row, other pages may not.
+
+The build stops without a run, two to five ideas, a local start and the changes, and in the short version also when they stand in another order. Two pages depend on the target:
+
+| `role` | Needed when | Not needed after all |
+|---|---|---|
+| `silent` | The document is about a pull request: `base` in `project.json` names where it started | A reason in `noPage` of `project.json`: `{"silent": "every error reaches the user, see the table of errors"}` |
+| `limits` | The texts name three or more different spans of time | A reason in `noPage`, too |
+
+**One real run.** Take the most usual one, not the most interesting one. Three to six steps, and each shows data taken from the record, see [Evidence](#evidence). The path from the input to the result must be complete.
+
+| The document is about | The run is |
+|---|---|
+| A service | One request or event, from the address and the body to the answer |
+| A pull request | The same action before and after the change: one input, two results |
+| A library | One call, from the arguments to the returned value |
+| Infrastructure | One change being applied, from the file to the running resource |
+| A whole codebase | One scenario through its main parts |
+
+It cannot be started without keys or hardware you do not have? Follow a test or the code, mark the pages with `from: ['read']` and say it when you hand the document over.
+
+**Ideas.** An idea is something without which the behaviour looks strange, such as "the book is kept before the money is taken". Its page answers three questions: how it works, why it is so, what breaks without it. The reason names its source: a comment, a document, a commit or the owner. A note beside the code points only at a line that shows what it says. If no line does, put the reason and what breaks into tiles below the code. If nobody has written it down, say that the reason is not known, give the page the status `'open'` and ask the owner.
+
+**Limits.** With three or more timeouts, repeats or limits, one page collects them: the value, what happens then, where it is set. For repeats say how long all attempts take together.
+
+**Silent stops.** Look for every place where the work can end and the user is not told: an error that only goes to the log, an early `return`, an answer nobody checks, a row that keeps its old state. For each: where it is in the code, what the data looks like then, where the cause can be seen. For a pull request look at the changed code and at what calls it. The short version has at most 20 pages, so this page replaces another one there, for example an idea the change does not touch.
+
+**Local start.** Only commands you have run, with what the reader should see. **Changes.** The other side of a contract counts too, also in another repository. If no test proves a change, say so.
+
+### The full version
+
+The cover, the contents, seven chapters, the answers to all questions, the index. The pages with a role stand in these chapters, and the short version takes them from there.
 
 1. **Purpose and size.** What the module does, its place in the system, what it does NOT do, a glossary, the [stack](#stack), the numbers (files, lines, tests, tables, endpoints, integrations), [the tree](#the-tree) of the code and at most 10 files to start with.
-2. **User scenarios.** Real screenshots, see [What the user sees](#what-the-user-sees): where the module comes into play and what the person sees when it fails.
+2. **User scenarios.** **The real run** (`run`), step by step. Real screenshots, see [What the user sees](#what-the-user-sees): where the module comes into play and what the person sees when it fails.
 3. **Black box.** Endpoints and when they are called, contracts and errors, events, background jobs, tables and what one row means, an "operation × table" matrix.
-4. **Internals.** A class map, the main classes and methods, the path of a request and of an event, who calls the module from outside, recurring patterns, a reference list of the remaining files.
+4. **Internals.** **The ideas** (`idea`) first. Then a class map, the main classes and methods, the path of an event, who calls the module from outside, recurring patterns, a reference list of the remaining files.
 5. **Rules and failures.**
    - What is guaranteed and where that is enforced; what is NOT guaranteed.
-   - States, and the reasons behind decisions.
+   - States, **the silent stops** (`silent`) and **the limits** (`limits`).
    - A "what happens if" table with a verdict: holds / needs hands / breaks.
    - One page per serious failure: four steps in time, why it happens, what it threatens.
    - Diagnosis from a complaint, with ready database queries.
    - Security, and where the module is heading.
 6. **Reading the code.** 5–8 main methods: real code, numbered lines, notes beside them, what is easy to break. Which tests to read first.
-7. **Practice.** Commands, breakpoints, three exercises (find, explain, change), checklists for common changes, one overall priority list, questions for the team, a final check of the five skills.
+7. **Practice.** **The local start** (`local`) with commands and breakpoints, **the changes** (`change`), three exercises (find, explain, change), one overall priority list, questions for the team, a final check of the five skills.
 
 Every chapter has:
 
@@ -169,7 +258,7 @@ A developer understands a change faster when they see it. Two ready pages show i
 The survey finds both cases: files that draw something, and endpoints whose path stands in the code of a screen. The strict check then asks for the page. Two settings of `project.json` help it:
 
 - **`frontend`**: the folder of the repository with the screens, if it is another one, like `"../web"`.
-- **`base`**: for a pull request, the branch or commit it started from, like `"origin/main"`. Then every changed look needs `beforeAfter`, and every changed endpoint that a screen uses needs `screenData`. Without `base`, one page for the most important screen is enough.
+- **`base`**: for a pull request, the branch or commit it started from, like `"origin/main"`. Always set it for a pull request. Then every changed look needs `beforeAfter`, and every changed endpoint that a screen uses needs `screenData`, and the page about [silent stops](#structure) is needed. Without `base`, one page for the most important screen is enough.
 
 **Record the screen**, do not draw it:
 
@@ -194,7 +283,7 @@ A fifth of the pages gives most of the understanding. The reader gets it in 10�
 
 - **10–20 pages**, with the cover, the contents and the answers. No chapters, no index.
 - **First page: `essentials`**, the whole module in six texts: `purpose`, `flow`, `start`, `sure` (what is guaranteed), `breaks` (the known problem), `before` (what to know before a change). Titles and icons are fixed. Somebody who reads only this page already knows the main thing.
-- **Then the best pages of the full version**, taken over with `reuse('id')`: who talks to whom, the words, the stack, the tree of the code, the main path, the one function to know, the main failure, the complaints or the priorities. Give such a page an `id` in `pages.mjs`. A page is never copied, so the two versions cannot disagree.
+- **Then the story in the order of [Structure](#structure)**, with pages of the full version taken over by `reuse('id')`: who talks to whom and the words, the real run, the ideas, the tree and the one function to know, the main failure, for a pull request the silent stops, the limits, the local start, the changes. The stack and the complaints stay in the full version if there is no room. Give such a page an `id` in `pages.mjs`. A page is never copied, so the two versions cannot disagree.
 - **Last page: three questions** about the main thing, not taken from the full version. Their answers are added by themselves.
 - **How to choose a page**: would a newcomer make a mistake or get lost in the first week without it? If not, leave it out. Rare cases, reference lists, all endpoints and all classes stay in the full version.
 - A page that needs a chapter of explanation first is the wrong page. Make a simpler one for `short.mjs`.
@@ -256,6 +345,8 @@ The full version: up to 15 files, 45–65 pages; around 40 files, 70–85 pages;
 `kt.mjs build` refuses to make the document while any of these is wrong:
 
 - **Truth**: code, names, numbers and proofs, as described in [Evidence](#evidence).
+- **Comparison**: a text that nobody has [compared with the code](#comparing-with-the-code), or that is wrong or not sure.
+- **The test**: no [test on a newcomer](#the-test-on-a-newcomer) and no reason why, or an incomplete answer nobody has followed up.
 - **Completeness**: seven chapters of at least four pages, an assessment second to last and three questions last, findings that are not only praise, a map, a sequence, steps, a matrix, numbers, five code pages, its own illustration for each chapter, every file of the scope named, enough pages, nothing left from the sample.
 - **The short one**: 10 to 20 pages, `essentials` first, a map, the main path, code, a failure and three questions, no page twice, every word explained in it.
 - **Access** (from WCAG 2.2, as far as a script can see): text has contrast 4.5 and arrows 3. Every picture, diagram and mark has words. Colour is never the only sign, and the colours of the parts differ for colour-blind people. Blocks are read in the order they are seen. A link says where it leads.
@@ -272,14 +363,14 @@ The full version: up to 15 files, 45–65 pages; around 40 files, 70–85 pages;
 - **Layout**: nothing covers or touches anything else (frames and icons keep 6 px, texts keep off texts, icons and arrows), grid, rhythm, overflow, half-empty panels, arrows through blocks, torn names, screenshots cut through text, too many tables or pages without a picture.
 - **Navigation**: links, bookmarks, contents, embedded fonts, text that can be copied.
 
-Checks of two kinds. **Truth, reading and completeness** have no exception: fix the content. **Form** has a way out with a reason, because a page can be better another way: `ownDesign` for a ready page, `style` for a title that names a topic or a sentence with many names from the code, `leaveOut` for what the reader does not need. A reason is a sentence about this page, not "it is fine".
+Checks of two kinds. **Truth, comparison, reading and completeness** have no exception: fix the content. **Form** has a way out with a reason, because a page can be better another way: `ownDesign` for a ready page, `style` for a title that names a topic or a sentence with many names from the code, `leaveOut` for what the reader does not need. A reason is a sentence about this page, not "it is fine".
 
 Fix a problem in the content. Never change the skill to make a message go away. If a check itself is wrong, tell the user.
 
 **What no script can see** is your part:
 
 - Do the words for a picture say what matters in it? A script only sees that they are there. Passing the checks does not make the document conform to WCAG.
-- Is every sentence true? A script knows that a method exists, not that it does what you wrote. Read the text beside the code once more.
+- Is every "wrong" of the [comparison](#comparing-with-the-code) really wrong, and is the corrected text true?
 - `kt.mjs look` remembers which pages it drew. `next` and `build` name the pages that changed since. They cannot know whether you looked.
 - Look at every page at full size, then at the sheets of 12: do the pages differ, is there air, does the eye find the main thing? After fixes, look at the changed pages again.
 - Read the titles in a row, then the texts aloud.

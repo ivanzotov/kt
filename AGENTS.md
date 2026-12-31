@@ -6,7 +6,7 @@ This repository is one agent skill. The root is the skill folder: whoever instal
 |---|---|
 | `SKILL.md` | The entry point. Loaded whenever the skill runs, so only what both formats need |
 | `references/` | Read only for the format that was asked for |
-| `scripts/pdf/` | The engine of the HTML document and the PDF, run from the skill folder and never copied: `kt.mjs` the command, `engine.mjs` what it does, `profile.mjs` and `complete.mjs` what only a knowledge transfer needs (see [the profile](#the-profile)), `skill.mjs` the fields of a profile, `kit.mjs` the blocks, `patterns.mjs` the ready pages, `icons.json` the icons, `colors.mjs` the palette, `typography.mjs` the scale, the fonts and the small typography, `survey.mjs` what a script finds in the code, `screen.mjs` records a screen and connects it with an answer, `logic.mjs` what can be proved about a page, `signs.mjs` which icon fits a title, `tree.mjs` the files of the module, `voice.mjs` the example and the reading, `words.json` the fixed words and titles, `facts.mjs` code, numbers and proofs, `claims.mjs` arrows, tables and evidence, `wording.json` officialese, `rules.mjs` settings and text, `audit.js` layout, `finish_pdf.py` navigation of a PDF, `reader.mjs` the HTML document with `reader.css`, `reader.js` (what it does by itself), `reader-check.js` (tries it out) and `pack.py` (fonts and pictures) |
+| `scripts/pdf/` | The engine of the HTML document and the PDF, run from the skill folder and never copied: `kt.mjs` the command, `engine.mjs` what it does, `profile.mjs` and `complete.mjs` what only a knowledge transfer needs (see [the profile](#the-profile)), `skill.mjs` the fields of a profile, `kit.mjs` the blocks, `patterns.mjs` the ready pages, `icons.json` the icons, `colors.mjs` the palette, `typography.mjs` the scale, the fonts and the small typography, `survey.mjs` what a script finds in the code, `screen.mjs` records a screen and connects it with an answer, `logic.mjs` what can be proved about a page, `signs.mjs` which icon fits a title, `tree.mjs` the files of the module, `voice.mjs` the example and the reading, `words.json` the fixed words and titles, `facts.mjs` code, numbers and proofs, `truth.mjs` the comparison of the texts with the code, `newcomer.mjs` the test on a newcomer, `claims.mjs` arrows, tables and evidence, `wording.json` officialese, `rules.mjs` settings and text, `audit.js` layout, `finish_pdf.py` navigation of a PDF, `reader.mjs` the HTML document with `reader.css`, `reader.js` (what it does by itself), `reader-check.js` (tries it out) and `pack.py` (fonts and pictures) |
 | `assets/pdf/` | What `kt.mjs new` copies into a work folder: sample pages, colours, words, pictures |
 | `assets/video/` | The Remotion template, copied into every new video |
 | `.claude-plugin/` | The plugin manifest and the marketplace entry |
@@ -28,7 +28,7 @@ This repository is one agent skill. The root is the skill folder: whoever instal
 
 Other skills build their documents with this engine: they copy the files of `scripts/pdf/` and keep them equal to the ones here.
 
-- **Only three files know that this is kt**: `kt.mjs`, `profile.mjs` and `complete.mjs`. They hold the name of the command, the sample folder, the ready pages a document must have, the check of completeness and the hints of `next`.
+- **Only three files know that this is kt**: `kt.mjs`, `profile.mjs` and `complete.mjs`. They hold the name of the command, the sample folder, the ready pages a document must have, the roles of the pages and their order, the check of completeness and the hints of `next`.
 - **Every other file of `scripts/pdf/` names no skill.** A message says `${skill.name}.mjs`, and what differs between skills is read from `skill` of `skill.mjs`. A new difference becomes a field there, with a line in the comment of `skill.mjs`.
 - **A field that kt does not set changes nothing in kt.** `sketch` is such a field: with it a page may show a screen that is not built yet, marked on the picture. kt shows only screens that exist.
 
@@ -41,7 +41,7 @@ python3 .github/scripts/check.py
 claude plugin validate .
 ```
 
-After a change in the engine or its sample, plant every mistake and build the sample:
+After a change in the engine or its sample, plant every mistake and build the sample. The mistakes can be split over four copies of the folder that run side by side, see the first lines of `test_pdf.mjs`:
 
 ```bash
 sh .github/scripts/sample.sh /tmp/kt-pdf
@@ -52,7 +52,7 @@ node scripts/pdf/kt.mjs sample /tmp/kt-pdf/pdf
 
 After a change in `.github/sample/shop`, record its two pictures again (`sh .github/scripts/screens.sh`): a record belongs to a commit, and the commit of the sample has changed.
 
-The README shows a finished document about the pull request of [kt-example](https://github.com/ivanzotov/kt-example). Its pages are in `.github/example`. `sh .github/scripts/example.sh <new folder>` makes the document and the pictures of the README again.
+The README shows a finished document about the pull request of [kt-example](https://github.com/ivanzotov/kt-example). Its pages are in `.github/example`. `sh .github/scripts/example.sh <new folder>` makes the document and the pictures of the README again. The answers of the readers are kept there too (`read.json`, `facts.json`, `newcomer.json`): a changed text has to be read and compared again, and the script says so.
 
 After a change in the video template, build its sample in a copy, never in place:
 
