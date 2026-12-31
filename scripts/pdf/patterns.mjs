@@ -23,9 +23,19 @@ export function makePatterns({blocks, words, project, take, count, problem, page
     const again = pages.filter((p) => p.pattern === name && p.title.startsWith(usual)).length
     if (usual && again) usual += `, ${again + 1}`
     if (usual && title && title !== usual && !(title in (project.style ?? {}))) problem('style', `${name}: write null instead of "${title}", the usual title is "${usual}". If yours is better, give the reason in style of project.json`)
-    page(title || usual || '', {...(name === 'meet' && {sub: words.madeUp, from: ['idea']}), ...options}, ...build(d))
+    // Nobody can look up what newcomers think, unless a source says it.
+    const guessed = name === 'myths' && !d?.source ? {from: [...new Set(['idea', ...[].concat(options?.from ?? [])])]} : name === 'analogy' && {from: ['idea'], sub: `${words.likeIs}: ${d?.like ?? ''}`}
+    page(title || usual || '', {...(name === 'meet' && {sub: words.madeUp, from: ['idea']}), ...options, ...guessed}, ...build(d))
     if (name === 'tree') pages.at(-1).id ??= 'tree'
     if (usual && !title) for (const t of pages.at(-1).texts) if (t.kind === 'title') t.fixed = true
+    if (name === 'sheet') for (const t of pages.at(-1).texts) t.fixed = true
+    // A wrong belief is quoted, not claimed.
+    // Two columns that answer each other look like no other page.
+    if (['myths', 'analogy'].includes(name)) pages.at(-1).kind = name
+    const aside = (list, what) => { const own = new Set(list.map(String)); for (const t of pages.at(-1).texts) if (own.has(t.raw)) t.aside = what }
+    if (name === 'myths') aside((Array.isArray(d.rows) ? d.rows : []).map((r) => r?.[0]), 'a wrong belief')
+    // What a comparison says about the everyday thing cannot be looked up in the code. Where it ends is a claim like any other.
+    if (name === 'analogy') aside([`${words.likeIs}: ${d.like}`, ...(Array.isArray(d.same) ? d.same : []).flatMap((x) => Array.isArray(x) ? x.slice(1, 3) : [])], 'a comparison')
     Object.assign(pages.at(-1), {pattern: name}, name === 'glossary' && {explains: [...pages.at(-1).explains, ...(d.words ?? []).map((w) => w[1])]}, name === 'meet' && {example: true, from: []})
   }
 
@@ -47,6 +57,35 @@ export function makePatterns({blocks, words, project, take, count, problem, page
         sure (what is guaranteed), breaks (the known problem), before (what to know before a change). Titles and icons are fixed. */
     essentials: ready('essentials', ['purpose', 'flow', 'start', 'sure', 'breaks', 'before'], [], (d) => [['purpose', 'compass'], ['flow', 'path'], ['start', 'folder-open'], ['sure', 'shield-check', 'good'], ['breaks', 'warning', 'bad'], ['before', 'wrench', 'warn']]
       .map(([k, icon, tone = 'none']) => [4, 3, tile({icon, tone, title: words[k] ?? k, text: d[k], ...(k === 'start' && {small: `[${words.where}](#${words.whereId ?? 'tree'})`})})])),
+
+    /** What to keep at hand, on one page. start: the two commands, limits: up to 4, or none, fails: up to 3 things to do beside limits and 4 without them; each [[icon, title, text], ...].
+        to: 'whatif' if the page of complaints is not there. Nothing new stands here: every text is one of an earlier page. */
+    sheet: ready('sheet', ['start', 'fails'], ['limits', 'to'], (d) => {
+      const flat = (x) => String(x).replace(/[`*]/g, '').replace(/\s+/g, ' ').trim().toLowerCase()
+      const said = pages.flatMap((p) => [...p.texts.map((t) => t.raw), ...(p.data ?? []).filter((x) => x.kind === 'example').map((x) => x.text)]).map(flat)
+      for (const x of [d.start, d.limits, d.fails].flatMap((list) => Array.isArray(list) ? list.flatMap((item) => Array.isArray(item) ? item.slice(1, 3) : []) : []))
+        if (x && !said.some((y) => y.includes(flat(x)))) problem('sheet', `"${String(x).slice(0, 50)}" stands on no page before. The cheat sheet repeats what the document has said, it adds nothing`)
+      // Each part leads to the page it is taken from, if that page can be found.
+      const to = (title, find) => { const id = pages.find(find)?.id; return id ? `[${title}](#${id})` : title }
+      const side = (title, icon, items, most) => panel({icon, tone: 'none', title}, rows('sheet', items, 2, most, 'none'))
+      const wide = d.limits ? 4 : 6, help = d.to === 'whatif' ? 'whatIf' : 'complaints'
+      return [[wide, 6, side(to(words.sheetStart, (p) => p.role === 'local'), 'terminal-window', d.start, 2)], ...(d.limits ? [[4, 6, side(to(words.sheetLimits, (p) => p.role === 'limits'), 'timer', d.limits, 4)]] : []),
+        [wide, 6, side(to(words.sheetFails, (p) => p.pattern === help), 'warning-circle', d.fails, d.limits ? 3 : 4)]]
+    }),
+
+    /** What newcomers believe and what is true. rows: [[what they think, what is true, where it is seen], ...], 2 to 4.
+        source: where somebody says that people think so. Without it the beliefs are a suggestion of the author, and the page says so. */
+    myths: ready('myths', ['rows'], ['source'], (d) => {
+      const own = count('myths', d.rows, 2, 4, 'rows').filter((r) => Array.isArray(r)), n = (i) => 'number-circle-' + ['one', 'two', 'three', 'four'][i], tall = d.source ? 5 : 6
+      return [[6, tall, panel({icon: 'x-circle', tone: 'warn', title: words.mythThink}, list(own.map((r, i) => [n(i), String(r[0])]), {tone: 'none', even: true}))],
+        [6, tall, panel({icon: 'check-circle', tone: 'good', title: words.mythFact}, list(own.map((r, i) => [n(i), {title: r[1], text: r[2]}]), {tone: 'none', even: true}))], ...(d.source ? [[12, 1, note('file-text', d.source)]] : [])]
+    }),
+
+    /** A comparison with something everybody knows, and where it stops being true. like: the everyday thing, without a period;
+        same and ends: [[icon, title, text], ...], 2 or 3 each. It is always a suggestion of the author, and a document has one at most. */
+    analogy: ready('analogy', ['like', 'same', 'ends'], [], (d) => [
+      [6, 6, panel({icon: 'lightbulb', tone: 'none', title: words.likeSame}, rows('analogy', d.same, 2, 3, 'none'))],
+      [6, 6, panel({icon: 'warning', tone: 'warn', title: words.likeEnds}, rows('analogy', d.ends, 2, 3, 'none'))]]),
 
     /** The made-up example, introduced before its first use. who: 2-4 {icon, title, text}, every name from example of project.json;
         story: 3-5 steps, what happens to them in this document. */

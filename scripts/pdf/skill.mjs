@@ -31,7 +31,7 @@
 //   moreWords       fixed words that depend on the project: (project) => {...}, or nothing
 //   finishPages     runs when every page is written and none is checked yet, to fill in what only the whole tells: ({pages, kit, project, work, short}) => {}
 //   prepare         runs before the pages are written: ({work, project, source, say}) => {}
-//   checkPages      runs when they are written: ({pages, project, source, work, say, plain, mode, short}) => {}
+//   checkPages      runs when they are written: ({pages, project, source, work, say, advise, plain, mode, short}) => {}. advise(text) is for what stops nothing
 //   next            one more step of "next", before the pages are looked at: async ({work, folder, me, runs}) => ({title, lines}) or nothing
 //   built           runs after a build that made the document: ({work, out, runs}) => {}
 //   cards           the questions from which the pages are drawn: ({work, project, words, source, found, cards}) => [{id, form, n}], see cards.mjs and forms.mjs

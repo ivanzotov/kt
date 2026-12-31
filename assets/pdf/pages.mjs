@@ -2,7 +2,7 @@
 // Pages are made only of the blocks this function receives. A long document may keep each chapter in its own file.
 // Ready pages (scripts/pdf/patterns.mjs) for the usual topics, blocks (scripts/pdf/kit.mjs) for everything else.
 // null as a title takes the usual title of a ready page. A person of the example appears only after meet(...) and on pages with example: true.
-export default ({assessment, bars, beforeAfter, chapter, code, complaints, cover, endpoint, example, failure, firstFiles, list, map, meet, note, notes, page, panel, questions, request, operations, screenData, sequence, stack, stat, steps, table, text, tile, tree, walkthrough}) => {
+export default ({analogy, assessment, bars, beforeAfter, chapter, code, complaints, cover, endpoint, example, failure, firstFiles, list, map, meet, myths, note, notes, page, panel, questions, quote, request, operations, screenData, sequence, sheet, stack, stat, steps, table, text, tile, tree, walkthrough}) => {
 
 cover({title: 'Order payment', art: 'art/shop.svg'})
 
@@ -10,6 +10,8 @@ chapter('Purpose of the module', {
   icon: 'compass', art: 'art/shop.svg',
   text: 'The module charges the buyer exactly once and saves the order.',
   goals: [['chat-circle-text', 'Explain the module to a colleague in two minutes'], ['map-trifold', 'Show how the parts are connected'], ['folder-open', 'Choose the right file to read first']],
+  // Something to guess before reading, and the page of this chapter that answers it.
+  ask: ['Three services work on one payment. Which of them do you expect to send requests to Stripe?', 'map'],
 })
 
 page('Only the payment service sends requests to Stripe', {id: 'map', from: ['read']},
@@ -91,15 +93,16 @@ beforeAfter('The buyer now sees which book was paid for', {id: 'look', example: 
 })
 
 questions(null, {example: true}, [
-  {icon: 'lock', question: 'A colleague wants to store card numbers in the database to make payments faster. What do you answer?', hint: 'Look at the map of the module', answer: ['Card numbers must not be stored', 'Only Stripe stores them. The shop would have to protect them itself.']},
+  {icon: 'lock', question: 'A colleague wants to store card numbers in the database to make payments faster. What do you answer?', hint: '[Only the payment service sends requests to Stripe](#map)', answer: ['Card numbers must not be stored', 'Only Stripe stores them. The shop would have to protect them itself.']},
   {icon: 'cursor-click', question: 'Anna pressed the button twice and received one order. Is it an error?', hint: 'Remember the cart lock', answer: ['It is not an error', 'The second request waited for the lock and returned the same order.']},
-  {icon: 'clock', question: 'Anna returned to her cart after 20 minutes. Is the book still reserved?', hint: 'Look at the page with the terms', answer: ['The reservation has ended', 'A book is reserved for 15 minutes. If nobody bought it, she can add it again.']},
+  {icon: 'clock', question: 'Anna returned to her cart after 20 minutes. Is the book still reserved?', hint: '[Six terms used in this document](#words)', answer: ['The reservation has ended', 'A book is reserved for 15 minutes. If nobody bought it, she can add it again.']},
 ])
 
 chapter('Payment step by step', {
   icon: 'gear-six', art: 'art/code.svg',
   text: 'This chapter follows one payment through the code and shows what happens when Stripe does not answer.',
   goals: [['path', 'Follow a payment from the click to the database'], ['warning-circle', 'Predict the result of a failure'], ['code', 'Find the line that prevents a second payment']],
+  ask: ['A book is reserved and a card is charged. Which do you expect to happen first?', 'run-2'],
 })
 
 page('The order is saved only after Stripe confirms the payment', {id: 'path', from: ['read']},
@@ -197,9 +200,25 @@ page('A cart stays locked until its order is saved', {id: 'idea-lock', role: 'id
   ])],
   [12, 1, note('test-tube', 'The test `paysOnce` sends two requests at the same moment and expects one charge.')])
 
+// A comparison with something everybody knows, and where it stops being true. It is a suggestion, and the page says so.
+analogy('A reserved book lies behind the counter with a name on it', {id: 'analogy'}, {
+  like: 'a book that the shop assistant puts behind the counter',
+  same: [['bookmark-simple', 'The counter', 'The list of reserved copies, one for each cart'], ['shopping-cart', 'The name on it', 'The number of the cart that asked for the copy']],
+  ends: [['power', 'Nobody remembers', 'After a restart the list is empty, an assistant would still know'], ['clock', 'No closing time', 'A copy returns to the stock only when `releaseOld` is called']],
+})
+// A document has one comparison at most.
+
+// What sounds right and is not. Without a source for the beliefs the page says that they are a suggestion.
+myths('A second click is not refused, it waits', {id: 'myths', from: ['read']}, {rows: [
+  ['A second click on the button is refused', 'It waits for the lock and receives the same order', '`OrderService.js`'],
+  ['No answer from Stripe means that no money was taken', 'The card may be charged although the answer is lost', '`StripeClient.js`'],
+  ['A reserved book stays reserved until it is paid', 'After 15 minutes `releaseOld` returns the copy to the stock', '`Stock.js`'],
+]})
+
 page('The book is kept before the money is taken', {id: 'idea-book', role: 'idea', from: ['read']},
   [4, 3, tile({icon: 'bookmark-simple', tone: 'b', title: 'How a book is kept', text: '`setAside` takes a copy for the cart. A second attempt keeps the same copy'})],
-  [4, 3, tile({icon: 'question', tone: 'none', title: 'Why it is so', text: 'The owner of the cart is paying at this moment, as the comment in `Stock` says'})],
+  // The team in its own words, letter by letter. The build compares them with the place.
+  [4, 3, quote({title: 'Why it is so', text: 'Keeps a book for one cart while its owner is paying.', at: 'Stock.js:5'})],
   [4, 3, tile({icon: 'warning', tone: 'none', title: 'What breaks without it', text: 'A buyer pays for a book that somebody else has just bought'})],
   [12, 3, steps([
     {icon: 'books', tone: 'b', title: 'Keep the book', text: 'No copy is left? Then the payment stops here.'},
@@ -262,6 +281,13 @@ page('Three frequent changes and what they affect', {id: 'change', role: 'change
     [['bookmark-simple', 'A longer reservation', 'b'], '`Stock.js`', 'Other buyers wait longer for the last copy', '`old books are released`'],
   ], [24, 18, 30, 28])],
   [12, 1, note('info', 'The website reads the answer by the names of its fields. Rename a field in both places at once.')])
+
+// One page to keep at hand. It only repeats what other pages say.
+sheet(null, {id: 'sheet', from: ['read']}, {
+  start: [['test-tube', 'Run all tests', '`node --test`'], ['bug', 'First breakpoint', 'Stop in `pay`, on the line with `setAside`, and run `paysOnce`']],
+  limits: [['clock', '10 seconds', 'Answer of Stripe'], ['bookmark-simple', '15 minutes', 'Reservation of a book'], ['lock', 'No limit', 'Lock of a cart']],
+  fails: [['receipt', 'I paid, but there is no order', 'Save the order manually'], ['copy', 'I was charged twice', 'Refund one of them'], ['books', 'My book is missing', 'Add the book again', 'b']],
+})
 
 assessment(null, {}, [
   {grade: 'good', title: 'A second click is safe', text: 'The lock and the check come first.', todo: 'Keep the order of the steps', from: 'run', proof: 'tests'},

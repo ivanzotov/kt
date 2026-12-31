@@ -12,7 +12,7 @@ import {fileURLToPath} from 'node:url'
 import {makeClaims} from './claims.mjs'
 import {makePatterns} from './patterns.mjs'
 import {findText, lead, linesOf, readScreen, shows, spread, valueAt, withoutGaps, writeAnswer} from './screen.mjs'
-import {failed, silentlyCut, unrecorded} from './facts.mjs'
+import {QUOTE_WORDS, failed, notQuoted, silentlyCut, unrecorded} from './facts.mjs'
 import {skill} from './skill.mjs'
 
 const COL = 118, ROW = 96, GAP = 24
@@ -78,7 +78,7 @@ export function makeKit({work, project, source, colors}) {
   const require = createRequire(path.join(work, 'package.json'))
   const {words, logos} = project, ORIGINS = {...FROM, ...skill.origins}, MARKS = {...STATES, ...skill.states}
   const pages = [], questions = [], used = {icons: new Set(), arts: [], facts: new Set(), proofs: new Set(), lines: new Set(), web: new Map(), stack: null}
-  let shelter = null, cellNow = null, pageProof = [], pending = [], texts = [], chapterNow = 0, full = null, now = '', data = []
+  let shelter = null, cellNow = null, pageProof = [], pending = [], texts = [], chapterNow = 0, full = null, now = '', data = [], asked = null
   const fixed = new Set([words, words.titles ?? {}].flatMap(Object.values).filter((x) => typeof x === 'string'))
   /** What a block shows, kept for the proofs of logic.mjs. */
   const record = (kind, x) => { data.push({kind, ...x}) }
@@ -246,13 +246,17 @@ export function makeKit({work, project, source, colors}) {
     add({kind: 'cover', title: o.title, html: `<div class="words">${o.logo ? `<img class="logo" src="../${esc(o.logo)}" alt="">` : ''}<h1>${rich(o.title)}</h1><p>${o.text ? rich(o.text) : esc(words[full ? 'coverShort' : 'coverFull'] ?? '')}</p><small>${rich(project.footer)}. ${esc(source.asOf)}${full ? `<br>${esc(words.short)}${versions.includes('full') ? `. ${esc(words.more)}` : ''}` : ''}</small></div><div class="art" aria-hidden="true">${art(o.art)}</div>`})
   }
 
-  /** goals: [[icon, text], ...], three of them. Chapters get their numbers by themselves. */
+  /** goals: [[icon, text], ...], three of them. Chapters get their numbers by themselves.
+      ask: [question, id]: something to think about before reading on, and the page of this chapter that answers it. */
   const chapter = (title, options) => {
-    const o = take(`chapter "${title}"`, options, ['icon', 'text', 'goals', 'art'])
+    const o = take(`chapter "${title}"`, options, ['icon', 'text', 'goals', 'art'], ['ask'])
     if (full) problem('short', 'the short document has no chapters, only pages')
     chapterNow++
     const goals = count('chapter', o.goals, 3, 3, 'goals')
-    add({kind: 'opener', id: 'ch' + chapterNow, title, icon: (icon(o.icon), iconNames.includes(o.icon) ? o.icon : 'question'), html: `<div class="words"><h1>${rich(title)}</h1>${p(o.text)}<h2>${esc(words.goals)}</h2>${list(goals).render()}</div><div class="art" aria-hidden="true">${art(o.art)}</div>`})
+    const [question, to] = Array.isArray(o.ask) ? o.ask : []
+    if (o.ask && !(question && /^[\w-]+$/.test(String(to)))) problem('options', `chapter "${title}": ask is [question, id of the page of this chapter that answers it]`)
+    asked = question ? {chapter: chapterNow, to: String(to)} : null
+    add({kind: 'opener', id: 'ch' + chapterNow, ...(asked && {asks: asked.to}), title, icon: (icon(o.icon), iconNames.includes(o.icon) ? o.icon : 'question'), html: `<div class="words ${question ? 'more' : ''}"><h1>${rich(title)}</h1>${p(o.text)}<h2>${esc(words.goals)}</h2>${list(goals).render()}${question ? `<h2>${esc(words.guess)}</h2><p class="guess">${rich(question)}</p>` : ''}</div><div class="art" aria-hidden="true">${art(o.art)}</div>`})
   }
 
   /** page('Title that states the thought', {from: ['run'], proof: 'tests', id, sub, explains: ['Word']}, [8, 6, block], [4, 3, block], ...) */
@@ -269,6 +273,8 @@ export function makeKit({work, project, source, colors}) {
       if (!Array.isArray(b) || b.length !== 3 || !(b[2] instanceof Block)) { problem('block', `item ${i + 1} is not [columns, rows, block]. HTML and texts must go through a block`); return false }
       return true
     })
+    // The page that answers the question of its chapter says so, and leads back to it.
+    const told = asked && o.id === asked.to && chapterNow === asked.chapter
     const html = good.map(([w, h, block]) => {
       const [ws, hs] = block.sizes
       if (w < ws[0] || w > ws[1] || h < hs[0] || h > hs[1]) {
@@ -288,7 +294,8 @@ export function makeKit({work, project, source, colors}) {
     else if (o.proof) problem('proof', `"proof" is only for pages with from: ['run']`)
     if (kinds.includes('code') !== kinds.includes('notes')) problem('notes', 'code and notes go together on one page')
     if (kinds.includes('matrix') && !kinds.includes('key')) problem('block', 'a matrix needs its key on the same page')
-    add({id: o.id, title, kinds, status, example: !!o.example, explains: [].concat(o.explains ?? []), kind: main?.kind ?? 'empty', from: origins.filter((x) => ORIGINS[x]), proof: [].concat(o.proof ?? []), ...more.record, html: `<h1>${(now = 'title', rich(title))}</h1>${o.sub || status || marks.length ? `<div class="sub">${marks.map((m) => badge(m, false)).join('')}${badge(status, false)}<span>${o.sub ? (now = 'sub', rich(o.sub)) : esc(words.states?.[status ?? (marks.length === 1 ? marks[0] : '')]?.[1] ?? '')}</span></div>` : ''}<div class="body">${html}</div>`})
+    if (kinds.filter((k) => k === 'quote').length > 1) problem('quote', 'two quotes on one page. One voice of somebody else is enough')
+    add({id: o.id, title, kinds, status, ...(told && {answers: chapterNow}), example: !!o.example, explains: [].concat(o.explains ?? []), kind: main?.kind ?? 'empty', from: origins.filter((x) => ORIGINS[x]), proof: [].concat(o.proof ?? []), ...more.record, html: `<h1>${(now = 'title', rich(title))}</h1>${o.sub || status || marks.length ? `<div class="sub">${marks.map((m) => badge(m, false)).join('')}${badge(status, false)}<span>${o.sub ? (now = 'sub', rich(o.sub)) : esc(words.states?.[status ?? (marks.length === 1 ? marks[0] : '')]?.[1] ?? '')}</span></div>` : ''}<div class="body">${html}</div>`})
     now = ''
   }
   // ---- the short version
@@ -300,6 +307,7 @@ export function makeKit({work, project, source, colors}) {
     used.arts.length = 0
     used.stack = null
     chapterNow = 0
+    asked = null
     pending = []; texts = []; data = []
   }
   /** A page of the full document, as it is. */
@@ -308,7 +316,7 @@ export function makeKit({work, project, source, colors}) {
     if (!full) problem('short', 'reuse is only for short.mjs')
     else if (!from) problem('short', `reuse('${id}'): pages.mjs has no page with this id${versions.includes('full') ? `. Ids: ${full.map((x) => x.id).filter(Boolean).join(', ') || 'none, give the page an id'}` : ', because versions of project.json has no full'}`)
     else if (from.kind === 'opener' || from.kinds?.some((k) => k === 'ask')) problem('short', `reuse('${id}'): openers and questions belong to their chapter. Write three questions for the short document`)
-    else pages.push({...from, chapter: 0, number: undefined, problems: [...from.problems], reused: true})
+    else pages.push({...from, answers: undefined, chapter: 0, number: undefined, problems: [...from.problems], reused: true})
   }
 
   /** "Confirmed by running" needs a recorded run: the command prove <name> -- <command> */
@@ -367,6 +375,18 @@ export function makeKit({work, project, source, colors}) {
   }
   /** Paragraphs inside a panel. */
   const text = (...paragraphs) => new Block('text', [[0, 0], [0, 0]], () => paragraphs.map(p).join(''))
+
+  /** Words of somebody else, letter by letter: a comment in the code, a document of the project, a saved page of the documentation.
+      at: where they stand, 'File.java:31'. from: how the source is shown, if not as the place. title: what the quote answers. Nobody rewords it, and it is no claim of the document. */
+  const quote = (options) => {
+    const o = take('quote', options, ['text', 'at'], ['from', 'title']), said = String(o.text ?? '').replace(/\s+/g, ' ').trim(), n = said.split(' ').length
+    const wrong = notQuoted(said, o.at, source)
+    if (wrong) problem('quote', `quote "${said.slice(0, 40)}": ${wrong}`)
+    if (n > QUOTE_WORDS) problem('quote', `quote "${said.slice(0, 40)}": ${n} words, at most ${QUOTE_WORDS}. Take the sentence that says it`)
+    const [open, close] = String(project.language).startsWith('ru') ? ['«', '»'] : ['“', '”']
+    return new Block('quote', [[4, 12], [2, 3]], () => (record('quote', {text: said, at: String(o.at)}),
+      `<figure class="panel quote ${said.length > 110 ? 'long' : ''}">${o.title ? `<h2>${rich(o.title)}</h2>` : ''}<blockquote>${open}${esc(said)}${close}</blockquote><figcaption>${rich(o.from ?? `\`${o.at}\``)}</figcaption></figure>`))
+  }
 
   /** One remark, 6-12 x 1. */
   const note = (name, words_, t = 'accent', status) => new Block('note', [[6, 12], [1, 1]], () => under(status, () => `<div class="note t-${tone(t)}">${icon(name, 28)}${state(status, words_, t)}<p>${rich(words_)}</p></div>`))
@@ -428,6 +448,19 @@ export function makeKit({work, project, source, colors}) {
   const head = (t) => (wires.add(t), `marker-end="url(#to-${t})"`)
   const arrowHeads = () => `<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>${[...wires].map((t) =>
     `<marker id="to-${t}" class="t-${t}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1L9 5L1 9z" fill="var(--tone)"/></marker>`).join('')}</defs></svg>`
+
+  /** Which one to take, as questions from top to bottom, 12x6: [{ask, icon, tone, title, text, small}, ...], three or four.
+      "yes" to a question leads to the choice beside it, "no" to the next question. The last one has no question: it is what is left. */
+  const fork = (items) => new Block('fork', [[12, 12], [5, 6]], () => {
+    const own = count('fork', items, 3, 4, 'choices').map((x) => take('choice', x, ['title', 'text'], ['ask', 'icon', 'tone', 'small']))
+    own.forEach((o, i) => { if (!o.ask === (i < own.length - 1)) problem('options', i < own.length - 1 ? `fork: the choice "${o.title}" has no question. Only the last one stands without` : `fork: the last choice "${o.title}" is what is left, so it has no question`) })
+    record('fork', {choices: own.map((o) => String(o.title))})
+    return `<div class="fork t-none" data-visual style="--n:${own.length}">${own.map((o, i) => {
+      const t = tone(o.tone ?? 'none'), name = sign(o.icon, o.title)
+      part(o.title, name, t, o.text)
+      return `<div class="q ${o.ask ? '' : 'rest'}">${icon(o.ask ? 'question' : 'arrow-bend-up-left', 28)}<p>${o.ask ? rich(o.ask) : esc(words.otherwise)}</p>${o.ask ? `<i>${esc(words.no)}</i>` : ''}</div><div class="go">${o.ask ? `<i>${esc(words.yes)}</i>` : ''}${icon('arrow-right', 28)}</div><div class="panel t-${t}">${chip(name, t, true)}<div><h2>${rich(o.title)}</h2>${p(o.text)}${o.small ? `<small>${rich(o.small)}</small>` : ''}</div></div>`
+    }).join('')}</div>`
+  })
 
   /** What happens one after another, 12x3: [{icon, tone, when, title, text}, ...] */
   const steps = (items) => new Block('steps', [[12, 12], [3, 3]], () => (record('steps', {steps: Array.isArray(items) ? items : []}), `<ol class="steps" data-visual>${count('steps', items, 3, 5, 'steps').map((given, i) => {
@@ -826,10 +859,13 @@ export function makeKit({work, project, source, colors}) {
   const ask = (options) => {
     const o = take('ask', options, ['icon', 'question', 'hint', 'answer'])
     if (!Array.isArray(o.answer) || o.answer.length !== 2) problem('options', 'ask: answer is [short answer, why]')
+    // A hint that is a link to a page repeats its title and says nothing new.
+    const to = String(o.hint).match(/^\[[^\]]+\]\(#([\w-]+)\)$/)?.[1]
     return new Block('ask', [[12, 12], [2, 2]], () => {
+      record('ask', {to})
       const number = `${chapterNow ? chapterNow + '.' : ''}${questions.filter((q) => q.chapter === chapterNow).length + 1}`
       questions.push({chapter: chapterNow, number, question: String(o.question), icon: o.icon, answer: o.answer ?? ['', ''], html: quiet(() => withLogos(`<b>${rich(o.answer?.[0] ?? '')}</b><span>${rich(o.answer?.[1] ?? '')}</span>`))})
-      return `<div class="panel ask t-accent">${chip(o.icon)}<strong>${number}</strong><p>${rich(o.question)}</p><div><small>${rich(o.hint)}</small><small><a href="#answers${chapterNow || ''}">${esc(words.answer)} ${number}</a></small></div></div>`
+      return `<div class="panel ask t-accent">${chip(o.icon)}<strong>${number}</strong><p>${rich(o.question)}</p><div><small>${to ? quiet(() => rich(o.hint)) : rich(o.hint)}</small><small><a href="#answers${chapterNow || ''}">${esc(words.answer)} ${number}</a></small></div></div>`
     })
   }
   /** Two chapters on a page. */
@@ -852,7 +888,7 @@ export function makeKit({work, project, source, colors}) {
     }
   }
 
-  const blocks = {cover, chapter, page, reuse, tree, tile, list, panel, text, note, table, matrix, key, stat, bars, steps, map, sequence, drawing, code, example, notes, endpoint, shot, tech, judge, ask}
+  const blocks = {cover, chapter, page, reuse, tree, tile, list, panel, text, note, quote, fork, table, matrix, key, stat, bars, steps, map, sequence, drawing, code, example, notes, endpoint, shot, tech, judge, ask}
   return {
     blocks: {...blocks, ...[makePatterns, ...(skill.patterns ? [skill.patterns] : [])].reduce((all, make) => ({...all, ...make({blocks: {...blocks, ...all}, words, project, take, count, problem, pages, claims, used, record, sign, source, look, binding, screenOf})}), {})},
     work, pages, questions, used, icon, origin, withLogos, arrowHeads, answerPages, growTrees, startShort, claims, left: () => pending,

@@ -14,19 +14,21 @@ export const ROLES = {
   change: 'frequent changes: what to edit, what else is affected, which test proves it',
 }
 
+/** A short document aims at 20 pages. A change with a long run, a screen, its silent stops and its limits needs a few more. */
+export const SHORT_MOST = 24, SHORT_AIM = 20
 /** The short document: what it needs, as ready pages or kinds of blocks, and why. */
 const SHORT = [
   [['map'], 'who talks to whom'], [['tree'], 'where the files are'], [['code'], 'the one function to know'],
-  [['failure', 'complaints', 'whatIf'], 'what breaks and what to do'], [['ask'], 'three questions'],
+  [['failure', 'complaints', 'whatIf'], 'what breaks and what to do'], [['sheet'], 'one page to keep at hand: the commands, the limits, what to do when something breaks'], [['ask'], 'three questions'],
 ]
 
 /** Topics the strict check wants to see made by a ready page, or explained in ownDesign of project.json. */
-export const EXPECTED = ['legend', 'glossary', 'stack', 'size', 'tree', 'firstFiles', 'assessment', 'questions', 'request', 'operations', 'whatIf', 'failure', 'complaints', 'walkthrough', 'priorities']
+export const EXPECTED = ['legend', 'glossary', 'stack', 'size', 'tree', 'firstFiles', 'assessment', 'questions', 'request', 'operations', 'whatIf', 'failure', 'complaints', 'walkthrough', 'priorities', 'sheet', 'myths']
 
 // ---- the story: the run, the ideas, the code, what goes wrong, the local start, the changes
 
 /** Roles that may be missing for a reason in noPage of project.json. */
-const MAY_MISS = ['silent', 'limits', 'before']
+const MAY_MISS = ['silent', 'limits', 'before', 'myths']
 
 export function checkReasons({project, say}) {
   for (const k of Object.keys(project.noPage ?? {})) if (!MAY_MISS.includes(k)) say('settings', `project.json: noPage["${k}"]: only ${MAY_MISS.join(', ')} may be left out for a reason`)
@@ -136,13 +138,37 @@ function checkOrder({pages, say}) {
   for (const [first, second] of early.length <= late.length ? early : late) say('story', `"${first.page.title}" (${ORDER[first.at]}) stands before "${second.page.title}" (${ORDER[second.at]}). Swap them: ${ORDER[second.at]} comes first, then ${ORDER[first.at]}`)
 }
 
+// ---- what helps to remember
+
+/** Does the document teach, and not only tell? Pages written by hand are measured by the same rules. */
+export function checkTeaching({pages, say, advise, short}) {
+  if (short) return
+  const byId = Object.fromEntries(pages.map((p) => [p.id, p])), name = (p) => `page ${p.number} (${String(p.title).slice(0, 40)})`
+  const likes = pages.filter((p) => p.pattern === 'analogy')
+  if (likes.length > 1) say('teaching', `${likes.length} pages compare the system with something else: ${likes.map((p) => `"${p.title}"`).join(', ')}. Keep the one that explains most, two pictures in one head get mixed up`)
+  // To try an answer before reading makes the reading stick.
+  for (const o of pages.filter((p) => p.kind === 'opener')) {
+    const own = pages.filter((p) => p.chapter === o.chapter && p !== o && p.id && !p.kinds?.includes('ask'))
+    if (!o.asks) say('teaching', `${name(o)}: the chapter asks nothing before it starts. Add ask: ['a question the reader tries first', 'the id of the page of this chapter that answers it']`)
+    else if (!own.some((p) => p.id === o.asks)) say('teaching', `${name(o)}: the page "${o.asks}" that answers the question is not in this chapter. Pages of the chapter: ${own.map((p) => p.id).join(', ') || 'none with an id'}`)
+  }
+  for (const p of pages.filter((x) => x.chapter > 0 && x.kinds?.length && x.kinds.every((k) => k === 'ask'))) {
+    const to = (p.data ?? []).filter((d) => d.kind === 'ask').map((d) => d.to)
+    const named = to.filter(Boolean)
+    if (new Set(named).size < named.length) say('teaching', `${name(p)}: two questions send the reader to the same page. Ask about another page`)
+    if (named.length < to.length) { advise?.(`${name(p)}: a question says in words where to look. Name the page instead, hint: '[its title](#its id)', then the reader gets there with one click`); continue }
+    // What is asked again later is remembered.
+    if (p.chapter > 2 && !to.some((id) => byId[id] && byId[id].chapter < p.chapter)) say('teaching', `${name(p)}: all questions are about chapter ${p.chapter} itself. Let one of them ask about a page of chapters 1 to ${p.chapter - 1}: what is asked again later is remembered`)
+  }
+}
+
 // ---- the short version
 
 export function checkShort({kit, project, source, say, template}) {
   const {pages} = kit, model = fs.readFileSync(path.join(template, 'short.mjs'), 'utf8')
-  // The contents and the answers come by themselves.
-  const total = pages.length + 2
-  if (total < 10 || total > 20) say('short', `the short document has ${total} pages, 10 to 20 are allowed. ${total > 20 ? 'Leave out what a newcomer can live without on the first day' : 'The main path or the main failure is probably missing'}`)
+  // The contents and the answers come by themselves. The cheat sheet repeats what the pages say, so it does not count.
+  const total = pages.filter((p) => p.pattern !== 'sheet').length + 2
+  if (total < 10 || total > SHORT_MOST) say('short', `the short document has ${total} pages, 10 to ${SHORT_MOST} are allowed, and 20 are enough for most. ${total > SHORT_MOST ? 'Leave out what a newcomer can live without on the first day' : 'The main path or the main failure is probably missing'}`)
   if (pages[1]?.pattern !== 'essentials') say('short', 'the page after the cover must be essentials(...): the whole module in six sentences')
   if (pages.at(-1)?.pattern !== 'questions' || pages.filter((p) => p.pattern === 'questions').length !== 1) say('short', 'the last page must be questions(...), once: three questions about the main thing')
   for (const [kinds, why] of SHORT) if (!pages.some((p) => kinds.includes(p.pattern) || kinds.includes(p.role) || (!['failure', 'meet'].includes(p.pattern) && p.kinds?.some((k) => kinds.includes(k))))) say('short', `the short document has no ${kinds.join(' or ')}: ${why}`)
@@ -187,6 +213,7 @@ export function checkComplete({kit, project, work, source, say, template, found}
     const ready = pages.some((p) => p.pattern === name), own = name in (project.ownDesign ?? {})
     // Nobody can call a module without endpoints, and without tables there is nothing to read or change.
     if (name === 'request' && !found?.endpoints.length || name === 'operations' && !found?.tables.length) continue
+    if (name === 'myths' && project.noPage?.myths) continue
     if (!ready && !own) say('ready', `no page is made with ${name}(...). Use it, or explain in ownDesign of project.json why this document needs another page or none`)
     if (ready && own) say('ready', `project.json: ownDesign["${name}"] is not needed, ${name}(...) is in use`)
   }

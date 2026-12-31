@@ -11,7 +11,7 @@ import {block, group, iconsOf, label, many, put, raw, say, setProject} from './c
 import {projectPalette} from './colors.mjs'
 import {git, repoFolder} from './facts.mjs'
 import {checkRun} from './complete.mjs'
-import {DATA, FORMS, ITEM, PAGES, TITLE, drawChapters, exampleOf, logoOf, paint, dress, rowsOf, toneOf, tables, tilesOf} from './forms.mjs'
+import {DATA, FORMS, ITEM, PAGES, QUOTE, TITLE, asking, chapterForm, checkContrast, checkQuote, contrastOf, drawChapters, whyOf, exampleOf, logoOf, paint, dress, rowsOf, sheetOf, toneOf, tables, tilesOf} from './forms.mjs'
 import {skill} from './skill.mjs'
 import {TEST} from './survey.mjs'
 import {noPlace} from './truth.mjs'
@@ -149,7 +149,9 @@ const astray = (at, source) => /^lab\//.test(at) ? `is "${at}". Places are named
 const placed = (rows, source, name = 'rows', key = 'where') => (rows ?? []).map((r, i) => astray(r[key], source) && `${name}[${i + 1}].${key} ${astray(r[key], source)}`)
 /** What nobody can try out in the lab, such as another product, needs a page that says it. */
 const written = (rows) => rows.map((r, i) => !/^(sources\/|https:\/\/)/.test(r.where) && `rows[${i + 1}].where is "${r.where}". A script of the lab says nothing about this choice. Keep a page about it with kt.mjs source and name its line, or give its https address`)
-const like = (name, {fields, ...more}) => ({...FORMS[name], ...more, page: name, fields: fields ? (typeof FORMS[name].fields === 'function' ? (own) => ({...FORMS[name].fields(own), ...fields}) : {...FORMS[name].fields, ...fields}) : FORMS[name].fields})
+/** A card of forms.mjs with other words. A field that is given as undefined is left out. */
+const merged = (a, b) => Object.fromEntries(Object.entries({...a, ...b}).filter(([, f]) => f))
+const like = (name, {fields, ...more}) => ({...FORMS[name], ...more, page: name, fields: fields ? (typeof FORMS[name].fields === 'function' ? (own) => merged(FORMS[name].fields(own), fields) : merged(FORMS[name].fields, fields)) : FORMS[name].fields})
 
 export const LEARN = {
   start: {stop: true, page: 'start',
@@ -177,15 +179,21 @@ export const LEARN = {
     example: {in: {title: 'The command', lang: 'text', text: 'SET cart:77 "The Long Road" EX 2'}, out: {title: 'The answer', lang: 'text', text: 'OK'}, does: [{title: 'Store', text: '`SET` writes the value under the key.'}, {title: 'Set the clock', text: '`EX` starts a time of two seconds.'}], user: 'The script goes on at once, nothing waits for the two seconds.'}}),
   ideas: {...FORMS.ideas, page: 'ideas', ask: ({project}) => `Three to five ideas without which ${project.subject.name} stays a list of commands. The ones that make a newcomer say "now I see why". Not features: how it thinks.`, fields: {ideas: many(3, 5, TITLE('The idea itself, not its topic'))}, example: {ideas: ['A key can remove itself', 'One command after another, never two at once', 'Memory is the truth, the disk is a copy']}},
   insight: {ask: ({good, n}) => [`Idea ${n}: "${good.ideas.ideas[n - 1]}". Show it on something real: data from a record, a file of the lab, an example.`, CITED],
-    fields: {show: DATA('What makes the idea visible'), points: many(2, 2, ITEM(52), 'What to notice in it'), how: say(100, 'how it works'), why: say(100, 'why it is made this way'), without: say(100, 'what goes wrong for a developer who does not know it'), where: raw(PLACE)},
+    fields: {show: DATA('What makes the idea visible'), points: many(2, 2, ITEM(46), 'What to notice in it'), how: say(100, 'how it works'), why: say(100, 'why it is made this way, in your words. May stay empty if quote says it', {optional: true}), without: say(100, 'what goes wrong for a developer who does not know it'), where: raw(PLACE),
+      quote: QUOTE('the words of the documentation that stand at where')},
     example: {show: {title: 'Time that is left', lang: 'text', text: 'TTL cart:77\n2\nTTL cart:77\n-2'}, points: [{title: 'The clock runs', text: '`TTL` says how many seconds are left.'}, {title: 'The key is gone', text: 'The answer `-2` means that there is no such key.'}], how: 'The time is kept beside the key and checked when somebody reads it.', why: 'Nobody has to remember to clean up.', without: 'Old carts stay until the memory is full.', where: 'sources/redis-io-docs-latest-commands-expire.md:14'},
-    check: (c, {source}) => [noPlace(c.where, source) && `where ${noPlace(c.where, source)}`]},
+    check: (c, {source}) => [noPlace(c.where, source) && `where ${noPlace(c.where, source)}`, ...checkQuote(c, c.where, source, 'where')]},
+  myths: {ask: ({project}) => [`What newcomers get wrong about ${project.subject.name}: beliefs that sound right and are not. The ones its documentation warns about, and the one you had yourself before the lab.`, 'Write the belief as the newcomer would say it. ' + CITED],
+    fields: {title: TITLE('The wrong belief that costs most, put right'), rows: many(2, 4, group({think: label(64, 'what a newcomer believes'), fact: label(60, 'what is true'), where: raw(PLACE)}), 'Two to four wrong beliefs, each with what is true'),
+      source: raw('only if the documentation says that people believe this: the place, like sources/redis-io-docs-faq.md:12', {optional: true})},
+    example: {title: 'A key with a time is not a key in a queue', rows: [{think: 'Redis keeps everything on the disk', fact: 'It answers from memory, the disk only has a copy', where: 'sources/redis-io-docs-latest-persistence.md:9'}], source: ''},
+    check: (c, {source}) => [...placed(c.rows, source), c.source && astray(c.source, source) && `source ${astray(c.source, source)}`]},
   map: like('map', {ask: ({project}) => ['Who talks to whom when it is used. Its main parts stand in the middle by themselves: ' + Object.keys(project.parts).join(', ') + '.', 'An arrow goes from the one who starts to the one who is asked. Every name needs an arrow.'],
     example: {title: 'Only commands reach the keys', left: [{name: 'Shop', what: 'saves the cart'}], right: [{name: 'Disk', what: 'keeps a copy'}], arrows: [{from: 'Shop', to: 'Commands', text: 'save this cart', answer: false}, {from: 'Commands', to: 'Keys', text: 'write the value', answer: false}, {from: 'Expiry', to: 'Keys', text: 'remove old ones', answer: false}, {from: 'Keys', to: 'Disk', text: 'copy from time to time', answer: false}], note: 'The shop never reads the disk itself.'}}),
   words: like('words', {ask: 'The words without which nobody can read its documentation. First the ones a newcomer mixes up with something else.', example: {words: [{word: 'Key', meaning: 'The name under which a value is kept, for example `cart:77`.', instead: []}]}}),
   choice: {ask: ({project}) => [`When to take ${project.subject.name} and when something else: its real alternatives, one of them "nothing of this kind". Honest, its own weak sides too.`, CITED],
-    fields: {title: TITLE('For whom it is the right choice'), rows: many(3, 4, group({name: label(26, 'the choice, this technology first'), when: label(80, 'when it is the right one'), price: label(80, 'what it costs: work, money, limits'), where: raw(PLACE)}))},
-    example: {title: 'It fits data that may be lost and must be fast', rows: [{name: 'Redis', when: 'The data is read often and may be lost', price: 'Everything has to fit into memory', where: 'sources/redis-io-docs-latest-get-started.md:20'}]}, check: (c, {source}) => [...placed(c.rows, source), ...written(c.rows)]},
+    fields: {title: TITLE('For whom it is the right choice'), rows: many(3, 4, group({name: label(26, 'the choice, this technology first'), ask: label(64, 'a question to which "yes" means: take this one. The last choice has none, it is what is left', {optional: true}), when: label(80, 'when it is the right one'), price: label(80, 'what it costs: work, money, limits'), where: raw(PLACE)}), 'With a question for every choice but the last, the page shows them as a way from question to question')},
+    example: {title: 'It fits data that may be lost and must be fast', rows: [{name: 'Redis', ask: 'May the data be lost after a restart?', when: 'The data is read often and may be lost', price: 'Everything has to fit into memory', where: 'sources/redis-io-docs-latest-get-started.md:20'}]}, check: (c, {source}) => [...placed(c.rows, source), ...written(c.rows), asked(c.rows) > 0 && !forked(c.rows) && `rows: ${asked(c.rows)} of ${c.rows.length} have a question. Give one to every choice but the last, or to none`]},
   pieces: {ask: ({project}) => [`The building blocks of ${project.subject.name} that a developer creates or meets every day. Four or six of them.`, CITED],
     fields: {title: TITLE('How the pieces belong together'), rows: many(4, 6, group({name: label(30, 'its name, in `code type` if it is written like that'), means: label(78, 'what it is, in plain words'), here: label(42, 'what it is in our example')}))},
     example: {title: 'Every value has a key, some have a clock', rows: [{name: 'Key', means: 'The name under which a value is found', here: '`cart:77`, the cart of one buyer'}]}, check: (c) => evenly(c.rows, [4, 6])},
@@ -208,6 +216,12 @@ export const LEARN = {
   local: like('local', {ask: ({work}) => ['How the reader tries it alone, from an empty folder. Only commands you have run in the lab. Record each one:', `  kt.mjs prove <name> --work ${work} --expect '<words of the good result>' -- <command>`, 'The first starts it, the second shows the main example.'],
     fields: {replaced: say(125, 'what is different in a real system: passwords, disks, several servers'), first: say(125, 'what to change to see an effect, and what a second run does with the data of the first')},
     example: {title: 'Two commands show a cart that disappears', commands: [{title: 'Start', command: 'docker compose up -d --wait', record: 'start'}, {title: 'The main example', command: 'sh cart.sh', record: 'run'}], see: 'The script prints the cart, waits and prints an empty answer.', replaced: 'It has no password and keeps nothing on the disk.', first: 'Change the time in `cart.sh` from 2 to 20. Every run deletes the old cart first.'}}),
+  analogy: like('analogy', {ask: ({project}) => [`Is there an everyday thing that works like ${project.subject.name}? A comparison helps only if most people know the thing and if you can say where it stops being true.`, 'A forced comparison is worse than none: then say so in "none". The page says that it is your suggestion.'],
+    example: {none: '', title: 'A key with a time is a ticket of a cloakroom', like: 'a cloakroom with numbered tickets', same: [{title: 'The ticket', text: 'The key under which a value is kept.'}, {title: 'The coat', text: 'The value, which nobody looks into.'}], ends: [{title: 'The clock', text: 'A key with a time removes itself, a coat waits for its owner.'}, {title: 'The fire', text: 'After a restart without a disk all coats are gone.'}]}}),
+  contrast: like('contrast', {ask: ({project}) => [`One mistake nearly everybody makes with ${project.subject.name} at first, beside the way your lab does it. Two pieces side by side: how not to do it, and the real lines of the lab.`, CITED],
+    fields: {none: undefined, where: raw(PLACE)},
+    example: {title: 'A time belongs to the command that writes the key', wrong: 'SET cart:77 "The Long Road"\nEXPIRE cart:77 600', right: {file: 'cart.sh', lines: '4'}, breaks: 'If the program stops between the two commands, the cart stays for ever.', works: '`SET` with `EX` writes the value and its time in one step.', rule: 'Give a key its time in the command that writes it.', where: 'sources/redis-io-docs-latest-commands-set.md:21'},
+    check: (c, {source}) => [...['title', 'wrong', 'right', 'breaks', 'works', 'rule'].filter((k) => !c[k]).map((k) => `${k} is empty`), c.right && checkContrast(c, source), astray(c.where, source) && `where ${astray(c.where, source)}`]}),
   change: like('change', {ask: 'The tasks a developer will get first when the team uses it. For each: what to do, what else to think of, how to check that it worked.',
     fields: {title: TITLE('What is easy and what needs care'), rows: many(3, 5, group({what: label(50, 'the task'), edit: label(70, 'what to do: the command, the page or the file'), also: label(70, 'what else to think of'), test: label(60, 'how to see that it worked')}))},
     example: {title: 'A new key is easy, a new version is not', rows: [{what: 'Keep a cart for longer', edit: 'A larger number after `EX`', also: 'More carts at once need more memory', test: '`TTL` shows the new time'}]}}),
@@ -218,9 +232,8 @@ export const LEARN = {
   about: like('about', {ask: 'Everything in six sentences. A reader who reads only this page must know whether they need it.',
     fields: {purpose: say(100, 'why it exists: who has what from it'), flow: say(100, 'how it works, in one sentence from the start to the end'), start: say(78, 'the command that shows it, in `code type`'), sure: say(100, 'what one can rely on, with its condition'), breaks: say(100, 'what goes wrong most often'), before: say(100, 'what to decide or to know before it is used')},
     example: {purpose: 'Redis keeps small pieces of data where a program finds them at once.', flow: 'A program writes a value under a key, reads it back, and the key removes itself.', start: 'Run `sh cart.sh` in the lab.', sure: 'One command is finished before the next one starts.', breaks: 'Without a limit it takes all the memory of the server.', before: 'Decide which data may be lost after a restart.'}}),
-  ask: {...FORMS.ask, page: 'ask', ask: ({n, words}) => [`Three questions for chapter ${n}, "${words.chapters[n - 1]}".`, 'They test whether the reader can use what they have read: a situation and a decision, nothing to learn by heart. The document must hold the answer.'],
-    example: {questions: [{question: 'A cart is gone after ten minutes. Is that an error?', hint: 'Look at the idea of the clock', answer: 'No', why: 'The key was written with a time and removed itself.'}]}},
-  chapter: {...FORMS.chapter, page: 'chapter', example: {text: 'It keeps data where a program finds it at once.', goals: ['Say when it is the right choice', 'Name its main parts', 'Explain it in two minutes']}},
+  ask: {...asking(() => CHAPTERS), page: 'ask', example: {questions: [{question: 'A cart is gone after ten minutes. Is that an error?', from: 'idea-1', hint: '', answer: 'No', why: 'The key was written with a time and removed itself.'}]}},
+  chapter: {...chapterForm(() => CHAPTERS, {text: 'It keeps data where a program finds it at once.', goals: ['Say when it is the right choice', 'Name its main parts', 'Explain it in two minutes'], ask: 'A cart is written with a time of two seconds. What do you expect to read after three?', answer: 'idea-1'}), page: 'chapter'},
 }
 for (const [name, form] of Object.entries(LEARN)) form.page ??= name
 const siteOf = (url) => { try { return new URL(url).hostname.split('.').slice(-2).join('.') } catch { return '' } }
@@ -235,16 +248,22 @@ export function planLearn({source, cards}) {
   for (let i = 1; i <= count(cards.run?.steps); i++) add(`step-${i}`, 'step', i)
   add('ideas')
   for (let i = 1; i <= count(cards.ideas?.ideas); i++) add(`idea-${i}`, 'insight', i)
-  for (const id of ['map', 'words', 'choice', 'pieces', 'settings', 'failure', 'whatif', 'limits', 'safety', 'complaints']) add(id)
+  add('myths')
+  for (const id of ['map', 'words', 'analogy', 'choice', 'pieces', 'settings', 'failure', 'whatif', 'limits', 'safety', 'complaints']) add(id)
   add('code-1', 'code', 1); add('code-2', 'code', 2)
   if (source.files.some((f) => f.startsWith('project/'))) add('uses')
-  for (const id of ['local', 'change', 'next', 'about']) add(id)
+  for (const id of ['local', 'change', 'contrast', 'next', 'about']) add(id)
   for (let i = 1; i <= 7; i++) { add(`chapter-${i}`, 'chapter', i); add(`questions-${i}`, 'ask', i) }
   return list
 }
 
 // ---- the pages
 
+/** A limit and what happens beyond it, as one text. */
+const limitText = (r) => [r.what, r.then].map((x) => x.replace(/^\p{Ll}/u, (l) => l.toUpperCase())).join('. ')
+/** A choice as questions: every row but the last has one. */
+const asked = (rows) => rows.filter((r) => r.ask).length
+const forked = (rows) => rows.slice(0, -1).every((r) => r.ask) && !rows.at(-1).ask
 const NUMBER = (i) => ['one', 'two', 'three', 'four', 'five', 'six'].map((x) => `number-circle-${x}`)[i]
 const row = (id, title, heads, rows, widths, options, {project, words}) => tables(id, title, words[heads], rows, widths, {from: ['read'], ...options}, project)
 const OWN = {
@@ -252,8 +271,11 @@ const OWN = {
     [6, 3, block('panel', {icon: 'eye', tone: 'none', title: words.shows}, block('list', c.points.map((x, i) => [iconsOf(c.points.map((y) => y.title), project)[i], {title: x.title, text: x.text}, toneOf(x.title, project)]), {tone: 'none', even: true}))],
     // Short data leaves a row under itself.
     ...(rowsOf(c.show) < 3 ? [[6, 1, block('note', 'file-text', cite(c.where, source))]] : []),
-    ...tilesOf([{title: words.flow, text: c.how, icon: 'path'}, {title: words.whySo, text: c.why, icon: 'question', small: rowsOf(c.show) < 3 ? undefined : cite(c.where, source)}, {title: words.withoutIt, text: c.without, icon: 'warning', tone: 'warn'}], project)),
-  choice: (c, {words, project, source}) => put('page', c.title, {id: 'choice', from: ['read']}, ...c.rows.map((r, i) => {
+    ...whyOf(tilesOf([{title: words.flow, text: c.how, icon: 'path'}, {title: words.whySo, text: c.why ?? '', icon: 'question', small: rowsOf(c.show) < 3 ? undefined : cite(c.where, source)}, {title: words.withoutIt, text: c.without, icon: 'warning', tone: 'warn'}], project), c, words, c.where, cite(c.where, source))),
+  myths: (c, {source}) => put('myths', c.title, {id: 'myths', from: ['read']}, {rows: c.rows.map((r) => [r.think, r.fact, cite(r.where, source)]), source: c.source ? cite(c.source, source) : undefined}),
+  contrast: (c, all) => contrastOf(c, all, cite(c.where, all.source)),
+  choice: (c, {words, project, source}) => forked(c.rows) ? put('page', c.title, {id: 'choice', from: ['read']}, [12, 6, block('fork', c.rows.map((r, i) => ({ask: r.ask, icon: iconsOf(c.rows.map((x) => x.name), project)[i], tone: toneOf(r.name, project, i ? 'none' : 'accent'), title: r.name, text: r.price, small: cite(r.where, source)})))])
+    : put('page', c.title, {id: 'choice', from: ['read']}, ...c.rows.map((r, i) => {
     const wide = c.rows.length === 4, [, when, price, from] = words.choiceHeads
     return [wide ? 6 : 4, wide ? 3 : 6, block('panel', {icon: iconsOf(c.rows.map((x) => x.name), project)[i], tone: toneOf(r.name, project, i ? 'none' : 'accent'), title: r.name}, block('list', [
       ['check-circle', {title: when, text: r.when}], ['scales', {title: price, text: wide ? `${r.price}. ${cite(r.where, source)}` : r.price}], ...(wide ? [] : [['file-text', {title: from, text: cite(r.where, source)}]])], {tone: 'none', even: true}))]
@@ -261,7 +283,7 @@ const OWN = {
   pieces: (c, {project}) => put('page', c.title, {id: 'pieces', from: ['read']}, ...tilesOf(c.rows.map((r) => ({w: c.rows.length === 4 ? 6 : 4, title: r.name, text: r.means, small: r.here})), project)),
   settings: (c, all) => row('settings', c.title, 'settingHeads', c.rows.map((r) => [r.name, r.does, r.wrong, cite(r.where, all.source)]), [28, 26, 26, 20], {}, all),
   limits: (c, all) => c.rows?.length ? put('page', c.title, {id: 'limits', role: 'limits', from: ['read']}, ...c.rows.map((r, i) => {
-    const icon = iconsOf(c.rows.map((x) => x.what), {language: all.project.language}, {taken: Object.values(all.project.parts ?? {}).map((x) => x.icon)})[i], text = [r.what, r.then].map((x) => x.replace(/^\p{Ll}/u, (l) => l.toUpperCase())).join('. '), small = cite(r.where, all.source)
+    const icon = iconsOf(c.rows.map((x) => x.what), {language: all.project.language}, {taken: Object.values(all.project.parts ?? {}).map((x) => x.icon)})[i], text = limitText(r), small = cite(r.where, all.source)
     return c.rows.length === 3 ? [12, 2, block('tile', {icon, tone: 'none', wide: true, title: r.value, text, small})] : [c.rows.length === 4 ? 6 : 4, 3, block('tile', {icon, tone: 'none', title: r.value, text, small})]
   })) : [],
   // The number of a danger is the number of its answer beside it.
@@ -272,8 +294,8 @@ const OWN = {
   next: (c, {words}) => put('page', c.title, {id: 'next', from: ['read']}, [12, 3, block('steps', c.rows.map((r, i) => ({icon: NUMBER(i), tone: 'none', title: `[${r.name}](${r.url})`, text: r.why})))],
     ...[['pencil-simple', words.nextTask, c.task], ['question', words.nextStuck, c.stuck]].map(([icon, title, text]) => [6, 3, block('tile', {icon, tone: 'none', title, text})])),
 }
-const CHAPTERS = [['words', 'map', 'choice'], ['step'], ['insight'], ['pieces', 'settings'], ['failure', 'whatif', 'limits', 'safety', 'complaints'], ['code', 'uses'], ['local', 'change', 'next']]
-export const drawLearn = (all) => drawChapters({...all, pages: {...PAGES, ...OWN}, chapters: CHAPTERS, first: 'about'})
+const CHAPTERS = [['words', 'map', 'analogy', 'choice'], ['step'], ['insight', 'myths'], ['pieces', 'settings'], ['failure', 'whatif', 'limits', 'safety', 'complaints'], ['code', 'uses'], ['local', 'change', 'contrast', 'next', 'sheet']]
+export const drawLearn = (all) => drawChapters({...all, pages: {...PAGES, ...OWN}, chapters: CHAPTERS, first: 'about', more: (x) => ({sheet: sheetOf(x)})})
 
 /** What project.json gets from the cards. */
 export function settleLearn({work, good, source}) {
@@ -308,7 +330,7 @@ export function checkLearn({kit, project, source, say}) {
     const own = pages.filter((p) => p.chapter === o.chapter && p !== o)
     if ((own.at(-1)?.kinds ?? []).filter((k) => k === 'ask').length !== 3) say('chapters', `chapter ${o.chapter} must end with a page of three questions`)
   }
-  for (const [name, why] of [['essentials', 'everything in six sentences'], ['glossary', 'the words of its documentation'], ['failure', 'the failure that hits most newcomers, step by step'], ['whatIf', 'what it survives by itself and what needs a person'], ['complaints', 'error messages and what to do']]) if (!ready(name)) say('ready', `no page is made with ${name}(...): ${why}`)
+  for (const [name, why] of [['essentials', 'everything in six sentences'], ['glossary', 'the words of its documentation'], ['failure', 'the failure that hits most newcomers, step by step'], ['whatIf', 'what it survives by itself and what needs a person'], ['complaints', 'error messages and what to do'], ['myths', 'what newcomers get wrong about it, and what is true'], ['sheet', 'one page to keep at hand: the commands, the limits, what to do when something breaks']]) if (!ready(name)) say('ready', `no page is made with ${name}(...): ${why}`)
   if (!has('map')) say('chapters', 'there is no map(...): who talks to whom')
   checkRun({pages, project, source, say})
   if (roles('run') < 2) say('story', 'no real run: at least two pages with role: \'run\' that show the data of each step')

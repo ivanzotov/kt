@@ -15,6 +15,7 @@ Read this only when the user asks to make the skill itself better, or says that 
 | A text sounds wrong | The phrase into `voice` of `wording.json`, a pair of bad and good into [voice.md](voice.md). If a ready page always needs the same words, fix them in `words.json` |
 | A page is illogical | A rule in `logic.mjs`, if it can be proved from the page and the code. The message says why |
 | A mistake got through that a script could have seen | A check in `rules.mjs`, `facts.mjs`, `claims.mjs` or `audit.js`, or in `complete.mjs` if something was missing in the document; a phrase in `wording.json`, and a planted mistake in `.github/scripts/test_pdf.mjs` |
+| Readers forget what a document said, or guess wrong where it was clear | A means of teaching, see "What helps to remember" in [document.md](document.md#structure): its card in `forms.mjs` and `learn.mjs`, its rule in `checkTeaching` of `complete.mjs`. Every means has one job that fits in a sentence, and no block is added for variety alone |
 | A newcomer could not answer a question in two documents about different systems | A page or a role in [Structure](document.md#structure), and its check in `complete.mjs`. One document is not enough: then only that document lacks something |
 | Readers of facts keep finding the same kind of mistake | One line in the task of the reader in `truth.mjs`, or a check, if a script can see it |
 | A mistake got through that only a person can see | One line under "What no script can see" in [document.md](document.md#check) |

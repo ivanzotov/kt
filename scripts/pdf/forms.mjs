@@ -6,16 +6,17 @@ import path from 'node:path'
 import {CHAPTER_SCENES, draw} from './art.mjs'
 import {block, each, group, iconsOf, label, many, pick, put, raw, say, seenLength, setProject, yes} from './cards.mjs'
 import {libraries} from './claims.mjs'
-import {git, repoFolder} from './facts.mjs'
+import {QUOTE_WORDS, git, notQuoted, repoFolder} from './facts.mjs'
 import {boxAt, route} from './kit.mjs'
 import {crossings} from './logic.mjs'
 import {brokenRows} from './patterns.mjs'
 import {skill} from './skill.mjs'
+import {SHORT_AIM} from './complete.mjs'
 import {TEST} from './survey.mjs'
 import {noPlace} from './truth.mjs'
 
 /** The blocks that the drawn pages use. */
-export const BLOCKS = ['assessment', 'bars', 'beforeAfter', 'chapter', 'code', 'complaints', 'cover', 'endpoint', 'essentials', 'example', 'failure', 'firstFiles', 'glossary', 'legend', 'list', 'map', 'note', 'notes', 'operations', 'page', 'panel', 'priorities', 'questions', 'request', 'reuse', 'screenData', 'sequence', 'shot', 'size', 'stack', 'stat', 'steps', 'table', 'text', 'tile', 'tree', 'walkthrough', 'whatIf']
+export const BLOCKS = ['assessment', 'bars', 'beforeAfter', 'chapter', 'code', 'complaints', 'cover', 'analogy', 'endpoint', 'essentials', 'example', 'failure', 'firstFiles', 'fork', 'glossary', 'legend', 'list', 'map', 'myths', 'note', 'notes', 'operations', 'page', 'panel', 'priorities', 'questions', 'quote', 'request', 'reuse', 'screenData', 'sequence', 'sheet', 'shot', 'size', 'stack', 'stat', 'steps', 'table', 'text', 'tile', 'tree', 'walkthrough', 'whatIf']
 
 /** Fixed words of the drawn pages. They stand beside the words of the engine, so nobody has to read or compare them again. */
 export const WORDS = {
@@ -41,6 +42,12 @@ export const WORDS = {
 
 export const TITLE = (what) => label(56, `The main thought of the page as a sentence, like "The order is saved only after the payment". ${what}`, {least: 14})
 export const STATUS = group({is: pick(['problem', 'open', 'intended', 'solved'], 'problem: it is so today and should be repaired. open: nobody has said whether it is meant. intended: a comment or a document says so. solved: it was so before'), at: raw('for intended: where it is said, like "docs/decisions.md:12" or "File.java:31"', {optional: true})}, 'Is it a mistake or a decision?')
+/** Words of somebody else, copied letter by letter. */
+export const QUOTE = (what) => raw(`${what}, copied letter by letter, at most ${QUOTE_WORDS} words. Only if they say why`, {optional: true, lines: 4, wide: 240})
+/** A card with a reason in its own words (why) or in the words of a source (quote, at the place `at`). */
+export const checkQuote = (c, at, source, name) => [!c.why && !c.quote && 'why is empty. Give the reason in your words, or the words of the source in quote',
+  c.quote && !at && `quote needs ${name}: the place where these words stand`, c.quote && at && !noPlace(at, source) && notQuoted(c.quote, at, source) && `quote: ${notQuoted(c.quote, at, source)}`,
+  c.quote && c.quote.trim().split(/\s+/).length > QUOTE_WORDS && `quote: ${c.quote.trim().split(/\s+/).length} words, at most ${QUOTE_WORDS}. Take the sentence that says it`]
 export const statusOf = (s) => s && (s.is === 'intended' ? ['intended', s.at] : s.is)
 export const CODE = (least, most) => group({file: raw('the path of the file in the project'), lines: raw(`the lines to show, like "31-46" or "31-36, 40-44". ${least} to ${most} in all with one more for every gap, whole statements`)}, 'A piece of the real code. The skill reads the lines itself')
 const linesOf = (s) => String(s).split(',').map((x) => x.trim()).filter(Boolean)
@@ -59,10 +66,72 @@ export function checkCode(c, source, least, most, where = 'code') {
   if (n < least) return `${where}.lines: ${n} lines, at least ${least} are needed. Take the lines around them, or a second place in this file that belongs to it: "31-36, 52-58"`
   return n + long > most ? `${where}.lines: ${n} lines${long ? ` and ${long} more because long ones are broken` : ''}, at most ${most} fit. Take the lines that matter and leave out what stands between them: "31-36, 40-44"` : ''
 }
+/** How many lines a piece takes in half a page: a long line goes on in the next one. */
+const tall = (text) => text.split('\n').reduce((n, l) => n + Math.ceil(Math.max(1, l.length) / 58), 0)
+/** Both pieces of a contrast stand side by side, so they have the same height: both up to four lines, or both five to eight. */
+export function checkContrast(c, source) {
+  const wrong = checkCode(c.right, source, 1, 8, 'right')
+  if (wrong) return wrong
+  const [a, b] = [c.wrong, pieceOf(c.right, source)].map(tall)
+  if (Math.max(a, b) > 8) return `${a > b ? 'wrong' : 'right.lines'}: ${Math.max(a, b)} lines with the long ones that are broken, at most 8 fit`
+  return (a > 4) !== (b > 4) && `wrong has ${a} lines and right has ${b}. Show two pieces of about the same length: both up to four lines, or both five to eight`
+}
+/** The lines of a file as they stand there, without the space they share on the left. A gap is marked. */
+export function pieceOf(code, source) {
+  const all = source.read(code.file) ?? [], rows = linesOf(code.lines).flatMap((p, i) => { const [a, b = a] = p.split('-').map(Number); return [...(i ? ['…'] : []), ...all.slice(a - 1, b)] })
+  const cut = Math.min(...rows.filter((r) => r.trim() && r !== '…').map((r) => r.match(/^\s*/)[0].length))
+  return rows.map((r) => r === '…' ? r : r.slice(cut)).join('\n')
+}
+const LANG = {js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'javascript', ts: 'typescript', tsx: 'typescript', java: 'java', py: 'python', sql: 'sql', sh: 'bash', yml: 'yaml', yaml: 'yaml', json: 'json', xml: 'xml', html: 'html'}
+export const langOf = (file) => LANG[path.extname(file).slice(1)] ?? 'text'
 export const inside = (lines, n) => linesOf(lines).some((p) => { const [a, b = a] = p.split('-').map(Number); return n >= a && n <= b })
 export const checkNotes = (notes, lines, where = 'notes') => notes.map((x, i) => inside(lines, Number(x.line)) ? '' : `${where}[${i + 1}].line: ${x.line} is not among the lines you show (${lines})`)
 /** Does a text name something of the code? */
 const naming = (texts) => texts.some((t) => /`[^`]+`/.test(String(t)))
+
+// ---- the questions
+
+const USUAL = {about: 'essentials', words: 'glossary', whatif: 'whatIf', files: 'firstFiles', findings: 'assessment', repairs: 'priorities', stack: 'stack', tree: 'tree', complaints: 'complaints'}
+/** The pages a question can send the reader to: [{id, title, chapter}]. chapters: which cards stand in which chapter. */
+export function pagesOf({good, words}, chapters, first = true) {
+  const title = (id, n) => (id.startsWith('step-') ? good.run?.steps?.[n - 1] : id.startsWith('idea-') ? good.ideas?.ideas?.[n - 1] : good[id].title) || words.titles?.[USUAL[id]] || id
+  return Object.keys(good).flatMap((id) => {
+    const [, name, n] = id.match(/^(.+?)(?:-(\d+))?$/), at = id === 'about' ? (first ? 0 : -1) : chapters.findIndex((list) => list.includes(name) || name === 'idea' && list.includes('insight')) + 1
+    return (at > 0 || !at && id === 'about') && !good[id].none ? [{id: id.replace(/^step-/, 'run-'), title: String(title(id, Number(n))).replace(/`/g, ''), chapter: at}] : []
+  }).filter((p) => p.id !== 'sheet')
+}
+/** The first page of a chapter. Goals like "Explain it in two minutes" are true for many documents. */
+export function chapterForm(chapters, example) {
+  const own = (all) => pagesOf(all, chapters(), false).filter((p) => p.chapter === all.n), list = (pages) => pages.map((p) => `${p.id} (${p.title})`).join('; ')
+  return {mayRepeat: true, example,
+    ask: (all) => [`The first page of chapter ${all.n}, "${all.words.chapters[all.n - 1]}": its one idea, what the reader can do afterwards, and one question to think about before reading on.`,
+      'The question asks for a guess, not for knowledge: "What do you expect to happen when…?" A page of this chapter gives the answer, the more surprising the better.', `Pages of this chapter: ${list(own(all))}`],
+    fields: {text: say(120, 'the idea of the chapter'), goals: many(3, 3, label(58, 'starts with a verb: "Choose the file to read first"'), 'What the reader can do after it'),
+      ask: label(100, 'a question the reader tries to answer before reading the chapter', {least: 20}), answer: raw('the id of the page of this chapter that answers it, from the list above')},
+    check: (c, all) => [!all.open && !own(all).some((p) => p.id === c.answer) && `answer: there is no page "${c.answer}" in this chapter. Pages: ${list(own(all))}`, !/[?？]$/.test(c.ask) && 'ask: a question ends with a question mark'],
+  }
+}
+
+/** Three questions, each with the page that answers it. chapters: () => the chapters of this kind of document. */
+/** first: is the page with the summary in this document? In a document about code only the short version has it. */
+export function asking(chapters, first = () => true) {
+  const known = (own) => pagesOf(own, chapters(), first(own.n)), list = (pages) => pages.map((p) => `${p.id} (${p.title})`).join('; ') || 'none yet'
+  return {
+    ask: (own) => { const {n, words} = own, pages = known(own)
+      return [n === 0 ? 'Three questions about the main thing: why it exists, where to look, what happens in the main failure.' : `Three questions for chapter ${n}, "${words.chapters[n - 1]}".`,
+        'They test whether the reader can use what they have read: a situation and a decision, nothing to learn by heart. The page you name in "from" must hold the answer.',
+        ...(n === 0 ? [`Pages: ${list(pages)}`] : [`Pages of this chapter: ${list(pages.filter((p) => p.chapter === n))}`, ...(n > 1 ? [`Pages of earlier chapters: ${list(pages.filter((p) => p.chapter < n))}`] : []),
+          ...(n > 2 ? ['One of the three asks about a page of an earlier chapter: what is asked again later is remembered.'] : [])])] },
+    fields: {questions: many(3, 3, group({question: label(125, 'a situation and a question'), from: raw('the id of the page that holds the answer, from the lists above. Three different pages', {optional: true}), hint: label(60, 'only if no page can be named: where in the document to look', {optional: true}), answer: label(48, 'the short answer'), why: say(100, 'the explanation')}))},
+    check: (c, own) => { const pages = known(own), n = own.n
+      if (own.open) return []
+      return [...c.questions.flatMap((q, i) => [!q.from && !q.hint && `questions[${i + 1}].from is empty. Pages: ${list(pages.filter((p) => !n || p.chapter <= n))}`,
+        q.from && !pages.some((p) => p.id === q.from) && `questions[${i + 1}].from: there is no page "${q.from}". Pages: ${list(pages.filter((p) => !n || p.chapter <= n))}`,
+        q.from && n > 0 && pages.find((p) => p.id === q.from)?.chapter > n && `questions[${i + 1}].from: "${q.from}" stands in a later chapter, the reader has not seen it yet`,
+        q.from && c.questions.findIndex((x) => x.from === q.from) < i && `questions[${i + 1}].from: "${q.from}" is named twice. Ask about another page`]),
+        n > 2 && c.questions.every((q) => q.from) && !c.questions.some((q) => pages.find((p) => p.id === q.from)?.chapter < n) && `questions: all three are about chapter ${n} itself. Let one of them ask about a page of chapters 1 to ${n - 1}: ${list(pages.filter((p) => p.chapter < n))}`] },
+  }
+}
 
 // ---- pieces of pages
 
@@ -262,13 +331,15 @@ export const FORMS = {
     example: {ideas: ['The book is kept before the money is taken', 'One lock lets one request of a cart in']}},
 
   idea: {
-    ask: ({good, n}) => [`Idea ${n}: "${good.ideas.ideas[n - 1]}". How it works, why it is so, what breaks without it.`, 'The reason needs a source. If nobody has written it down, leave whyAt empty: the page then says that it is not clear whether it is meant.'],
+    ask: ({good, n}) => [`Idea ${n}: "${good.ideas.ideas[n - 1]}". How it works, why it is so, what breaks without it.`, 'The reason needs a source. If nobody has written it down, leave whyAt empty: the page then says that it is not clear whether it is meant.',
+      'If a comment or a document gives the reason in its own words, copy them into quote, letter by letter, and leave why empty: the reader hears the team itself.'],
     fields: {
       code: CODE(5, 8), notes: many(2, 2, group({line: raw('a number among the lines you show'), title: label(28, 'what the line does'), text: say(54, 'one sentence')}), 'Two notes beside the code'),
-      how: say(100, 'how it works'), why: say(100, 'why it is done this way'), whyAt: raw('where somebody says so: a comment, a document or a test, like "File.java:31" or "docs/decisions.md:12"', {optional: true}), without: say(100, 'what would go wrong without it, as something the user or the developer sees'),
+      how: say(100, 'how it works'), why: say(100, 'why it is done this way, in your words. May stay empty if quote says it', {optional: true}), whyAt: raw('where somebody says so: a comment, a document or a test, like "File.java:31" or "docs/decisions.md:12"', {optional: true}),
+      quote: QUOTE('the words that stand at whyAt'), without: say(100, 'what would go wrong without it, as something the user or the developer sees'),
     },
     example: {code: {file: 'src/Stock.js', lines: '3-10'}, notes: [{line: '4', title: 'Already kept', text: 'A copy of this cart is not counted twice.'}, {line: '7', title: 'Sold out', text: 'The payment stops here.'}], how: '`setAside` takes a copy off the shelf and writes it to the cart.', why: 'A refund costs money and trust, a kept book costs nothing.', whyAt: 'docs/decisions.md:12', without: 'Two buyers could pay for the last copy, and one gets the money back.'},
-    check: (c, {source}) => { const wrong = checkCode(c.code, source, 5, 8); return wrong ? [wrong] : [...checkNotes(c.notes, c.code.lines), c.whyAt && noPlace(c.whyAt, source) && `whyAt ${noPlace(c.whyAt, source)}`] }},
+    check: (c, {source}) => { const wrong = checkCode(c.code, source, 5, 8); return wrong ? [wrong] : [...checkNotes(c.notes, c.code.lines), c.whyAt && noPlace(c.whyAt, source) && `whyAt ${noPlace(c.whyAt, source)}`, ...checkQuote(c, c.whyAt, source, 'whyAt')] }},
 
   tree: {
     ask: 'Two to six words for every folder: what it holds. The files appear by themselves.',
@@ -338,18 +409,38 @@ export const FORMS = {
     fields: {title: TITLE('What is easy or hard to change here'), rows: many(3, 5, group({what: label(50, 'the change'), edit: label(70, 'the file and function, in `code type`'), also: label(70, 'what else is affected'), test: label(60, 'the test that proves it, or "no test yet"')}))},
     example: {title: 'Most changes stay in one file, a new field does not', rows: [{what: 'Wait longer for Stripe', edit: '`StripeClient.js`, the constant `WAIT`', also: 'The cart stays locked longer', test: '`waits for Stripe`'}]}},
 
-  ask: {
-    ask: ({n, words}) => [n === 0 ? 'Three questions about the main thing: why it exists, where to look, what happens in the main failure.' : `Three questions for chapter ${n}, "${words.chapters[n - 1]}".`, 'They test whether the reader can use what they have read: a situation and a decision, nothing to learn by heart. The document must hold the answer.'],
-    fields: {questions: many(3, 3, group({question: label(125, 'a situation and a question'), hint: label(60, 'where in the document to look'), answer: label(48, 'the short answer'), why: say(100, 'the explanation')}))},
-    example: {questions: [{question: 'A buyer has paid but has no order. Where do you look for the cause?', hint: 'Look at the page with the failure', answer: 'In the payments', why: 'A payment without an order means that the answer came too late.'}]}},
+  myths: {
+    ask: ['What a newcomer gets wrong here: beliefs that sound right and are not. Look at what surprised you in the code, at comments that warn, at tests with "not" in their name.', 'Each one needs the place that shows what is true. Write the belief as the newcomer would say it.'],
+    fields: {none: say(120, 'only if the module is too small for a wrong belief: say so', {optional: true}), title: {...TITLE('The wrong belief that costs most, put right'), optional: true},
+      rows: many(0, 4, group({think: label(64, 'what a newcomer believes'), fact: label(60, 'what is true'), where: raw('the place that shows it: File.java:31')}), 'Two to four', {optional: true}),
+      source: raw('only if somebody has written that people believe this: the place, like docs/faq.md:12', {optional: true})},
+    example: {none: '', title: 'A refund does not bring the book back', rows: [{think: 'A refund puts the book back on the shelf', fact: 'It only returns the money, the stock stays as it is', where: 'src/RefundService.js:12'}], source: ''},
+    check: (c, {source}) => [!c.none && !c.rows?.length && 'fill in rows, or say in "none" why there are none', c.rows?.length === 1 && 'rows: one is too few, two to four are needed', c.rows?.length && !c.title && 'title is empty',
+      ...(c.rows ?? []).map((r, i) => noPlace(r.where, source) && `rows[${i + 1}].where ${noPlace(r.where, source)}`), c.source && noPlace(c.source, source) && `source ${noPlace(c.source, source)}`]},
+
+  analogy: {
+    ask: ['Is there an everyday thing that works like this? A comparison helps only if most people know the thing and if you can say where it stops being true.', 'A forced comparison is worse than none: then say so in "none". The page says that it is your suggestion.'],
+    fields: {none: say(120, 'only if no comparison helps: say so', {optional: true}), title: {...TITLE('What the comparison makes clear'), optional: true}, like: label(60, 'the everyday thing, like "a cloakroom with numbered tickets"', {optional: true}),
+      same: many(0, 3, ITEM(70), 'What is alike: the thing of everyday life as the title, what it is here as the text. Two or three', {optional: true}), ends: many(0, 3, ITEM(70), 'Where the likeness ends: what this system does that the everyday thing does not. Two or three', {optional: true})},
+    example: {none: '', title: 'A kept copy is a book behind the counter', like: 'a book the shop assistant puts behind the counter', same: [{title: 'The counter', text: 'The list of kept copies, one for each cart.'}, {title: 'Your name on it', text: 'The number of the cart that asked for it.'}], ends: [{title: 'Nobody remembers', text: 'After a restart the list is empty, an assistant would still know.'}, {title: 'No closing time', text: 'A copy goes back only when `releaseOld` is called.'}]},
+    check: (c) => c.none ? [] : [...['title', 'like'].filter((k) => !c[k]).map((k) => `${k} is empty. Fill it in, or say in "none" why no comparison helps`), (c.same?.length ?? 0) < 2 && 'same: two or three things that are alike',
+      (c.ends?.length ?? 0) < 2 && 'ends: say in two or three points where the likeness ends. A comparison without its limits teaches something wrong']},
+
+  contrast: {
+    ask: ['One mistake a newcomer makes in this code, beside the way the code does it. Two pieces side by side: how not to do it, and the real lines.', 'Take a mistake that looks reasonable: the order of two calls, a check that is left out, a call around the one place that is meant for it.'],
+    fields: {none: say(120, 'only if no mistake is worth a page: say so', {optional: true}), title: {...TITLE('The rule the two pieces show'), optional: true},
+      wrong: raw('how not to do it: a few lines that you write yourself. The page says that they are made up', {optional: true, lines: 8, wide: 46}), right: {...CODE(1, 8), optional: true},
+      breaks: say(100, 'what goes wrong with the first piece, as the user or the developer sees it', {optional: true}), works: say(100, 'why the second piece does not have this problem', {optional: true}), rule: say(100, 'the rule to remember, in one sentence', {optional: true})},
+    example: {none: '', title: 'The refund goes through the one class that knows Stripe', wrong: "await http.post('/v1/refunds',\n  {charge: paymentId})", right: {file: 'src/RefundService.js', lines: '8-11'}, breaks: 'The payment stays marked as paid, and support refunds it a second time.', works: '`refund` marks the payment after Stripe has answered.', rule: 'Every request to Stripe goes through `StripeClient`.'},
+    check: (c, {source}) => c.none ? [] : [...['title', 'wrong', 'right', 'breaks', 'works', 'rule'].filter((k) => !c[k]).map((k) => `${k} is empty. Fill it in, or say in "none" why no mistake is worth a page`), c.right && checkContrast(c, source)]},
+
+  ask: {...asking(() => CHAPTERS, (n) => n === 0),
+    example: {questions: [{question: 'A buyer has paid but has no order. Where do you look for the cause?', from: 'failure', hint: '', answer: 'In the payments', why: 'A payment without an order means that the answer came too late.'}]}},
 
   // ---- only the full version
 
   // Goals like "Explain it in two minutes" are true for many documents.
-  chapter: {mayRepeat: true,
-    ask: ({n, words}) => `The first page of chapter ${n}, "${words.chapters[n - 1]}": its one idea and what the reader can do afterwards.`,
-    fields: {text: say(120, 'the idea of the chapter'), goals: many(3, 3, label(58, 'starts with a verb: "Choose the file to read first"'), 'What the reader can do after it')},
-    example: {text: 'The module charges the buyer once and saves the order.', goals: ['Explain the module in two minutes', 'Show how the parts are connected', 'Choose the right file to read first']}},
+  chapter: chapterForm(() => CHAPTERS, {text: 'The module charges the buyer once and saves the order.', goals: ['Explain the module in two minutes', 'Show how the parts are connected', 'Choose the right file to read first'], ask: 'Two requests for one cart arrive at the same moment. What do you expect?', answer: 'idea-1'}),
 
   stack: {
     ask: ({source}) => ['What it is built with: tools, libraries, and also standards and approaches, such as OAuth 2.0, a row lock or an event that may come twice. At least one standard or approach.', `Libraries the code imports, each has to be here: ${Object.keys(libraries(source)).join(', ') || 'none found'}`],
@@ -448,11 +539,12 @@ export function planCode({project, source, found, cards}) {
   add('local'); add('change'); add('about')
   if (versions.includes('short')) add('questions', 'ask', 0)
   if (versions.includes('full')) {
-    add('stack'); add('files'); add('calls'); add('outside')
+    add('myths'); add('analogy'); add('stack'); add('files'); add('calls'); add('outside')
     if (found.endpoints.length) add('request')
     add('state')
     if (found.tables.length) add('operations')
     for (let i = 2; i <= 4; i++) add(`code-${i}`, 'code', i)
+    add('contrast')
     add('complaints'); add('findings'); add('repairs')
     if (restOf(source, cards).length || cards.rest) add('rest')
     for (let i = 1; i <= 7; i++) { add(`chapter-${i}`, 'chapter', i); add(`questions-${i}`, 'ask', i) }
@@ -462,7 +554,21 @@ export function planCode({project, source, found, cards}) {
 
 // ---- from cards to pages
 
-const questionsOf = (c, project, id) => { const icons = iconsOf(c.questions.map((q) => q.question), project); return put('questions', null, {id}, c.questions.map((q, i) => ({icon: icons[i], question: q.question, hint: q.hint, answer: [q.answer, q.why]}))) }
+/** A question names the page with the answer, and the reader gets its title as a link. */
+const questionsOf = (c, all) => { const icons = iconsOf(c.questions.map((q) => q.question), all.project), pages = pagesOf(all, all.chapters)
+  return put('questions', null, {id: all.id}, c.questions.map((q, i) => ({icon: icons[i], question: q.question, hint: q.from ? `[${pages.find((p) => p.id === q.from)?.title ?? q.from}](#${q.from})` : q.hint, answer: [q.answer, q.why]}))) }
+/** How not to do it and how the code does it, side by side. small: the source of the rule, if it has one. */
+export function contrastOf(c, {words, source, project}, small) {
+  if (c.none) return []
+  const right = pieceOf(c.right, source), high = Math.max(tall(c.wrong), tall(right)) > 4 ? 3 : 2, lang = langOf(c.right.file)
+  const tiles = [{title: words.soBreaks, text: c.breaks, icon: 'warning', tone: 'warn'}, {title: words.soWorks, text: c.works, icon: 'check-circle', tone: 'good'}]
+  return put('page', c.title, {id: 'contrast', from: ['read']},
+    [6, high, block('example', {title: words.notSo, lang, text: c.wrong, tone: 'bad', given: true})], [6, high, block('example', {title: `${words.soRight}: \`${path.basename(c.right.file)}\``, lang, text: right, tone: 'good', given: true})],
+    // Short pieces leave a row for the rule, long ones give it a tile.
+    ...(high === 3 ? tilesOf([...tiles, {title: words.soRule, text: c.rule, icon: 'shield-check', small}], project) : [...tilesOf(tiles.map((x) => ({...x, w: 6})), project), [12, 1, block('note', 'shield-check', small ? `${c.rule} ${small}` : c.rule)]]))
+}
+/** Three tiles of an idea: how, why, what breaks. If a source says why in its own words, they stand in the place of the second tile. */
+export const whyOf = (tiles, c, words, at, from) => c.quote ? [tiles[0], [4, 3, block('quote', {title: words.whySo, text: c.quote, at, from})], tiles[2]] : tiles
 /** How many rows a piece of data needs. */
 export const rowsOf = (d) => d.text.split('\n').length > 4 ? 3 : 2
 const sides = (c, words) => [{title: words.wasSo, text: c.was, icon: 'clock'}, {title: words.isSo, text: c.is, icon: 'check-circle', tone: 'good'}]
@@ -491,7 +597,7 @@ export const PAGES = {
   },
   idea: (c, {words, good, n, project}) => put('page', good.ideas.ideas[n - 1], {id: `idea-${n}`, role: 'idea', from: ['read'], status: c.whyAt ? undefined : 'open'},
     [8, 3, block('code', {file: c.code.file, lines: linesOf(c.code.lines), marks: Object.fromEntries(c.notes.map((x, i) => [x.line, i + 1]))})], [4, 3, block('notes', c.notes.map((x) => [x.title, x.text]))],
-    ...tilesOf([{title: words.flow, text: c.how, icon: 'path'}, {title: words.whySo, text: c.why, icon: 'question', small: c.whyAt ? `\`${c.whyAt}\`` : undefined}, {title: words.withoutIt, text: c.without, icon: 'warning', tone: 'warn'}], project)),
+    ...whyOf(tilesOf([{title: words.flow, text: c.how, icon: 'path'}, {title: words.whySo, text: c.why ?? '', icon: 'question', small: c.whyAt ? `\`${c.whyAt}\`` : undefined}, {title: words.withoutIt, text: c.without, icon: 'warning', tone: 'warn'}], project), c, words, c.whyAt)),
   tree: (c) => put('tree', null, {id: 'tree', from: ['read']}, c),
   code: (c, {n}) => put('walkthrough', c.title, {id: `code-${n}`, from: ['read']}, {file: c.code.file, lines: linesOf(c.code.lines), called: c.called, notes: c.notes.map((x) => [Number(x.line), x.title, x.text, ...(x.status ? [statusOf(x.status)] : [])])}),
   failure: (c, {project}) => { const icons = iconsOf(c.steps.map((x) => x.title), project); return put('failure', c.title, {id: 'failure', from: c.record ? ['run'] : ['read'], proof: c.record || undefined, status: statusOf(c.status), ...(c.status.is === 'intended' && {sub: c.why})}, {steps: c.steps.map((x, i) => ({icon: icons[i], tone: x.bad ? 'bad' : 'none', title: x.title, text: x.text})), why: c.why, threat: c.threat, fix: c.fix}) },
@@ -501,8 +607,11 @@ export const PAGES = {
   local: (c, {words, project}) => put('page', c.title, {id: 'local', role: 'local', from: ['read']}, ...c.commands.map((x) => [6, 2, block('example', {title: x.title, lang: 'bash', text: x.command, proof: x.record || undefined})]),
     ...tilesOf([{title: words.youSee, text: c.see, icon: 'eye'}, {title: words.replaced, text: c.replaced, icon: 'info'}, {title: words.startBreak ?? words.start, text: c.first, icon: 'bug'}], project), [12, 1, block('note', 'folder-open', words.startsIn)]),
   change: (c, {words, project}) => tables('change', c.title, words.changeHeads, c.rows.map((r) => [r.what, r.edit, r.also, r.test]), [24, 28, 26, 22], {role: 'change', from: ['read']}, project),
-  questions: (c, {project, id}) => questionsOf(c, project, id),
-  chapter: (c, {n, words, project}) => { const icons = iconsOf(c.goals, project); return put('chapter', words.chapters[n - 1], {icon: ['compass', 'path', 'plugs-connected', 'lightbulb', 'shield-check', 'code', 'wrench'][n - 1], art: `art/chapter-${n}.svg`, text: c.text, goals: c.goals.map((g, i) => [icons[i], g])}) },
+  myths: (c) => c.rows?.length ? put('myths', c.title, {id: 'myths', from: ['read']}, {rows: c.rows.map((r) => [r.think, r.fact, `\`${r.where}\``]), source: c.source ? `\`${c.source}\`` : undefined}) : [],
+  analogy: (c, {project}) => c.none ? [] : put('analogy', c.title, {id: 'analogy'}, {like: c.like, ...Object.fromEntries(['same', 'ends'].map((k) => { const icons = iconsOf(c[k].map((x) => x.title), project); return [k, c[k].map((x, i) => [icons[i], x.title, x.text])] }))}),
+  contrast: (c, all) => contrastOf(c, all),
+  questions: (c, all) => questionsOf(c, all),
+  chapter: (c, {n, words, project}) => { const icons = iconsOf(c.goals, project); return put('chapter', words.chapters[n - 1], {icon: ['compass', 'path', 'plugs-connected', 'lightbulb', 'shield-check', 'code', 'wrench'][n - 1], art: `art/chapter-${n}.svg`, text: c.text, goals: c.goals.map((g, i) => [icons[i], g]), ask: [c.ask, c.answer]}) },
   stack: (c, {project}) => { const icons = iconsOf(c.items.map((x) => x.name), project, {spare: SPARE}); return put('stack', null, {id: 'stack', from: ['read']}, c.items.map((x, i) => ({...x, ...(!project.logos?.[x.name] && {icon: icons[i]})}))) },
   files: (c, {project}) => put('firstFiles', null, {id: 'files', from: ['read']}, {parts: Object.fromEntries(Object.keys(project.parts).map((name) => { const files = c.parts.find((p) => p.part === name)?.files ?? [], icons = iconsOf(files.map((f) => `\`${f.file}\``), project); return [name, files.map((f, i) => [icons[i], `\`${f.file}\``, f.what])] })), note: ['info', c.note]}),
   calls: (c, {project}) => { const icons = iconsOf(c.who.map((x) => x.name), project, {spare: SPARE}), id = (name) => 'c' + c.who.findIndex((x) => x.name === name)
@@ -524,9 +633,21 @@ const factName = (f) => 'lines_' + path.basename(f).replace(/\W+/g, '_')
 const sizeOf = ({words, source, good, project, found}) => put('size', null, {id: 'size', from: ['read']}, {stats: [['files', '{files}', words.statFiles, 'none'], ['code', '{lines}', words.statLines, 'none'], found.tests.length ? ['test-tube', '{testfiles}', words.statTests, 'none'] : ['stack', '{parts}', words.statParts, 'none'], ['folder-open', '{folders}', words.statFolders, 'none']],
   bars: {title: words.largest, items: largest(source).slice(0, 4).map((x, i, all) => [iconsOf(all.map((y) => `\`${path.basename(y.file)}\``), project)[i], `\`${path.basename(x.file)}\``, `{${factName(x.file)}}`, 'none', `{${factName(x.file)}}`])}, note: ['info', good.about.start]})
 
+/** One page to keep at hand, made from what the other cards say. */
+export function sheetOf({good, project}) {
+  const {local, complaints, whatif} = good, rows = good.limits?.rows ?? []
+  if (!local || !(complaints ?? whatif)) return []
+  const items = (list, most) => { const own = list.slice(0, most), icons = iconsOf(own.map((x) => x[0]), project); return own.map(([title, text], i) => [icons[i], title, text]) }
+  const limits = rows.length > 1 ? items(rows.map((r) => [r.value, r.what]), 4) : undefined
+  const fails = complaints ? complaints.rows.map((r) => [r.says, r.fix]) : whatif.hands.map((x) => [x.title, x.text])
+  // Beside the limits a column is narrow: three things to do fit only if they are short.
+  const most = !limits ? 4 : fails.slice(0, 3).every(([title, text]) => seenLength(title) <= 30 && seenLength(text) <= 48) ? 3 : 2
+  return [{id: 'sheet', page: 'sheet', src: put('sheet', null, {id: 'sheet', from: ['read']}, {start: items(local.commands.map((x) => [x.title, `\`${x.command.replace(/\s*\n\s*/g, ' ')}\``]), 2), limits, fails: items(fails, most), to: complaints ? undefined : 'whatif'})}]
+}
+
 /** Which pages stand in which chapter of the full version. */
-const CHAPTERS = [['words', 'legend', 'map', 'stack', 'size', 'tree', 'files'], ['calls', 'before', 'step', 'screen'], ['outside', 'request', 'state', 'operations'], ['idea', 'rest'], ['failure', 'whatif', 'limits', 'silent', 'complaints', 'findings'], ['code'], ['local', 'change', 'repairs']]
-const SHORT_ORDER = ['words', 'map', 'before', 'step', 'screen', 'idea', 'tree', 'code', 'failure', 'whatif', 'limits', 'silent', 'local', 'change']
+const CHAPTERS = [['words', 'legend', 'map', 'analogy', 'stack', 'size', 'tree', 'files'], ['calls', 'before', 'step', 'screen'], ['outside', 'request', 'state', 'operations'], ['idea', 'myths', 'rest'], ['failure', 'whatif', 'limits', 'silent', 'complaints', 'findings'], ['code', 'contrast'], ['local', 'change', 'repairs', 'sheet']]
+const SHORT_ORDER = ['words', 'map', 'before', 'step', 'screen', 'idea', 'tree', 'code', 'failure', 'whatif', 'limits', 'silent', 'local', 'change', 'sheet']
 
 /** What the good cards make: {name of the form: [{id, page, src, n}]}. */
 function madeOf(all, pages) {
@@ -547,23 +668,30 @@ function chaptersOf(made, chapters, start) {
   return full
 }
 /** A document of one version from another set of cards. first: the page after the cover. */
-export const drawChapters = ({pages, chapters, first, ...all}) => { const made = madeOf(all, pages); return {'pages.mjs': chaptersOf(made, chapters, [coverOf(all.project), ...(made[first] ?? [])])} }
+export const drawChapters = ({pages, chapters, first, more, ...all}) => { const made = {...madeOf({...all, chapters}, pages), ...more?.(all)}; return {'pages.mjs': chaptersOf(made, chapters, [coverOf(all.project), ...(made[first] ?? [])])} }
 
 /** {file: [{id, src}]}. While cards are missing, only the pages of the good ones stand there. */
 export function drawCode(all) {
-  const {project, good} = all, versions = project.versions ?? ['full', 'short'], made = madeOf(all, PAGES)
+  const {project, good} = all, versions = project.versions ?? ['full', 'short'], made = madeOf({...all, chapters: CHAPTERS}, PAGES)
   if (good.stack && Object.keys(project.parts).length > 1) made.legend = [{id: 'legend', page: 'legend', src: legendOf(all)}]
   if (good.about && good.stack) made.size = [{id: 'size', page: 'size', src: sizeOf(all)}]
+  made.sheet = sheetOf(all)
   const cover = coverOf(project), full = chaptersOf(made, CHAPTERS, [cover])
   const out = {'pages.mjs': full}
-  if (versions.includes('short')) out['short.mjs'] = [cover, ...(good.about ? made.about : []),
-    ...SHORT_ORDER.flatMap((n) => (made[n] ?? []).filter((x) => n !== 'code' || x.n === 1)).map((x) => versions.includes('full') ? {id: x.id, src: `reuse(${JSON.stringify(x.page)})`} : x), ...(made.questions ?? [])]
+  if (versions.includes('short')) {
+    const own = SHORT_ORDER.flatMap((n) => (made[n] ?? []).filter((x) => n !== 'code' || x.n === 1).map((x) => ({...x, name: n})))
+    // The short version keeps to its length: first the second view of the failures goes, then the ideas after the second one. The full version has them all.
+    // The cover, the summary, the questions, the contents and the answers are five more pages, the cheat sheet does not count.
+    const size = () => own.filter((x) => x.name !== 'sheet').length + 5, drop = (find) => { const i = own.findLastIndex(find); if (i < 0) return false; own.splice(i, 1); return true }
+    while (size() > SHORT_AIM && (drop((x) => x.name === 'whatif') || drop((x) => x.name === 'idea' && x.n > 2))) { /* one page less */ }
+    out['short.mjs'] = [cover, ...(good.about ? made.about : []), ...own.map((x) => versions.includes('full') ? {id: x.id, src: `reuse(${JSON.stringify(x.page)})`} : {id: x.id, src: x.src}), ...(made.questions ?? [])]
+  }
   if (!versions.includes('full')) delete out['pages.mjs']
   return out
 }
 
 /** The page of a card has the id of the card, except for a few. */
-export const cardOf = ({id = ''}) => id === 'about' || id === 'size' ? 'about' : id === 'legend' ? 'start' : id.replace(/^run-/, 'step-').replace(LONG, '$1')
+export const cardOf = ({id = ''}) => id === 'about' || id === 'size' ? 'about' : id === 'legend' ? 'start' : id === 'sheet' ? 'local' : id.replace(/^run-/, 'step-').replace(LONG, '$1')
 
 /** The font of the project, if there is a package with it. Otherwise the one of the sample, and the file says so. */
 export function dress(work, font, commit) {
@@ -618,6 +746,7 @@ export function settle({work, good, source, words}) {
     const reason = (name, why) => { if (why) (p.noPage ??= {})[name] = why; else if (p.noPage) delete p.noPage[name] }
     if (good.limits) reason('limits', good.limits.rows?.length ? '' : good.limits.none)
     if (good.silent) reason('silent', good.silent.rows?.length ? '' : good.silent.none)
+    if (good.myths) reason('myths', good.myths.rows?.length ? '' : good.myths.none)
     if (good.screen?.none) for (const k of ['screenData', 'beforeAfter']) (p.ownDesign ??= {})[k] = good.screen.none
     if (good.before) reason('before', good.before.none)
     if (good.rest && few(good.rest.files)) for (const [f, what] of Object.entries(good.rest.files)) (p.leaveOut ??= {})[f] = what

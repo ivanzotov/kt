@@ -53,11 +53,41 @@ if (!only || only === 'code') {
   await plant('a name that is not in the code', 'failure', (c) => { c.fix = 'Call `payTwice` again.' }, 'payTwice', 'failure.json')
   await plant('an idea without its page', 'ideas', (c) => { c.ideas.push('A letter may be lost, an order may not') }, 'idea-')
 
+  // A question names the page that answers it, and from the third chapter on one of three asks about an earlier chapter.
+  await plant('a question about a page that is not there', 'questions-2', (c) => { c.questions[0].from = 'nothing' }, 'there is no page "nothing"')
+  await plant('two questions about one page', 'questions-2', (c) => { c.questions[1].from = c.questions[0].from }, 'is named twice')
+  await plant('a question about a later chapter', 'questions-2', (c) => { c.questions[0].from = 'failure' }, 'stands in a later chapter')
+  await plant('no question about an earlier chapter', 'questions-5', (c) => { c.questions[2].from = 'complaints' }, 'are about chapter 5 itself')
+  // A quote stands in the code letter by letter.
+  await plant('a quote with a changed word', 'idea-1', (c) => { c.quote = 'Turns a cart into a paid order, only once.' }, 'letter by letter', 'There stands')
+  await plant('a quote without its place', 'idea-1', (c) => { c.whyAt = '' }, 'quote needs whyAt')
+  await plant('neither a reason nor a quote', 'idea-1', (c) => { c.quote = '' }, 'why is empty')
+  await plant('a quote of too many words', 'idea-1', (c) => { c.quote = 'Turns a cart into a paid order, exactly once. '.repeat(4) }, 'at most 30')
+  same('a module without a mistake worth a page has none', !pages().includes('// [contrast]'), '')
+  // What newcomers get wrong: every answer has its place.
+  await plant('a wrong belief put right without a place', 'myths', (c) => { c.rows[0].where = 'src/Nothing.js:3' }, 'myths.json', 'there is no such file')
+  await plant('one wrong belief alone', 'myths', (c) => { c.rows.length = 1 }, 'one is too few')
+  await plant('neither beliefs nor a reason', 'myths', (c) => { c.rows = [] }, 'say in "none" why there are none')
+  await plant('a module too small for wrong beliefs', 'myths', () => ({none: 'The module has one function and no state.'}), 'Step 8 of')
+  await plant('a chapter whose question is answered elsewhere', 'chapter-2', (c) => { c.answer = 'failure' }, 'there is no page "failure" in this chapter')
+  await plant('a chapter that asks nothing', 'chapter-3', (c) => { c.ask = '' }, 'chapter-3.json', 'ask')
+  await plant('a hint in words still works', 'questions-1', (c) => { delete c.questions[0].from; c.questions[0].hint = 'Look at the files to read first' }, 'Step 8 of')
+  same('the cheat sheet is made from the other cards', /sheet\(null, \{id: "sheet"/.test(pages()) && fs.readFileSync(path.join(work, 'short.mjs'), 'utf8').includes('reuse("sheet")'), pages().slice(-600))
+
   const words = read('words')
   write('words', {...words, words: [...words.words.slice(0, 5), {word: 'Stock', meaning: 'The part that keeps books for carts.', instead: []}]})
   const named = (await next(work)).text
   same('a part in the glossary keeps its icon and colour', !named.includes('Stock'), named)
   write('words', words)
+  await next(work)
+
+  // The short version stays near twenty pages: with a third idea the second view of the failures is left to the full version.
+  const ideas = read('ideas'), shortFile = path.join(work, 'short.mjs')
+  same('the short version has the page about what it survives', fs.readFileSync(shortFile, 'utf8').includes('reuse("whatif")'), '')
+  write('ideas', {ideas: [...ideas.ideas, 'A letter may be lost, an order may not']}); write('idea-3', read('idea-2'))
+  const longer = await next(work), shorter = fs.readFileSync(shortFile, 'utf8')
+  same('a longer short version leaves one page to the full one', longer.step === 8 && !shorter.includes('reuse("whatif")') && shorter.includes('reuse("idea-3")'), longer.text)
+  write('ideas', ideas); fs.rmSync(path.join(work, 'cards/idea-3.json'))
   await next(work)
 
   // The cards are a floor: a page that somebody has written stays, and so does one between the others.
@@ -117,6 +147,15 @@ if (!only || only === 'lesson') {
   await clean('the lesson', work)
 
   same('the pictures of the sample are gone', !fs.readdirSync(path.join(work, 'screens')).length, fs.readdirSync(path.join(work, 'screens')).join())
+  await plant('a lesson without wrong beliefs', 'myths', (c) => { c.rows = [] }, 'myths.json', 'Two to four wrong beliefs')
+  await plant('a wrong belief put right by no source', 'myths', (c) => { c.rows[1].where = 'sources/nothing.md:3' }, 'there is no such file')
+  await plant('a question for one choice only', 'choice', (c) => { delete c.rows[1].ask }, 'have a question')
+  await plant('a choice without questions stands in panels', 'choice', (c) => { for (const r of c.rows) delete r.ask }, 'Step 8 of')
+  await plant('a comparison without its limits', 'analogy', (c) => { c.ends = [] }, 'where the likeness ends')
+  await plant('no comparison, for a reason', 'analogy', () => ({none: 'Nothing in everyday life keeps data like this.'}), 'Step 8 of')
+  await plant('a mistake beside lines that are not there', 'contrast', (c) => { c.right.lines = '900' }, 'contrast.json', 'right.lines')
+  await plant('a mistake without what goes wrong', 'contrast', (c) => { c.breaks = '' }, 'breaks is empty')
+  await plant('a long mistake beside one right line', 'contrast', (c) => { c.wrong = Array.from({length: 6}, (_, i) => `step${i}()`).join('\n') }, 'about the same length')
   await plant('a statement without a source', 'choice', (c) => { c.rows[0].where = '' }, 'choice.json', 'where')
   await plant('a place with the folder lab', 'settings', (c) => { c.rows[0].where = 'lab/' + c.rows[0].where }, 'Places are named from the folder lab')
   await plant('a script as the source of another product', 'choice', (c) => { c.rows[1].where = 'shop.mjs:10' }, 'says nothing about this choice')

@@ -33,6 +33,7 @@ reuse('silent')
 // Start it and change it.
 reuse('commands')
 reuse('checklist')
+reuse('sheet')
 
 questions(null, {}, [
   {icon: 'arrows-down-up', question: 'Someone moves the call to Stripe above the call to the stock. What can go wrong?', hint: 'Look at the code of the method', answer: ['A buyer pays for a sold-out book', 'The card is charged before anybody checks that a copy is left.']},

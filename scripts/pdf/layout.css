@@ -48,6 +48,10 @@ svg.i { display: block; flex: none }
 /* The border takes one pixel of the padding, so what is inside stays on the lines. */
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 23px; display: flex; flex-direction: column; gap: 16px }
 .panel.tint { background: var(--soft); border-color: var(--edge) }
+.quote { margin: 0; height: 100%; gap: 12px; border-left: 4px solid var(--accent); padding-left: 20px }
+.quote blockquote { margin: 0; font-size: 20px; line-height: 28px; font-style: italic; color: var(--ink) }
+.quote.long blockquote { font-size: 17px; line-height: 24px }
+.quote figcaption { margin-top: auto; font-size: 17px; line-height: 24px; color: var(--mute) }
 .panel.tint .chip { background: var(--panel) }
 .panel > header { display: flex; align-items: center; gap: 16px }
 .tile .in { display: flex; flex-direction: column; gap: 8px }
@@ -81,6 +85,16 @@ td:first-child { color: var(--ink); font-weight: 600 }
 .key { display: flex; gap: 32px; align-items: center }
 .key span { display: flex; align-items: center; gap: 8px; font-size: 17px; line-height: 24px }
 
+.fork { height: 100%; display: grid; grid-template-columns: 5fr 96px 7fr; grid-template-rows: repeat(var(--n), 1fr); gap: 24px 0 }
+.fork .q { position: relative; display: flex; align-items: center; gap: 16px; padding: 0 24px; border-radius: var(--radius); background: var(--soft); color: var(--ink) }
+.fork .q > .i { flex: none; color: var(--mute) }
+.fork .q.rest { background: none; border: 1px dashed var(--edge) }
+.fork .q > i { position: absolute; left: 28px; bottom: -24px; height: 24px; display: flex; align-items: center; padding-left: 20px; border-left: 2px solid var(--edge); font: 500 17px/24px var(--sans); color: var(--mute) }
+.fork .go { display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--mute) }
+.fork .go i { font: 500 17px/24px var(--sans) }
+.fork .panel { flex-direction: row; align-items: center; gap: 16px; padding: 0 23px }
+.fork .panel > div { display: flex; flex-direction: column; gap: 2px; min-width: 0 }
+.fork .panel small { font-size: 17px; line-height: 24px; color: var(--mute) }
 .steps { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 24px }
 .steps li { position: relative }
 .steps .next { position: absolute; z-index: 1; right: -31px; top: 33px; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); color: var(--mute) }
@@ -137,6 +151,9 @@ td:first-child { color: var(--ink); font-weight: 600 }
 .code { background: var(--code-page); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; color: var(--code-text) }
 .code figcaption { display: flex; align-items: center; gap: 8px; height: 47px; padding: 0 16px; border-bottom: 1px solid var(--line); font-size: 17px; line-height: 24px; color: var(--mute) }
 .code figcaption span:last-child { margin-left: auto }
+.code:is(.t-good, .t-bad) { border-top: 4px solid var(--tone) }
+.code:is(.t-good, .t-bad) figcaption { height: 44px }
+.code:is(.t-good, .t-bad) figcaption > .i { color: var(--tone) }
 .code figcaption code { color: inherit }
 .code figcaption a { text-decoration: none }
 .code pre { padding: 12px 0 }
@@ -192,6 +209,9 @@ td:first-child { color: var(--ink); font-weight: 600 }
 .opener h1 { font-size: 56px; line-height: 60px }
 .opener .words, .opener .art { height: 672px }
 .opener h2 { margin-top: 24px }
+.opener .more { gap: 16px }
+.opener .more h2 { margin-top: 12px }
+.opener h2 + .guess { margin-top: -4px }
 
 .toc a { display: grid; grid-template-columns: 1fr minmax(32px, max-content); gap: 12px; font-size: 17px; line-height: 24px; padding: 4px 0; text-decoration: none }
 .toc span:last-child { text-align: right; font-variant-numeric: tabular-nums }

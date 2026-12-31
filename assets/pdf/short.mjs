@@ -35,6 +35,7 @@ reuse('limits')
 // Start it and change it.
 reuse('local')
 reuse('change')
+reuse('sheet')
 
 questions(null, {}, [
   {icon: 'cursor-click', question: 'A buyer pressed the button twice. How many times is the card charged?', hint: 'Look at the first page', answer: ['Once', 'The second request waits for the lock and returns the same order.']},

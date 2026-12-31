@@ -122,7 +122,8 @@ function borrowed(value, example) {
 export function cardsOf(work, ctx) {
   const {cards, broken} = readCards(work), good = {}, list = []
   for (const {id, form, n} of skill.cards({...ctx, work, cards})) {
-    const own = {...ctx, work, cards, good, n, id}
+    // open: a card before this one is not ready, so a page it speaks of may still come.
+    const own = {...ctx, work, cards, good, n, id, open: list.some((c) => c.state !== 'good')}
     const fields = group(typeof form.fields === 'function' ? form.fields(own) : form.fields)
     if (broken[id]) { list.push({id, form, n, fields, own, state: 'wrong', problems: [`the card is not JSON: ${broken[id]}`]}); continue }
     if (!(id in cards) || untouched(cards[id])) { list.push({id, form, n, fields, own, state: 'empty', problems: []}); if (form.stop) break; continue }
@@ -265,4 +266,4 @@ export function blame(problem, pages, list) {
   return {...problem, card: id, text: `${problem.text}\n      -> cards/${id}.json${quote ? `, ${quote}` : ''}`}
 }
 /** Kinds of problems that say nothing about one card while others are missing. */
-export const LATER = ['chapters', 'story', 'ready', 'tree', 'coverage', 'short', 'art', 'unfinished', 'terms', 'facts', 'read', 'newcomer', 'settings', 'order', 'stack', 'theme', 'screen', 'link', 'repo']
+export const LATER = ['chapters', 'story', 'ready', 'tree', 'coverage', 'short', 'art', 'unfinished', 'terms', 'facts', 'read', 'newcomer', 'settings', 'order', 'stack', 'theme', 'screen', 'link', 'repo', 'teaching']

@@ -90,6 +90,19 @@ You read the code, meet Keycloak, Kafka or Redis, and do not know it? `/kt Keycl
 
 The agent keeps the pages of the official documentation it has read and tries the technology in a small lab beside the document, for example in a container on your computer. What the lesson says has its place there. If your project uses the technology, one page shows in which files and what for.
 
+## It teaches, not only tells
+
+A reader keeps what they had to think about. So the document does what a good teacher does:
+
+- **A question before every chapter.** You guess first, then a page of the chapter answers.
+- **Wrong beliefs put right**: what newcomers think, what is true, and where it is seen.
+- **Questions that come back.** Each names the page with its answer, and later chapters ask about earlier ones.
+- **A comparison** with something everybody knows, with the points where it stops being true.
+- **The team in its own words**: a comment or a sentence of the documentation, quoted letter by letter.
+- **A mistake beside the right lines**, and a **cheat sheet** on the last page.
+
+What cannot be looked up, such as a comparison, is marked as a suggestion of the author.
+
 ## Three formats
 
 | | What it is | Ask for it |

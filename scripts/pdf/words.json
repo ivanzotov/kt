@@ -13,7 +13,7 @@
   "coverFull": "A detailed guide for developers who are new to this code. Reading time: about {minutes} minutes.",
   "coverShort": "A short introduction for developers who are new to this code. Reading time: about {minutes} minutes.",
   "example": "made-up example",
-  "madeUp": "The people, companies and data below are made up. Later pages use them as an example.",
+  "madeUp": "The data is made up. The way it takes was read in the code, not run.",
   "run": "confirmed by running",
   "unchecked": "not run",
   "read": "read in the code",
@@ -30,7 +30,24 @@
   "change": "Should change",
   "parts": "Parts of the module",
   "grades": "Assessment",
-  "states": {"problem": ["Current problem", "The code works this way today. It should be repaired."], "intended": ["Intended", ""], "open": ["Not clear if intended", "Neither the code nor the documents say whether this is meant. Ask the team."], "solved": ["Already repaired", "It worked this way before."]},
+  "states": {
+   "problem": [
+    "Current problem",
+    "The code works this way today. It should be repaired."
+   ],
+   "intended": [
+    "Intended",
+    ""
+   ],
+   "open": [
+    "Not clear if intended",
+    "Neither the code nor the documents say whether this is meant. Ask the team."
+   ],
+   "solved": [
+    "Already repaired",
+    "It worked this way before."
+   ]
+  },
   "origins": "Source of the information",
   "request": "Request",
   "errors": "Possible errors",
@@ -44,7 +61,8 @@
   "threat": "Consequences",
   "fix": "Solution",
   "purpose": "Purpose",
-  "flow": "How it works", "calledBy": "Who calls it and when", "madeUp": "The data is made up. The way it takes was read in the code, not run.",
+  "flow": "How it works",
+  "calledBy": "Who calls it and when",
   "start": "Where to start reading",
   "sure": "What is guaranteed",
   "breaks": "Known problem",
@@ -62,7 +80,8 @@
    "priorities": "What to fix first",
    "questions": "Check yourself",
    "assessment": "Strengths and weaknesses",
-   "tree": "Structure of the code"
+   "tree": "Structure of the code",
+   "sheet": "Cheat sheet"
   },
   "heads": {
    "glossary": [
@@ -98,7 +117,25 @@
   "onScreen": "On the screen",
   "lookBefore": "Before",
   "lookNow": "Now",
-  "changes": "What has changed"
+  "changes": "What has changed",
+  "sheetStart": "Start it",
+  "sheetLimits": "Limits",
+  "sheetFails": "If something breaks",
+  "guess": "Before you read on",
+  "guessed": "Answers the question of the chapter",
+  "mythThink": "What newcomers often think",
+  "mythFact": "What is true",
+  "notSo": "Not like this. A made-up example",
+  "soRight": "Like this",
+  "soBreaks": "What goes wrong",
+  "soWorks": "Why the second one is right",
+  "soRule": "The rule to remember",
+  "yes": "yes",
+  "no": "no",
+  "otherwise": "In every other case",
+  "likeIs": "It is like",
+  "likeSame": "What is alike",
+  "likeEnds": "Where the likeness ends"
  },
  "ru": {
   "contents": "Содержание",
@@ -114,7 +151,7 @@
   "coverFull": "Подробное руководство для новых разработчиков. Время чтения: около {minutes} минут.",
   "coverShort": "Краткое введение для новых разработчиков. Время чтения: около {minutes} минут.",
   "example": "вымышленный пример",
-  "madeUp": "Люди, компании и данные на этой странице вымышлены. Дальше они встречаются в примерах.",
+  "madeUp": "Данные придуманы. Их путь прочитан в коде, а не запущен.",
   "run": "проверено запуском",
   "unchecked": "не запускали",
   "read": "прочитано в коде",
@@ -131,7 +168,24 @@
   "change": "Стоит изменить",
   "parts": "Части модуля",
   "grades": "Оценка",
-  "states": {"problem": ["Текущая проблема", "Сейчас код работает именно так. Это нужно исправить."], "intended": ["Так задумано", ""], "open": ["Неясно, задумано ли это", "Ни код, ни документы не говорят, задумано ли это. Спросите команду."], "solved": ["Уже исправлено", "Раньше код работал так."]},
+  "states": {
+   "problem": [
+    "Текущая проблема",
+    "Сейчас код работает именно так. Это нужно исправить."
+   ],
+   "intended": [
+    "Так задумано",
+    ""
+   ],
+   "open": [
+    "Неясно, задумано ли это",
+    "Ни код, ни документы не говорят, задумано ли это. Спросите команду."
+   ],
+   "solved": [
+    "Уже исправлено",
+    "Раньше код работал так."
+   ]
+  },
   "origins": "Источник сведений",
   "request": "Запрос",
   "errors": "Возможные ошибки",
@@ -145,7 +199,8 @@
   "threat": "Последствия",
   "fix": "Решение",
   "purpose": "Назначение",
-  "flow": "Как работает", "calledBy": "Кто и когда вызывает", "madeUp": "Данные придуманы. Их путь прочитан в коде, а не запущен.",
+  "flow": "Как работает",
+  "calledBy": "Кто и когда вызывает",
   "start": "С чего начать чтение",
   "sure": "Что гарантировано",
   "breaks": "Известная проблема",
@@ -163,7 +218,8 @@
    "priorities": "Что исправить в первую очередь",
    "questions": "Проверьте себя",
    "assessment": "Сильные и слабые стороны",
-   "tree": "Структура кода"
+   "tree": "Структура кода",
+   "sheet": "Шпаргалка"
   },
   "heads": {
    "glossary": [
@@ -199,6 +255,24 @@
   "onScreen": "На экране",
   "lookBefore": "Раньше",
   "lookNow": "Теперь",
-  "changes": "Что изменилось"
+  "changes": "Что изменилось",
+  "sheetStart": "Запуск",
+  "sheetLimits": "Пределы",
+  "sheetFails": "Если что-то сломалось",
+  "guess": "Подумайте до чтения",
+  "guessed": "Ответ на вопрос главы",
+  "mythThink": "Что часто думают новички",
+  "mythFact": "Что на самом деле",
+  "notSo": "Так не надо. Пример придуман",
+  "soRight": "Так правильно",
+  "soBreaks": "Что пойдёт не так",
+  "soWorks": "Почему второй вариант верный",
+  "soRule": "Правило",
+  "yes": "да",
+  "no": "нет",
+  "otherwise": "Во всех остальных случаях",
+  "likeIs": "Это похоже на",
+  "likeSame": "Что общего",
+  "likeEnds": "Где сходство кончается"
  }
 }

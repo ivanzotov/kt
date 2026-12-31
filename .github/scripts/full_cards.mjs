@@ -17,6 +17,8 @@ const fill = (f, x, key) => {
   if (f.type === 'many') return !x?.length && f.optional ? x : ['say', 'label'].includes(f.of.type) || f.of.type === 'group' && !Object.values(f.of.fields).some((y) => y.type === 'raw' && !y.optional || y.type === 'pick') && !['arrows', 'left', 'right', 'words', 'who', 'calls'].includes(key) ? Array.from({length: f.most}, (_, i) => fill(f.of, x[i] ?? x[0], key)) : x.map((y) => fill(f.of, y, key))
   // A name in code type must stay where a card asks for one.
   if (f.type === 'say' && x) return key === 'text' && /^`[^`]+`/.test(x) ? x.match(/^`[^`]+`/)[0] + ' ' + words(f.max - x.match(/^`[^`]+`/)[0].length - 2).toLowerCase() + '.' : words(f.max) + '.'
+  // A question stays a question.
+  if (f.type === 'label' && x && key === 'ask') return words(f.max - 1) + '?'
   if (f.type === 'label' && x && !['name', 'word', 'from', 'to', 'none', 'colorFrom'].includes(key)) return words(f.max)
   return x
 }

@@ -224,6 +224,18 @@ It cannot be started without keys or hardware you do not have? Follow a test or 
 
 **Ideas.** An idea is something without which the behaviour looks strange, such as "the book is kept before the money is taken". Its page answers three questions: how it works, why it is so, what breaks without it. The reason names its source: a comment, a document, a commit or the owner. A note beside the code points only at a line that shows what it says. If no line does, put the reason and what breaks into tiles below the code. If nobody has written it down, say that the reason is not known, give the page the status `'open'` and ask the owner.
 
+**What helps to remember.** A reader keeps what they had to think about, not what they were told.
+
+| Means | What it is | The build checks |
+|---|---|---|
+| A question before a chapter | `chapter(..., {ask: ['What do you expect when two requests come at once?', 'idea-lock']})`: the reader guesses, and a page of this chapter answers. That page gets a mark that leads back | Every chapter asks, and the page is in this chapter |
+| Wrong beliefs | `myths(...)`: what newcomers think, what is true, where it is seen. Full version only | Two to four rows. Without a source for the beliefs the page is marked as a suggestion. A reason in `noPage`: `{"myths": "..."}` |
+| Questions that come back | The hint of a question is a link to the page with the answer: `hint: '[The cart is locked](#idea-lock)'`. From chapter 3 on, one of the three asks about an earlier chapter | No page twice in one set of questions. A hint in words is only advised against |
+| A comparison | `analogy(...)`: an everyday thing, what is alike, where the likeness ends | One at most, always marked as a suggestion, two points on each side |
+| A quote | `quote({title, text, at: 'Stock.js:5'})`: the words of a comment or a document in the place of your own | The words stand at the place letter by letter, at most 30 words, one on a page. Nobody rewords a quote, and it is no claim of yours |
+| A mistake beside the right lines | Two `example` blocks with `tone: 'bad'` and `tone: 'good'` | Nothing: say on the page that the wrong one is made up |
+| The cheat sheet | `sheet(...)`, the last page of the last chapter before its questions: the commands, the limits, what to do when something breaks | Every text stands on an earlier page. It does not count as a page of the short version |
+
 **Limits.** With three or more timeouts, repeats or limits, one page collects them: the value, what happens then, where it is set. For repeats say how long all attempts take together.
 
 **Silent stops.** Look for every place where the work can end and the user is not told: an error that only goes to the log, an early `return`, an answer nobody checks, a row that keeps its old state. For each: where it is in the code, what the data looks like then, where the cause can be seen. For a pull request look at the changed code and at what calls it. The short version has at most 20 pages, so this page replaces another one there, for example an idea the change does not touch.
@@ -250,9 +262,9 @@ The cover, the contents, seven chapters, the answers to all questions, the index
 
 Every chapter has:
 
-- **An opener.** On the left the title, the chapter's one idea and three things the reader will be able to do; on the right the illustration.
+- **An opener.** On the left the title, the chapter's one idea, three things the reader will be able to do and one question to think about before reading on; on the right the illustration.
 - **An honest assessment** as the second-to-last page, 6 findings. Each has a verdict (good / could be better / should change), the consequence, what to do and whose opinion it is. In chapter 7 the priority list replaces it.
-- **Three questions** as the last page. They test applying the material, not remembering it.
+- **Three questions** as the last page. They test applying the material, not remembering it. Each names the page with its answer, and from the third chapter on one of them asks about an earlier chapter.
 
 ## What the user sees
 
@@ -289,7 +301,7 @@ Take 3–5 fields that matter, at most six. A large screen becomes several pages
 
 A fifth of the pages gives most of the understanding. The reader gets it in 10–15 minutes and can then talk about the module, find the main code and recognize the main failure.
 
-- **10–20 pages**, with the cover, the contents and the answers. No chapters, no index.
+- **10–20 pages**, with the cover, the contents and the answers. Up to 24 pass if the run is long and the change needs its screen, silent stops and limits. With the cards the scripts leave out the second view of the failures and the ideas after the second one to stay near 20. No chapters, no index.
 - **First page: `essentials`**, the whole module in six texts: `purpose`, `flow`, `start`, `sure` (what is guaranteed), `breaks` (the known problem), `before` (what to know before a change). Titles and icons are fixed. Somebody who reads only this page already knows the main thing, so `sure` and `before` carry their condition with them: not "a paid cart is never charged again" but "once the order is saved, the cart is never charged again". One condition is enough, the one that changes what a developer does.
 - **Then the story in the order of [Structure](#structure)**, with pages of the full version taken over by `reuse('id')`: who talks to whom and the words, the real run, the ideas, the tree and the one function to know, the main failure, for a pull request the silent stops, the limits, the local start, the changes. The stack and the complaints stay in the full version if there is no room. Give such a page an `id` in `pages.mjs`. A page is never copied, so the two versions cannot disagree.
 - **Last page: three questions** about the main thing, not taken from the full version. Their answers are added by themselves.
@@ -356,7 +368,7 @@ The full version: up to 15 files, 45–65 pages; around 40 files, 70–85 pages;
 - **Comparison**: a text that nobody has [compared with the code](#comparing-with-the-code), or that is wrong or not sure.
 - **The test**: no [test on a newcomer](#the-test-on-a-newcomer) and no reason why, or an incomplete answer nobody has followed up.
 - **Completeness**: seven chapters of at least four pages, an assessment second to last and three questions last, findings that are not only praise, a map, a sequence, steps, a matrix, numbers, five code pages, its own illustration for each chapter, every file of the scope named, enough pages, nothing left from the sample.
-- **The short one**: 10 to 20 pages, `essentials` first, a map, the main path, code, a failure and three questions, no page twice, every word explained in it.
+- **The short one**: 10 to 24 pages without the cheat sheet, `essentials` first, a map, the main path, code, a failure and three questions, no page twice, every word explained in it.
 - **Access** (from WCAG 2.2, as far as a script can see): text has contrast 4.5 and arrows 3. Every picture, diagram and mark has words. Colour is never the only sign, and the colours of the parts differ for colour-blind people. Blocks are read in the order they are seen. A link says where it leads.
 - **Typography**: titles without a period, running texts of one kind of block end the same way, fonts that come as files and have a bold face and the letters of the language. See [design.md](design.md#typography).
 - **Wording**: at most 20 words in a sentence, no officialese (`wording.json`, English and Russian). One name for one thing, no word before its explanation, no abbreviation without one.

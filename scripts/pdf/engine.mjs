@@ -96,7 +96,7 @@ function compose({project, kit, stamp, grid, work, short, colors}) {
   const chapters = pages.filter((p) => p.kind === 'opener')
   const footer = (p) => {
     const now = chapters.find((c) => c.chapter === p.chapter)
-    return `<footer>${now ? link(now, `${esc(words.chapter)} ${now.chapter}. ${esc(typograph(plain(now.title), project.language))}`) : `<span>${esc(project.footer)}${short ? `. ${esc(words.short)}` : ''}</span>`}${(p.from ?? []).map(origin).join('')}${p.example ? `<span class="from">${icon('user', 20)}${esc(words.example ?? '')}</span>` : ''}<span class="way">${chapters.map((c) => `<i class="${c.chapter <= p.chapter ? 'past' : ''}"></i>`).join('')}</span>${link(tocPages[0], esc(words.contents))}<span class="num">${p.number} / ${pages.length}</span></footer>`
+    return `<footer>${now ? link(now, `${esc(words.chapter)} ${now.chapter}. ${esc(typograph(plain(now.title), project.language))}`) : `<span>${esc(project.footer)}${short ? `. ${esc(words.short)}` : ''}</span>`}${(p.from ?? []).map(origin).join('')}${p.example ? `<span class="from">${icon('user', 20)}${esc(words.example ?? '')}</span>` : ''}${p.answers ? `<a class="from" href="#ch${p.answers}">${icon('lightning', 20)}${esc(words.guessed ?? '')}</a>` : ''}<span class="way">${chapters.map((c) => `<i class="${c.chapter <= p.chapter ? 'past' : ''}"></i>`).join('')}</span>${link(tocPages[0], esc(words.contents))}<span class="num">${p.number} / ${pages.length}</span></footer>`
   }
   // A long name may go to the next line only between its words.
   const breakable = (html) => html.replace(/(?<!<pre>)<code>([^<]{12,})<\/code>/g, (all, name) => `<code>${name.replace(/(?<=[a-z0-9])(?=[A-Z])|(?<=[._/:-])(?=\w)/g, '<wbr>')}</code>`)
@@ -238,7 +238,7 @@ export async function inspect(folder, mode = 'check', {browser = true, short = f
   done.problems.forEach((text) => say('link', text))
   checkTerms({pages: kit.pages, project, say, advise: (text) => advice.push(text), plain, short})
   checkExample({pages: kit.pages, project, say, plain})
-  skill.checkPages?.({pages: kit.pages, project, source, work, say, plain, mode, short})
+  skill.checkPages?.({pages: kit.pages, project, source, work, say, advise: (text) => advice.push(text), plain, mode, short})
   const proofs = checkLogic({pages: kit.pages, project, found, say, advise: (text) => advice.push(text), plain, strict: mode === 'build'})
   if (mode === 'build') { const left = unread(work, kit.pages).length; if (left) say('read', `${left} texts were not read by a second pair of eyes. Run: ${skill.name}.mjs read`) }
   // The short version may show a part of the stack, and leftovers are looked for in the full one.

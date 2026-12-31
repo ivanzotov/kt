@@ -130,7 +130,7 @@ export function checkTexts({page, project, source, lines, say}) {
   }
   // Inside one kind of block, the running texts end the same way. Titles, labels and list items are left alone.
   const ends = {}
-  for (const {raw, kind, body} of page.texts.filter((t) => t.body)) {
+  for (const {raw, kind, body} of page.texts.filter((t) => t.body && !t.fixed)) {
     const flat = raw.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[*`]/g, '').trim()
     if (!LABELS.includes(kind) && words_(flat).length > 4) (ends[kind] ??= []).push([/[.!?…:;]["»”’)]*$/.test(flat), raw])
   }

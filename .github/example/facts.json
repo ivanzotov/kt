@@ -871,6 +871,24 @@
   "f5e4d214faf8": "ok",
   "1dde0b77bb33": "ok",
   "b6a50a00c175": "ok",
-  "565b7df209d2": "ok"
+  "565b7df209d2": "ok",
+  "92ce43259a12": "ok",
+  "91f74daa1e7c": "ok",
+  "42ec6ab06d9b": "ok",
+  "07072ebc2984": "ok",
+  "989fe9980a77": "ok",
+  "a92322e510a7": {
+   "wrong": "It waits, and receives the first click's order only if the first click saved one on the same server. If the first fails (card refused, Stripe silent), the second runs the payment itself and calls Stripe again.",
+   "at": "CartLock.js:9"
+  },
+  "675e474a0433": "ok",
+  "ca6fe9466d48": "ok",
+  "1d3abcebd4d6": "ok",
+  "f0d5dbd23d7a": "ok",
+  "23fee1873189": "ok",
+  "812ceeb9845b": "ok",
+  "17f0622454e0": "ok",
+  "684f07f65c0b": "ok",
+  "ffd84eefbc5d": "ok"
  }
 }

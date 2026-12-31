@@ -255,3 +255,18 @@ export function silentlyCut(text, outputs) {
   }
   return extra[0] ?? []
 }
+
+/** Do these words stand at this place, letter by letter? Spaces and the signs of a comment do not count. Returns what is wrong, or nothing. */
+export function notQuoted(text, at, source) {
+  const flat = (s) => String(s).replace(/^\s*(\/\/+|\/\*+|\*+\/?|#+|--|<!--|;+|>)\s?/gm, ' ').replace(/\*\/|-->/g, ' ').replace(/\s+/g, ' ').trim()
+  const [, file, line] = String(at ?? '').trim().match(/^([^#:]+)(?:#[\w$]+|:(\d+)(?:-\d+)?)?$/) ?? []
+  const own = [source, source.front].filter(Boolean).flatMap((s) => s.files.filter((f) => f === file || f.endsWith('/' + file)).map((f) => s.text(f) ?? ''))
+  if (!file || !own.length) return `the place "${at ?? ''}" names no file of the project`
+  const want = flat(text), near = (t) => line ? t.split('\n').slice(Math.max(0, line - 3), Number(line) + 8).join('\n') : t
+  if (!want) return 'the quote is empty'
+  if (own.some((t) => flat(near(t)).includes(want))) return ''
+  const there = line ? flat(own[0].split('\n').slice(line - 1, Number(line) + 2).join('\n')).slice(0, 160) : ''
+  return `the words do not stand ${line ? `at line ${line}` : 'in this file'} letter by letter${there ? `. There stands: "${there}"` : ''}. Copy them exactly, or leave the quote out`
+}
+/** A quote is one thought of somebody else, not a paragraph. */
+export const QUOTE_WORDS = 30

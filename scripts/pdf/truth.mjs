@@ -11,7 +11,7 @@ const FILE = 'facts.json', LIST = 'out/facts-list.json'
 const readJson = (file, otherwise) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return otherwise } }
 const mark = (s) => createHash('sha1').update(s).digest('hex').slice(0, 12)
 /** Code, and what the layout says by itself. */
-const SHOWN = ['code', 'example', 'shot', 'endpoint']
+const SHOWN = ['code', 'example', 'shot', 'endpoint', 'quote']
 const words = (s) => s.replace(/`[^`]*`/g, ' ').split(/\s+/).filter((w) => /\p{L}{2}/u.test(w)).length
 
 /** What a page says, in its order: {text, key} is a claim to compare, {text} alone is there to understand the others. */
@@ -19,6 +19,8 @@ export function claimsOf(page) {
   const answers = page.id?.startsWith('answers'), lines = []
   for (const t of page.texts ?? []) {
     if (SHOWN.includes(t.kind) || t.arrow) continue
+    // What newcomers wrongly believe, and what a comparison says, is there to understand the claims beside it.
+    if (t.aside) { lines.push({text: `(${t.aside}) ${t.text.trim()}`, kind: t.kind}); continue }
     const text = t.text.trim(), {row, column} = t.cell ?? {}, bare = answers ? text.replace(/^\d+(\.\d+)? /, '') : text
     // One word names a thing and claims nothing, unless it is a number, a name from the code or a cell that says it about the row.
     const claims = !t.fixed && (row ? bare !== row : words(bare) > 1 || /\d/.test(bare))

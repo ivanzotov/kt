@@ -28,7 +28,7 @@ for (const id of ['change', 'map', 'code', 'look', 'screen', 'failure']) {
 
 // All pages of both versions, so that one look tells how they differ.
 const small = await browser.newPage({viewport: {width: 1536, height: 912}, deviceScaleFactor: .5})
-for (const [name, columns, rows] of [['short', 4, 5], ['full', 8, 9]]) {
+for (const [name, columns, rows] of [['short', 4, 6], ['full', 8, 9]]) {
   await small.goto(file)
   const ids = await small.evaluate((v) => [...document.querySelectorAll(`[data-version="${v}"] .page`)].map((x) => x.id), name)
   const gap = name === 'short' ? 16 : 10, width = Math.floor((1200 - gap * (columns - 1)) / columns), height = Math.round(width * 9 / 16), tiles = []

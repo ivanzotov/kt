@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.18.0
+
+The document now teaches, not only tells. Each of these has one job for the reader.
+
+- **A question before every chapter.** The reader guesses first, and a page of the chapter answers. That page says so and leads back.
+- **Wrong beliefs put right**: a page with what newcomers think, what is true and where it is seen. If no source says that people think so, the page is marked as a suggestion.
+- **Questions come back.** A question names the page that answers it, and the reader gets there with one click. From the third chapter on, one of three asks about an earlier chapter.
+- **A comparison** with something everybody knows, always with the points where it stops being true. One at most, and the card takes a reason if none helps.
+- **Quotes.** The words of a comment or of the documentation can stand in the place of your own. The build compares them with the source letter by letter.
+- **A mistake beside the right lines**: how not to do it, the real code, what goes wrong and the rule.
+- **A cheat sheet** closes the last chapter: the commands, the limits and what to do when something breaks. A script makes it from the other cards, and it may only repeat what earlier pages say.
+- **A way from question to question** for the page "when to take it": give every choice but the last a question.
+- With the cards a script decides which kind of page an answer becomes.
+- **The short version keeps its length.** With many steps and ideas the cards made 21 pages, and nothing a card could say brought them under 20. Now the scripts leave the second view of the failures and the ideas after the second one to the full version, and a change with a long run may have up to 24 pages.
+
+### Work folders from before
+
+- A folder with cards gets new questions from `kt.mjs next`: for every chapter, the wrong beliefs, the comparison, the mistake.
+- Pages written by hand need three things before `build`: `ask: [question, id]` in every `chapter(...)`, a `myths(...)` page or a reason in `noPage`: `{"myths": "..."}`, and a `sheet(...)` page or a reason in `ownDesign`.
+- A hint of a question in words still works. `check --advice` proposes the link.
+
 ## 0.17.0
 
 - **Learn a technology**: `/kt Keycloak`. A lesson of seven chapters: what it is for and when to take something else, one real run, the ideas behind it, building blocks and settings, limits, failures and safety, scripts that work, practice. What it says comes from saved pages of the official documentation and from commands that were run in a small lab, not from memory. If your project uses the technology, the document shows where and how.

@@ -5,7 +5,7 @@ import {checkFacts, facts} from './truth.mjs'
 import {checkNewcomer, handOver, newcomer} from './newcomer.mjs'
 import {BLOCKS, WORDS, cardOf, drawCode, planCode, seriesOf, settle} from './forms.mjs'
 import {checkCopied, checkLearn, drawLearn, keepLab, keepSource, labCommit, learnWords, newLesson, planLearn, settleLearn} from './learn.mjs'
-import {EXPECTED, ROLES, SIDES, checkComplete, checkReasons, checkShort} from './complete.mjs'
+import {EXPECTED, ROLES, SIDES, checkComplete, checkReasons, checkShort, checkTeaching} from './complete.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 
@@ -18,8 +18,8 @@ export default {
   checkShort,
   steps: [
     ['Make the files run', ['folder', 'settings', 'repo', 'colors', 'theme', 'import', 'content', 'order']],
-    ['Make it true', ['name', 'claim', 'counted', 'proof', 'fact', 'example', 'lines', 'file', 'link', 'secret', 'stack', 'logo', 'origin', 'screen']],
-    ['Forget nothing', ['chapters', 'story', 'ready', 'tree', 'coverage', 'short', 'art', 'unfinished', 'terms']],
+    ['Make it true', ['name', 'claim', 'counted', 'proof', 'fact', 'example', 'lines', 'file', 'link', 'secret', 'stack', 'logo', 'origin', 'screen', 'quote']],
+    ['Forget nothing', ['chapters', 'story', 'ready', 'tree', 'coverage', 'short', 'art', 'unfinished', 'terms', 'teaching']],
     ['Use the blocks as they are meant', ['count', 'size', 'options', 'block', 'tone', 'parts', 'icon', 'color', 'html', 'notes', 'map', 'access', 'contrast', 'logic']],
     ['Make the text read well', ['wording', 'style', 'example', 'typography', 'language', 'text']],
     ['Make every page fit', ['layout']],
@@ -65,7 +65,7 @@ export default {
   cardOf,
   cardBlocks: BLOCKS,
   commands: {facts, newcomer, source: keepSource},
-  checkPages: (all) => { checkReasons(all); checkCopied(all); checkFacts(all); checkNewcomer(all) },
+  checkPages: (all) => { checkReasons(all); checkTeaching(all); checkCopied(all); checkFacts(all); checkNewcomer(all) },
   handOver,
   artifact: 'Knowledge transfer',
 }

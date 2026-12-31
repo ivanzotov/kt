@@ -84,6 +84,9 @@ Every document is built on one grid, from ready blocks. HTML is not accepted, an
 | A changed look, before and now | `beforeAfter` |
 | Which field of an answer stands where on the screen | `screenData` |
 | The assessment and the questions of a chapter | `assessment`, `questions` |
+| What newcomers think and what is true | `myths` |
+| A comparison with an everyday thing, and where it ends | `analogy` |
+| What to keep at hand: commands, limits, first aid | `sheet` |
 
 The strict check asks for the ones the skill expects in every document, and for the two pages with screens only when the user sees the result: see [document.md](document.md). If the module has no such topic, or another page explains it better, say why in `ownDesign` of `project.json`.
 
@@ -99,6 +102,9 @@ The strict check asks for the ones the skill expects in every document, and for 
 | What the user sees, a scenario without an endpoint | `shot`, `panel`, `note` | 8×5, 4×5, 12×1 |
 | How the classes depend on each other | `drawing`, `note` | 12×5, 12×1 |
 | Facts the reader compares by column | `table` | 12×6 |
+| Which one to take, as questions with yes and no | `fork` | 12×6 |
+| How not to do it and how the code does it | two `example` with `tone: 'bad'` and `'good'`, two or three `tile` | 6×3 each, 4×3 each |
+| Why, in the words of the team or of the documentation | `quote` in the place of a `tile` | 4×3 |
 
 Other combinations are fine as long as they fill the grid.
 

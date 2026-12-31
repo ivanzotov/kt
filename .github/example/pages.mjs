@@ -1,5 +1,5 @@
 // The full version for a developer who will work with this code. The short version takes its best pages from here.
-export default ({assessment, bars, beforeAfter, chapter, code, complaints, cover, example, failure, firstFiles, glossary, key, legend, list, map, matrix, meet, note, notes, page, panel, priorities, questions, request, screenData, sequence, stack, stat, steps, tile, tree, walkthrough, whatIf, endpoint, table}) => {
+export default ({myths, sheet, assessment, bars, beforeAfter, chapter, code, complaints, cover, example, failure, firstFiles, glossary, key, legend, list, map, matrix, meet, note, notes, page, panel, priorities, questions, request, screenData, sequence, stack, stat, steps, tile, tree, walkthrough, whatIf, endpoint, table}) => {
 
 cover({title: 'One payment per cart', art: 'art/cover.svg'})
 
@@ -7,6 +7,7 @@ chapter('What the module does', {
   icon: 'compass', art: 'art/purpose.svg',
   text: 'The module turns a cart into a paid order. After the order from the first click is saved, the second click receives it too.',
   goals: [['chat-circle-text', 'Explain the change to a colleague in two minutes'], ['map-trifold', 'Say which part calls which'], ['folder-open', 'Open the right file first']],
+  ask: ['The pull request wants two clicks to charge the card once. Where do you expect its lock to be?', 'map'],
 })
 
 legend(null, {from: ['read']}, {
@@ -111,6 +112,7 @@ chapter('What the buyer sees', {
   icon: 'monitor', art: 'art/scenarios.svg',
   text: 'This chapter shows the page after a payment and what happens when the payment fails.',
   goals: [['eye', 'Describe what the buyer sees after a payment'], ['link', 'Find the field behind every text on the card'], ['warning-circle', 'Name the errors that the page does not show']],
+  ask: ['A buyer clicks "Pay" twice at once. What do you expect the second click to receive?', 'run-2'],
 })
 
 meet(null, {id: 'meet'}, {
@@ -203,6 +205,7 @@ chapter('The module from the outside', {
   icon: 'plugs-connected', art: 'art/blackbox.svg',
   text: 'One endpoint receives a cart and returns an order or an error.',
   goals: [['paper-plane-tilt', 'Send a payment request by hand'], ['list-numbers', 'Tell the errors apart by their status'], ['pencil-simple', 'Name the data that every step changes']],
+  ask: ['A payment has several steps. Which of them do you expect to save the order?', 'steps'],
 })
 
 request('One request pays for the cart', {id: 'pay', from: ['run'], proof: ['tests', 'card']}, {
@@ -265,6 +268,7 @@ chapter('The module from the inside', {
   icon: 'tree-structure', art: 'art/inside.svg',
   text: 'Four small classes share the work. `OrderService` calls the other three.',
   goals: [['path', 'Follow a payment through the classes'], ['git-fork', 'Say which class makes which decision'], ['folder-open', 'Find the place for a new rule']],
+  ask: ['A book is set aside and a card is charged. Which do you expect to happen first?', 'idea-book'],
 })
 
 // The ideas: how it works, why it is so, what breaks without it. The reason names its source.
@@ -287,6 +291,13 @@ page('A cart gets its copy of the book before the payment', {id: 'idea-book', ro
   ], 'b')],
   [6, 2, tile({wide: true, icon: 'question', tone: 'none', title: 'Why it is so', text: 'A sold-out book is never paid for, says the pull request.'})],
   [6, 2, tile({wide: true, icon: 'warning', tone: 'bad', title: 'What happened without it', text: 'The card was charged first, also for a sold-out book.', status: 'solved'})])
+
+// What sounds right and is not.
+myths('The lock belongs to one server, not to the shop', {id: 'myths', from: ['read']}, {rows: [
+  ['A second click on "Pay" is refused', 'The second click waits and receives the first order if that order was saved', '`OrderService.js`'],
+  ['Two servers share one lock', 'Each server keeps its own lock in its memory', '`CartLock.js`'],
+  ['Stripe did not answer, so it took no money', 'Stripe may have charged the card before its answer was lost', '`StripeClient.js`'],
+]})
 
 page('`OrderService` is the only class that calls the others', {id: 'classes', from: ['read']},
   [12, 5, map([
@@ -370,6 +381,7 @@ chapter('Rules and failures', {
   icon: 'shield-check', art: 'art/failures.svg',
   text: 'On one server, a cart with an order is never charged again. This chapter shows where this protection ends.',
   goals: [['shield-check', 'Name what is guaranteed and where'], ['lightning', 'Say what follows from each failure'], ['magnifying-glass', 'Get from a complaint to its cause']],
+  ask: ['The shop runs on two servers. Do you expect the lock to stop a second charge?', 'failure'],
 })
 
 page('Double charges are prevented only for clicks on one server', {id: 'rules', from: ['run'], proof: ['one-server', 'two-servers', 'lost']},
@@ -464,6 +476,7 @@ chapter('Reading the code', {
   icon: 'code', art: 'art/reading.svg',
   text: 'Five short pieces of code contain all rules of the module.',
   goals: [['magnifying-glass', 'Read the main method line by line'], ['warning', 'Name the lines that must keep their order'], ['test-tube', 'Find the tests for the main rules']],
+  ask: ['Three requests of one cart arrive at once. How do you expect the code to make them wait?', 'lock-code'],
 })
 
 walkthrough('One method contains the main change', {id: 'code', from: ['run'], proof: 'tests'}, {
@@ -539,6 +552,7 @@ chapter('Practice', {
   icon: 'list-checks', art: 'art/practice.svg',
   text: 'Now you start the shop, repeat a failure and make a first change.',
   goals: [['terminal-window', 'Start the shop and its tests'], ['pencil-simple', 'Make a small change and check it'], ['list-numbers', 'Say what should be repaired first']],
+  ask: ['You want to see the change work. What do you expect to run first?', 'commands'],
 })
 
 page('Run the tests first, then the shop', {id: 'commands', role: 'local', from: ['run', 'read'], proof: ['tests', 'one-test']},
@@ -583,6 +597,13 @@ priorities(null, {id: 'priorities', from: ['run', 'idea'], proof: ['odd', 'lost'
   ['Data is kept in memory', 'A restart deletes all orders', 'Add a database', 'read in the code'],
   ['Copies are never released', 'The last copy cannot be sold', 'Release unpaid copies later', 'suggestion'],
 ]})
+
+// One page to keep at hand. It only repeats what other pages say.
+sheet(null, {id: 'sheet', from: ['read']}, {
+  start: [['test-tube', 'All tests', '`node --test`'], ['cursor-click', 'Only the test with two clicks', '`node --test --test-name-pattern=clicks`']],
+  fails: [['copy', 'I was charged twice', 'Ask the buyer how many books they wanted, then refund the extra payment'], ['cursor-click', 'The button "Pay" does nothing', 'Tell the buyer the reason. After a 503, first check whether the card was charged'],
+    ['receipt', 'My order has disappeared', 'Refund the payment if the book was not sent'], ['books', 'The book is sold out, but copies are on the shelf', 'Explain it to the buyer. The repair needs new code', 'b']],
+})
 
 questions(null, {}, [
   {icon: 'list-numbers', question: 'You have one hour before the first real sale. What do you repair first?', hint: 'Look at the first row of the priorities', answer: ['The amount that is sent to Stripe', 'It is wrong in every real payment. The other problems appear only in some cases.']},
