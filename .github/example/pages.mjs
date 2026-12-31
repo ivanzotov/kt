@@ -15,7 +15,7 @@ legend(null, {from: ['read']}, {
   origins: {run: 'the code was started and gave this result', read: 'the code says so, it was not started', idea: 'a proposal of this document, not a plan of the team'},
 })
 
-page('What changes for the buyer and for the shop', {id: 'change', role: 'run', from: ['run'], proof: ['clicks-before', 'clicks']},
+page('What changes for the buyer and for the shop', {id: 'change', from: ['run'], proof: ['clicks-before', 'clicks']},
   [6, 5, panel({icon: 'x-circle', tone: 'bad', title: 'Before', status: 'solved'}, list([
     ['cursor-click', {title: 'Every click charged the card', text: 'Two clicks made two payments and two orders.'}],
     ['credit-card', {title: 'The payment came first', text: 'A sold-out book was noticed only after the payment.'}],
@@ -133,7 +133,7 @@ page('Two clicks send the same cart twice', {id: 'run-1', role: 'run', from: ['r
   ], {tone: 'none', even: true}))],
   [5, 3, tile({icon: 'clock', tone: 'warn', title: 'Before the change', text: 'Both requests started at once, and each of them went to Stripe.', status: 'solved'})])
 
-page('The second click gets the order of the first one', {id: 'run-2', role: 'run', from: ['run'], proof: ['clicks-before', 'clicks']},
+page('The second click gets the order of the first one', {id: 'run-2', role: 'run', result: ['before', 'after'], from: ['run'], proof: ['clicks-before', 'clicks']},
   [6, 2, example({title: 'Before: what the second click got', lang: 'json', proof: 'clicks-before', text: '{\n  "order": 2072\n}'})],
   [6, 2, example({title: 'Now: what both clicks get', lang: 'json', proof: 'clicks', text: '{\n  "order": 2071,\n  …\n}'})],
   [12, 3, steps([

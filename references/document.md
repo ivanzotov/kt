@@ -126,7 +126,7 @@ All checks can pass, and the reader still cannot work with the code. So somebody
 - Correct what the reader was missing, not the one question. The places where they stumbled are printed as well.
 - A new test after the corrections is not needed. The last lines of `next` name the pages that changed since, so that you can say it.
 - Cannot start another agent? `kt.mjs newcomer --skip '<reason>'`. The hand-over then says that nobody has tried the document out.
-- It costs four agents with 70,000 to 100,000 tokens each and a few minutes, for a short version of 14 to 20 pages.
+- It costs four agents with 70,000 to 100,000 tokens each and a few minutes, for a short version of 14 to 20 pages. The [comparison with the code](#comparing-with-the-code) costs about 500 tokens for each text.
 
 ## Stack
 
@@ -195,14 +195,15 @@ A list of parts does not explain a system. The reader understands it by followin
 
 Give the `role` in the options of a page: `page('...', {id: 'run-1', role: 'run', from: ['run'], proof: 'order'}, ...)`. Any blocks and most ready pages can fill it. Steps of one run may look alike in a row, other pages may not.
 
-The build stops without a run, two to five ideas, a local start and the changes, and in the short version also when they stand in another order. Two pages depend on the target:
+The build stops without a run, two to five ideas, a local start and the changes, and in the short version also when they stand in another order. Some of it depends on the target:
 
 | `role` | Needed when | Not needed after all |
 |---|---|---|
 | `silent` | The document is about a pull request: `base` in `project.json` names where it started | A reason in `noPage` of `project.json`: `{"silent": "every error reaches the user, see the table of errors"}` |
-| `limits` | The texts name three or more different spans of time | A reason in `noPage`, too |
+| `limits` | The texts name three or more different limits: spans of time, repeats ("5 attempts"), amounts ("at most 20 orders") | A reason in `noPage`, too |
+| `run` with `result: 'before'` | The document is about a pull request | A reason in `noPage`: `{"before": "the endpoint is new"}` |
 
-**One real run.** Take the most usual one, not the most interesting one. Three to six steps, and each shows data taken from the record, see [Evidence](#evidence). The path from the input to the result must be complete.
+**One real run.** Take the most usual one, not the most interesting one. Three to six steps, never fewer than two, and each names its place in the code (a file, a class, a function or the endpoint) and shows data taken from the record, see [Evidence](#evidence). The path from the input to the result must be complete.
 
 | The document is about | The run is |
 |---|---|
@@ -211,6 +212,8 @@ The build stops without a run, two to five ideas, a local start and the changes,
 | A library | One call, from the arguments to the returned value |
 | Infrastructure | One change being applied, from the file to the running resource |
 | A whole codebase | One scenario through its main parts |
+
+For a pull request, say which result a step shows: `{role: 'run', result: 'before'}`, `'after'`, or `['before', 'after']` for a page with both pieces of data. An overview of the change is no step of the run, so it gets no `role`.
 
 It cannot be started without keys or hardware you do not have? Follow a test or the code, mark the pages with `from: ['read']` and say it when you hand the document over.
 
@@ -286,7 +289,7 @@ A fifth of the pages gives most of the understanding. The reader gets it in 10â€
 - **Then the story in the order of [Structure](#structure)**, with pages of the full version taken over by `reuse('id')`: who talks to whom and the words, the real run, the ideas, the tree and the one function to know, the main failure, for a pull request the silent stops, the limits, the local start, the changes. The stack and the complaints stay in the full version if there is no room. Give such a page an `id` in `pages.mjs`. A page is never copied, so the two versions cannot disagree.
 - **Last page: three questions** about the main thing, not taken from the full version. Their answers are added by themselves.
 - **How to choose a page**: would a newcomer make a mistake or get lost in the first week without it? If not, leave it out. Rare cases, reference lists, all endpoints and all classes stay in the full version.
-- A page that needs a chapter of explanation first is the wrong page. Make a simpler one for `short.mjs`.
+- A page that needs a chapter of explanation first is the wrong page. Make a simpler one for `short.mjs`. Pages with a `role` are the exception: when both versions are made, they stand in `pages.mjs` and are taken over.
 - **Only the short one asked for**: study the code just as carefully, but write all pages in `short.mjs` with the same blocks. `reuse` and `pages.mjs` are not needed then.
 
 ## The HTML document

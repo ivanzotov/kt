@@ -26,14 +26,17 @@ export const EXPECTED = ['legend', 'glossary', 'stack', 'size', 'tree', 'firstFi
 // ---- the story: the run, the ideas, the code, what goes wrong, the local start, the changes
 
 /** Roles that may be missing for a reason in noPage of project.json. */
-const MAY_MISS = ['silent', 'limits']
+const MAY_MISS = ['silent', 'limits', 'before']
 
 export function checkReasons({project, say}) {
-  for (const k of Object.keys(project.noPage ?? {})) if (!MAY_MISS.includes(k)) say('settings', `project.json: noPage["${k}"]: only ${MAY_MISS.join(' and ')} may be left out for a reason`)
-  if (project.noPage?.silent && !project.base) say('settings', 'project.json: noPage["silent"] is not needed: only a document about a pull request, with base in project.json, must have this page')
+  for (const k of Object.keys(project.noPage ?? {})) if (!MAY_MISS.includes(k)) say('settings', `project.json: noPage["${k}"]: only ${MAY_MISS.join(', ')} may be left out for a reason`)
+  for (const k of ['silent', 'before']) if (project.noPage?.[k] && !project.base) say('settings', `project.json: noPage["${k}"] is not needed: only a document about a pull request, with base in project.json, must have this page`)
 }
 
 const WORDING = JSON.parse(fs.readFileSync(new URL('./wording.json', import.meta.url), 'utf8'))
+
+/** What a document says itself: no code, no data and no questions. */
+const textsOf = (pages) => pages.filter((p) => !['questions', 'cover'].includes(p.pattern)).flatMap((p) => p.texts ?? []).filter((t) => !['code', 'example', 'shot', 'ask'].includes(t.kind)).map((t) => String(t.text ?? t.raw))
 
 /** The different spans of time a document names, in seconds: {10: 'ten seconds'}. A made-up number, listed in numbers of project.json, is no limit. */
 export function timesOf(pages, project) {
@@ -42,24 +45,79 @@ export function timesOf(pages, project) {
   const valueOf = (table, word) => Object.entries(table).find(([re]) => new RegExp(`^(?:${re})$`, 'iu').test(word))?.[1]
   const amount = new RegExp(`(?<![\\p{L}\\d.,:])(\\d+(?:[.,]\\d+)?|${Object.keys(numbers).join('|')})[\\s\u00a0-]*(${unit})(?![\\p{L}\\d])`, 'giu')
   const once = new RegExp(`(?<!\\p{L})(?:${every})\\s+(${unit})(?![\\p{L}\\d])`, 'giu')
-  for (const {raw, text, kind} of pages.filter((p) => !['questions', 'cover'].includes(p.pattern)).flatMap((p) => p.texts ?? [])) {
-    if (['code', 'example', 'shot', 'ask'].includes(kind)) continue
-    const said = String(text ?? raw)
+  for (const said of textsOf(pages)) {
     for (const [whole, n, word] of said.matchAll(amount)) if (!(n in (project.numbers ?? {}))) found[(valueOf(numbers, n) ?? Number(n.replace(',', '.'))) * valueOf(units, word)] ??= whole
     for (const [whole, word] of said.matchAll(once)) found[valueOf(units, word)] ??= whole
   }
   return found
 }
 
-function checkStory({pages, project, say}) {
+/** Every limit a document names: the spans of time, how often something is repeated, and what stands after "at most". */
+export function limitsOf(pages, project) {
+  const language = project.language?.slice(0, 2), {units, numbers} = WORDING.time[language] ?? WORDING.time.en, {most, again, times} = WORDING.limits[language] ?? WORDING.limits.en
+  const number = `(\\d+(?:[.,]\\d+)?|${Object.keys(numbers).join('|')})`, end = '(?![\\p{L}\\d])', gap = '[\\s\u00a0-]+', found = timesOf(pages, project)
+  const valueOf = (n) => Object.entries(numbers).find(([re]) => new RegExp(`^(?:${re})$`, 'iu').test(n))?.[1] ?? Number(n.replace(',', '.'))
+  // "at most 20 orders", but not "at most one order", which is a rule, and not "at most 10 seconds", which is a time.
+  const upTo = new RegExp(`(?<!\\p{L})(?:${most})${gap}${number}(?:[\\s\u00a0-]*(\\p{L}+))?`, 'giu'), time = new RegExp(`^(?:${Object.keys(units).join('|')})$`, 'iu'), often = new RegExp(`^(?:${times})$`, 'iu')
+  // "5 retries", "repeats the call 5 times". "The card is charged 2 times" is a result and no limit.
+  const tries = [new RegExp(`(?<![\\p{L}\\d.,:])${number}${gap}(?:${again})${end}`, 'giu'), new RegExp(`(?<!\\p{L})(?:${again})(?!\\p{L})[^.!?\\d]{0,40}?(?<!\\p{L})${number}${gap}(?:${times})${end}`, 'giu')]
+  for (const said of textsOf(pages)) {
+    for (const re of tries) for (const [whole, n] of said.matchAll(re)) if (!(n in (project.numbers ?? {})) && valueOf(n) !== 1) found[`repeat ${valueOf(n)}`] ??= whole
+    for (const [whole, n, word = ''] of said.matchAll(upTo)) {
+      if (n in (project.numbers ?? {}) || valueOf(n) === 1 || time.test(word)) continue
+      const repeat = often.test(word) || new RegExp(`^(?:${again})$`, 'iu').test(word)
+      found[repeat ? `repeat ${valueOf(n)}` : `most ${valueOf(n)} ${word.toLowerCase().slice(0, 4)}`] ??= whole
+    }
+  }
+  return found
+}
+
+/** Has the step data of its own, and a place in the code: a piece of it, an endpoint, a file, a function or a class? */
+const DATA = ['example', 'shot', 'binding']
+const dataOf = (p) => p.pattern === 'beforeAfter' ? 2 : (p.kinds ?? []).filter((k) => DATA.includes(k)).length
+function placed(p, source) {
+  if (p.kinds?.some((k) => ['endpoint', 'code', 'binding'].includes(k))) return true
+  const names = new Set((p.texts ?? []).flatMap((t) => [...String(t.text).matchAll(/`([^`]+)`/g)]).flatMap(([, x]) => [x, ...(x.match(/[A-Za-z_$][\w$]*/g) ?? [])]))
+  const files = new Set(source.files.flatMap((f) => [path.basename(f), path.basename(f).replace(/\.[^.]+$/, ''), f]))
+  return [...names].some((n) => {
+    if (files.has(n)) return true
+    if (!/^[A-Za-z_$][\w$]*$/.test(n)) return false
+    const name = `(?<![\\w$])${n.replace(/\$/g, '\\$&')}`
+    const made = new RegExp(`${name}\\s*(?:<[^>()]*>)?\\(|(?:class|interface|struct|enum|record|trait|object|module|type|def|func|fn)\\s+${name}(?![\\w$])|${name}\\s*[:=]\\s*(?:async\\s*)?(?:function|\\()`)
+    return source.files.some((f) => made.test(source.text(f) ?? ''))
+  })
+}
+
+/** The one real run: step by step, every step with its data and its place in the code. For a pull request with both results. */
+function checkRun({pages, project, source, say}) {
+  const steps = pages.filter((p) => p.role === 'run')
+  if (!steps.length) return
+  if (steps.length < 2) say('story', 'the run has one page. Tell it step by step, from what comes in to what comes out: three to six pages are usual, two are the least')
+  for (const p of steps) {
+    if (!dataOf(p)) say('story', `"${p.title}" is a step of the run and shows no data. Add an example(...) with what comes in or out at this step, or take the role "run" away if the page is an overview`)
+    if (!placed(p, source)) say('story', `"${p.title}" is a step of the run and does not say where in the code it happens. Name the file, the class or the function in code type`)
+  }
+  if (!project.base) return
+  for (const side of SIDES) {
+    if (side === 'before' && project.noPage?.before) continue
+    if (!steps.some((p) => p.result?.includes(side))) say('story', `no step of the run shows the result ${side} the change. A document about a pull request sends the same input to the code before and after it. Mark the page that shows it: {role: 'run', result: '${side}'}, or result: ['before', 'after'] for both on one page${side === 'before' ? '. If there was nothing before, give the reason in noPage of project.json: {"before": "..."}' : ''}`)
+  }
+  for (const p of steps) if (p.result?.length > 1 && dataOf(p) < 2) say('story', `"${p.title}" has the results before and after the change, but only one piece of data. Show both`)
+}
+
+/** What a step of the run of a pull request shows. */
+export const SIDES = ['before', 'after']
+
+function checkStory({pages, project, source, say}) {
   const count = (role) => pages.filter((p) => p.role === role).length, excused = project.noPage ?? {}
   const need = (role, more = '') => { if (!count(role)) say('story', `no page has the role "${role}": ${ROLES[role]}${more}`) }
   const exit = (role) => `. If it is not needed, give the reason in noPage of project.json: {"${role}": "..."}`
   need('run')
+  checkRun({pages, project, source, say})
   if (count('idea') < 2 || count('idea') > 5) say('story', `${count('idea')} pages have the role "idea", two to five are needed: ${ROLES.idea}`)
   if (project.base && !excused.silent) need('silent', `. A document about a pull request needs this page${exit('silent')}`)
-  const times = Object.values(timesOf(pages, project))
-  if (times.length > 2 && !excused.limits) need('limits', `. The texts name ${times.length} different ones: ${times.slice(0, 5).map((t) => `"${t}"`).join(', ')}${exit('limits')}`)
+  const limits = Object.values(limitsOf(pages, project))
+  if (limits.length > 2 && !excused.limits) need('limits', `. The texts name ${limits.length} different ones: ${limits.slice(0, 5).map((t) => `"${t}"`).join(', ')}${exit('limits')}`)
   need('local')
   need('change')
 }
@@ -79,7 +137,7 @@ function checkOrder({pages, say}) {
 
 // ---- the short version
 
-export function checkShort({kit, project, say, template}) {
+export function checkShort({kit, project, source, say, template}) {
   const {pages} = kit, model = fs.readFileSync(path.join(template, 'short.mjs'), 'utf8')
   // The contents and the answers come by themselves.
   const total = pages.length + 2
@@ -87,8 +145,10 @@ export function checkShort({kit, project, say, template}) {
   if (pages[1]?.pattern !== 'essentials') say('short', 'the page after the cover must be essentials(...): the whole module in six sentences')
   if (pages.at(-1)?.pattern !== 'questions' || pages.filter((p) => p.pattern === 'questions').length !== 1) say('short', 'the last page must be questions(...), once: three questions about the main thing')
   for (const [kinds, why] of SHORT) if (!pages.some((p) => kinds.includes(p.pattern) || kinds.includes(p.role) || (!['failure', 'meet'].includes(p.pattern) && p.kinds?.some((k) => kinds.includes(k))))) say('short', `the short document has no ${kinds.join(' or ')}: ${why}`)
-  checkStory({pages, project, say})
+  checkStory({pages, project, source, say})
   checkOrder({pages, say})
+  // Both versions tell one story. A page written twice would sooner or later say two things.
+  if ((project.versions ?? ['full', 'short']).includes('full')) for (const p of pages) if (p.role && !p.reused) say('story', `"${p.title}" has the role "${p.role}" and is written in short.mjs, so the full version does not have it. Move it to pages.mjs with an id and take it over: reuse('${p.id ?? '<id>'}')`)
   const judged = pages.filter((p) => p.pattern === 'assessment').length
   if (judged > 1) say('short', `${judged} assessments are too many for a short document. Take the one list of priorities instead`)
   const titles = pages.map((p) => p.title)
@@ -113,7 +173,7 @@ export function checkComplete({kit, project, work, source, say, template, found}
     if (opener.chapter < 7 && count(own.at(-2), 'judge') !== 6) say('chapters', `${name}: the page before the questions must be the assessment, six judge blocks`)
     if (count(own.at(-2), 'judge') === 6 && !/t-warn|t-bad/.test(own.at(-2).html.replace(/<span class="from">[\s\S]*?<\/span>/g, ''))) say('chapters', `${name}: the assessment only praises. Name what could be better`)
   }
-  checkStory({pages, project, say})
+  checkStory({pages, project, source, say})
   const has = (kind) => pages.some((p) => p.kinds?.includes(kind))
   for (const [kind, why] of [['map', 'who talks to whom'], ['sequence', 'the order of calls'], ['steps', 'a failure in time'], ['matrix', 'who does what to what'], ['stat', 'the size of the module']]) if (!has(kind)) say('chapters', `there is no ${kind} in the whole document: ${why}`)
   const codePages = pages.filter((p) => p.kinds?.includes('code')).length

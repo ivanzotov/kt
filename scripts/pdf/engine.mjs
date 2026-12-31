@@ -204,7 +204,7 @@ export async function inspect(folder, mode = 'check', {browser = true, short = f
   if (kit.pages[0]?.kind !== 'cover') { say('order', 'the first page must be the cover'); return {problems} }
   if (kit.left().length) kit.pages.at(-1).problems.push(...kit.left())
   if (mode === 'build' && skill.screens !== false) checkScreens({pages: kit.pages, project, found, short, say})
-  if (mode === 'build' && short) skill.checkShort({kit, project, say, template: skill.template})
+  if (mode === 'build' && short) skill.checkShort({kit, project, source, say, template: skill.template})
   else if (mode === 'build') skill.checkComplete({kit, project, work, source, say, template: skill.template, found})
   kit.answerPages()
   skill.finishPages?.({pages: kit.pages, kit, project, work, short})

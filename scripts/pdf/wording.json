@@ -188,6 +188,18 @@
    "somebody has never seen|never seen (the|this) code": "new developer"
   }
  },
+ "limits": {
+  "en": {
+   "most": "at most|up to|no more than|not more than|a maximum of|a limit of|limited to",
+   "again": "retr(?:y|ies|ied|ying)|repeat(?:s|ed)?|attempts?|tries",
+   "times": "times"
+  },
+  "ru": {
+   "most": "не больше|не более|максимум|самое большее|ограничен\\p{L}*(?: до)?",
+   "again": "повтор\\p{L}*|попыт\\p{L}*",
+   "times": "раза?"
+  }
+ },
  "time": {
   "en": {
    "units": {

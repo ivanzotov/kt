@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.1
+
+- **The run is really a run.** The build stops when it has only one page, or when a step shows no data or does not say where in the code it happens.
+- **A pull request shows both results.** Mark the steps with `result: 'before'`, `'after'` or both. If there was nothing before, give the reason in `noPage`: `{"before": "..."}`.
+- **Both versions tell one story.** A page with a `role` stands in `pages.mjs`, and the short version takes it over.
+- **Repeats and amounts count as limits**, not only spans of time: "5 attempts", "at most 20 orders".
+- The README says what the comparison with the code and the test on a newcomer cost.
+
 ## 0.16.0
 
 - **A new structure.** The short version tells how the system works before it shows where the code is: the map, one real run step by step with its data, two to five ideas with their reasons, the code, what goes wrong, the local start, frequent changes. Every page of this story has a `role`. The build stops when a role is missing or, in the short version, stands in the wrong place.

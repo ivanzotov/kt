@@ -20,7 +20,7 @@ import {checkQuestions, countPoints, handOver, openAnswers} from '../../scripts/
 import {isVisual} from '../../scripts/pdf/survey.mjs'
 import {makeReader} from '../../scripts/pdf/reader.mjs'
 import {main} from '../../scripts/pdf/engine.mjs'
-import {timesOf} from '../../scripts/pdf/complete.mjs'
+import {limitsOf, timesOf} from '../../scripts/pdf/complete.mjs'
 import {inspect, next, python, tryHtml} from '../../scripts/pdf/kt.mjs'
 
 const work = path.resolve(process.argv[2])
@@ -158,9 +158,15 @@ const cases = [
   ['a short version without the changes', 'story', 'no page has the role "change"', 'short.mjs', "reuse('change')\n", '', false, 'build'],
   ['a full version without a local start', 'story', 'no page has the role "local"', 'pages.mjs', "id: 'local', role: 'local'", "id: 'local'", false, 'build'],
   ['a pull request without the silent stops', 'story', 'no page has the role "silent"', 'project.json', '"scope":', '"base": "HEAD", "scope":', false, 'build', true],
-  ['a role left out that every document needs', 'settings', 'only silent and limits', 'project.json', '"notInCode": {}', '"notInCode": {}, "noPage": {"local": "it cannot be started here"}'],
+  ['a role left out that every document needs', 'settings', 'only silent, limits, before', 'project.json', '"notInCode": {}', '"notInCode": {}, "noPage": {"local": "it cannot be started here"}'],
   ['a reason that is not needed', 'settings', 'noPage["silent"] is not needed', 'project.json', '"notInCode": {}', '"notInCode": {}, "noPage": {"silent": "every error reaches the user"}'],
   ['a page left out without a reason', 'settings', 'needs a reason', 'project.json', '"notInCode": {}', '"notInCode": {}, "noPage": {"limits": ""}'],
+  ['a step of the run without data', 'story', 'shows no data', 'pages.mjs', "  [5, 2, example({title: 'What is kept for the cart'", "  [5, 2, tile({icon: 'lock', tone: 'none', title: 'Lock', text: 'One cart, one request'})],\n  // [5, 2, example({title: 'What is kept for the cart'", false, 'build'],
+  ['a step of the run without a place in the code', 'story', 'does not say where in the code', 'pages.mjs', /`lockById` lets(.*\n.*)`findByCart` finds(.*\n.*)`setAside` in `Stock` takes/, 'The lock lets$1The search finds$2The stock takes', false, 'build'],
+  ['a run on one page', 'story', 'the run has one page', 'short.mjs', "reuse('run-1')\nreuse('run-2')\nreuse('run-3')\nreuse('screen')\n", "reuse('run-1')\n", false, 'build'],
+  ['a result that does not exist', 'options', "result is 'before', 'after'", 'pages.mjs', "{id: 'run-1', role: 'run'", "{id: 'run-1', role: 'run', result: 'later'"],
+  ['a result on a page that is no run', 'options', "only a page with role: 'run'", 'pages.mjs', "role: 'limits'", "role: 'limits', result: 'after'"],
+  ['a run that only the short version has', 'story', "take it over: reuse('own-run')", 'short.mjs', /reuse\}\) => \{([\s\S]*?)reuse\('run-1'\)\n/, "reuse, page, tile}) => {$1page('A second click changes nothing at all', {id: 'own-run', role: 'run', from: ['read']}, [12, 2, tile({wide: true, icon: 'cursor-click', tone: 'none', title: 'One click', text: 'The method `pay` saves one order'})])\n", false, 'build'],
   ['a short version that is too short', 'short', 'has 9 pages', 'short.mjs', "reuse('map')\nreuse('words')\nreuse('meet')\n// One real run, step by step.\nreuse('run-1')\nreuse('run-2')\nreuse('run-3')\nreuse('screen')\n// The ideas behind it.\nreuse('idea-lock')\nreuse('idea-book')\n// Where it is in the code.\nreuse('tree')\nreuse('code')\n", '', false, 'build'],
   ['a short version without the main thing first', 'short', 'must be essentials', 'short.mjs', "essentials(null, {from: ['read']}, {", "reuse('map')\nessentials(null, {from: ['read']}, {", false, 'build'],
   ['a page twice in the short version', 'short', 'two pages have the title', 'short.mjs', "reuse('words')", "reuse('words')\nreuse('words')", false, 'build'],
@@ -285,8 +291,20 @@ try {
   if (turn(3)) {
     const story = async (short = true) => (await inspect(work, 'build', {browser: false, short})).problems.filter((x) => x.id === 'story')
     if ((await story()).length || (await story(false)).length) fail('the story of the sample is complete', '', await story())
-    put('project.json', ['"scope":', '"base": "HEAD", "noPage": {"silent": "every error reaches the buyer"}, "scope":'])
+    put('project.json', ['"scope":', '"base": "HEAD", "noPage": {"silent": "every error reaches the buyer", "before": "nobody could pay before"}, "scope":'])
+    const sides = (given) => ["{id: 'run-2', role: 'run'", `{id: 'run-2', role: 'run', result: ${given}`]
+    put('pages.mjs', sides("'after'"))
     if ((await story()).length) fail('a reason instead of the silent stops', '', await story())
+    restore()
+    // A pull request shows both results. The page run-3 has two pieces of data, run-2 has one.
+    put('project.json', ['"scope":', '"base": "HEAD", "noPage": {"silent": "every error reaches the buyer"}, "scope":'])
+    const none = await story()
+    for (const side of ['before', 'after']) if (!none.some((x) => x.text.includes(`shows the result ${side} the change`))) fail(`a pull request without the result ${side}`, '', none)
+    put('pages.mjs', sides("['before', 'after']"))
+    const half = await story()
+    if (half.length !== 1 || !half[0].text.includes('only one piece of data')) fail('both results with one piece of data', '', half)
+    put('pages.mjs', ["{id: 'run-3', role: 'run'", "{id: 'run-3', role: 'run', result: ['before', 'after']"])
+    if ((await story()).length) fail('a pull request with both results', '', await story())
     restore()
     const cut = ["reuse('limits')\n", ''], third = ["title: 'Search', text: '", "title: 'Search', text: 'It takes 200 ms at most. "]
     put('short.mjs', cut)
@@ -302,6 +320,12 @@ try {
       ['en', 'It waits ten seconds, 10 s at most, then 15 minutes. Once a day it cleans up', '10,900,86400'], ['en', 'Version 3 has 4 sections at 14:00:10 and 5 minor changes', ''], ['en', 'Anna was away for 20 minutes', '', {20: 'how long Anna was away'}],
       ['ru', 'Ждёт десять секунд, раз в минуту проверяет, через 2 часа удаляет', '10,60,7200'], ['ru', 'Осталось 3 части, 5 минусов и 2 частых случая', ''],
     ]) if (spans(language, text, numbers) !== wanted) fail('spans of time in a text', `${text}: ${spans(language, text, numbers)}, expected ${wanted}`)
+    const limits = (language, text, numbers) => Object.keys(limitsOf([{texts: [{text, kind: 'tile'}, {text: 'at most 77 rows', kind: 'code'}]}], {language, numbers})).join()
+    for (const [language, text, wanted, numbers] of [
+      ['en', 'It repeats the call at most 5 times. A page holds up to 20 orders. The file is limited to 10 MB', 'repeat 5,most 20 orde,most 10 mb'], ['en', 'After three attempts it stops. It retries the call 3 times', 'repeat 3'],
+      ['en', 'The card is charged 2 times. At most one order for a cart. Two tests pass', ''], ['en', 'It waits at most 10 seconds', '10'], ['en', 'Anna buys at most 4 books', '', {4: 'what Anna wants'}],
+      ['ru', 'Повторяет запрос 5 раз, не больше 20 заказов, ждёт не более 10 секунд', '10,repeat 5,most 20 зака'], ['ru', 'Карта списана 2 раза, не больше одного заказа. До PR 12 было иначе', ''],
+    ]) if (limits(language, text, numbers) !== wanted) fail('limits in a text', `${text}: ${limits(language, text, numbers)}, expected ${wanted}`)
   }
 
   // Advice is said and stops nothing, a sign that deceives still stops.

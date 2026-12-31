@@ -3,7 +3,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {checkFacts, facts} from './truth.mjs'
 import {checkNewcomer, handOver, newcomer} from './newcomer.mjs'
-import {EXPECTED, ROLES, checkComplete, checkReasons, checkShort} from './complete.mjs'
+import {EXPECTED, ROLES, SIDES, checkComplete, checkReasons, checkShort} from './complete.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 
@@ -38,10 +38,12 @@ export default {
   // Why the document has no page of a role that is not always needed: {limits: 'a reason in words'}.
   settings: ['noPage'],
   reasons: ['noPage'],
-  pageOptions: ['role'],
-  page: ({role}, {problem, title}) => {
+  pageOptions: ['role', 'result'],
+  page: ({role, result}, {problem, title}) => {
     if (role !== undefined && !Object.hasOwn(ROLES, role)) problem('options', `page "${title}": there is no role "${role}". Roles: ${Object.entries(ROLES).map(([k, v]) => `${k} (${v})`).join('; ')}`)
-    return {record: {role}}
+    const sides = result === undefined ? undefined : [].concat(result)
+    if (sides && (role !== 'run' || !sides.length || sides.some((x) => !SIDES.includes(x)))) problem('options', `page "${title}": result is ${SIDES.map((x) => `'${x}'`).join(', ')} or both in a list, and only a page with role: 'run' has it`)
+    return {record: {role, result: sides}}
   },
   // The steps of one run show one kind of thing after another.
   series: (page) => page.role === 'run' && 'run',

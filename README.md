@@ -109,6 +109,8 @@ page 12  there is no recorded run "three-servers"
 
 No script can tell whether a sentence is true. So a fresh agent compares every sentence with the code, and nothing is made while one is wrong or unsure. A person who knows the module should read it too.
 
+These readers cost time and tokens. In a trial on a small shop, comparing about 620 texts with the code took about 300,000 tokens. The test on a newcomer takes four agents with 70,000 to 100,000 tokens each. Each of the two took a few minutes, without the corrections. A larger module costs more.
+
 ## How it works
 
 1. **Reads** the code, tests, git history and documents, and asks the owner up to seven questions.
