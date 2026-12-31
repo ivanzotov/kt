@@ -20,10 +20,12 @@ export const pageMarks = (pages) => Object.fromEntries(pages.filter((p) => p.id)
 
 const ONLY = 'Open nothing outside this folder'
 const tasks = {
-  questions: ({repo, commit, base, scope, name, purpose, first}) => `# Write questions about a system
-
+  questions: ({repo, commit, base, scope, name, purpose, first, subject}) => `# Write questions about a system
+${subject ? `
+The document teaches a technology: ${subject.name}. Where this task says "code", take the saved documentation in \`sources\` and the files that were tried. Ask what a developer has to know who will use it from tomorrow on. That a question could be answered from general knowledge does not matter here.
+` : ''}
 The system: ${name}.${purpose ? ` ${purpose}` : ''}
-The code is in \`${repo}\`, commit \`${commit}\`${base ? `. It is a change, compare it with \`${base}\`` : ''}. The part that matters: ${scope.map((s) => `\`${s}\``).join(', ')}.
+The code is in \`${repo}\`${subject ? '' : `, commit \`${commit}\``}${base ? `. It is a change, compare it with \`${base}\`` : ''}. The part that matters: ${scope.map((s) => `\`${s}\``).join(', ')}.
 
 Somebody is writing a document that explains this code. **Do not look for that document, and open nothing outside the code except for this folder.** Your questions show whether the document teaches, so its author must not see them before they are answered.
 
@@ -49,13 +51,14 @@ That is all you may know. ${ONLY}: no code, no document, no search. Answer every
 
 Write \`answers.json\` into this folder: \`{"1": "...", "2": "..."}\`.
 `,
-  newcomer: ({name, count}) => `# Learn a system from a document
+  newcomer: ({name, count, subject}) => `# Learn a system from a document
 
 You are a developer who starts to work on ${name} today. You have never seen the code. ${ONLY}: no code, no search. What you know of similar systems is no answer.
 
 1. Look at all ${count} pictures in \`pages\`, one after another, like a reader. Open \`questions.md\` only after that.
 2. Answer every question in one to three sentences, only from the document. You may go back to the pages. If the document does not say it, write "not in the document".
-3. Say where you stumbled: pages that were hard to understand, words nobody explained, two pages that say different things.
+3. ${subject ? `You may know ${subject.name} already. That does not count: an answer needs the number of the page that says it, and without that page it is "not in the document".
+4. ` : ''}Say where you stumbled: pages that were hard to understand, words nobody explained, two pages that say different things.
 
 Write \`answers.json\` into this folder: \`{"1": {"answer": "...", "page": 5}, "2": {"answer": "not in the document"}, "stumbled": ["page 7: ..."]}\`.
 `,
@@ -136,7 +139,7 @@ export async function newcomer(rest, {option}) {
     return open.length ? 1 : 0
   }
   const purpose = pages.find((p) => p.pattern === 'essentials')?.texts.find((t) => t.body)?.text ?? ''
-  const about = {name: project.title, purpose, repo: repoFolder(work, project), commit: source.commit, base: project.base, scope: project.scope ?? ['.']}
+  const about = {name: project.title, purpose, repo: repoFolder(work, project), commit: source.commit, base: project.base, scope: project.scope ?? ['.'], subject: project.subject}
   const stop = (lines) => { console.log(lines.join('\n')); return 1 }
 
   // 1. The questions, from the code alone.
@@ -145,7 +148,9 @@ export async function newcomer(rest, {option}) {
     if (!questions) put(at('1-questions/task.md'), tasks.questions({...about, first: 1}))
     return stop([...wrong, `Step 1 of 4. ${questions ? 'Let the same agent correct its questions' : 'Give this task to a fresh agent that has not seen the document'}: ${at('1-questions/task.md')}`, 'You have written the document, so do not open its questions.json before the answers are there', `Then: ${me} ${rest[0] ?? '.'}`])
   }
-  const answers = {control: given(at('2-control/answers.json')), newcomer: given(at('3-newcomer/answers.json'))}
+  // An agent knows a public technology without any document, so a control reader would only show that. What counts is whether the document says it.
+  const known = !!project.subject, answers = {control: known ? Object.fromEntries(questions.map((_, i) => [i + 1, '(no answer)'])) : given(at('2-control/answers.json')), newcomer: given(at('3-newcomer/answers.json'))}
+  if (known && answers.newcomer) for (const [n, a] of Object.entries(answers.newcomer)) if (n !== 'stumbled' && !(Number(a?.page) > 0)) answers.newcomer[n] = {answer: 'not in the document'}
   const lacks = (who) => questions.map((_, i) => i + 1).filter((n) => !said(answers[who]?.[n]))
   const list = questions.map((q, i) => `${i + 1}. ${q.question}`).join('\n') + '\n'
 
@@ -161,9 +166,9 @@ export async function newcomer(rest, {option}) {
       for (const f of fs.readdirSync(folder)) if (!f.startsWith('page-')) fs.rmSync(path.join(folder, f))
       put(at('test.json'), JSON.stringify({version: short ? 'short' : 'full', commit: source.commit, pages: now}))
     }
-    put(at('2-control/task.md'), tasks.control(about)); put(at('2-control/questions.md'), list)
+    if (!known) { put(at('2-control/task.md'), tasks.control(about)); put(at('2-control/questions.md'), list) }
     put(at('3-newcomer/task.md'), tasks.newcomer({...about, count: fs.readdirSync(folder).length})); put(at('3-newcomer/questions.md'), list)
-    return stop([`Step 2 of 4. Give each task to a fresh agent of its own, both at the same time. Neither may have seen the code, the document or your work:`,
+    return stop([known ? 'Step 2 of 4. Give this task to a fresh agent that has not seen your work:' : `Step 2 of 4. Give each task to a fresh agent of its own, both at the same time. Neither may have seen the code, the document or your work:`,
       ...[['control', '2-control'], ['newcomer', '3-newcomer']].filter(([who]) => lacks(who).length).map(([who, f]) => `  ${at(f, 'task.md')}${answers[who] ? `    (no answer yet to ${lacks(who).join(', ')})` : ''}`), `Then: ${me} ${rest[0] ?? '.'}`])
   }
 
@@ -180,13 +185,13 @@ export async function newcomer(rest, {option}) {
   }
 
   // 4. The result, and what follows from it.
-  const test = {at: new Date().toISOString(), by, ...given(at('test.json')), asked: questions.length, left: sum.left, points: sum.points, most: sum.most, control: sum.control, stumbled: [].concat(answers.newcomer.stumbled ?? []).map(String), questions: sum.rows}
+  const test = {at: new Date().toISOString(), by, ...(known && {known}), ...given(at('test.json')), asked: questions.length, left: sum.left, points: sum.points, most: sum.most, control: sum.control, stumbled: [].concat(answers.newcomer.stumbled ?? []).map(String), questions: sum.rows}
   put(result, JSON.stringify(test, null, 1))
   console.log(['Step 4 of 4.', resultLine(test), ...test.stumbled.map((x) => `Stumbled: ${x}`), ...openAnswers(test, now), `The answers are in ${at('3-newcomer/answers.json')}, the key in ${at('1-questions/questions.json')}. A page that is corrected now is not tested again`].join('\n'))
   return openAnswers(test, now).length ? 1 : 0
 }
 
-const resultLine = (t) => `A newcomer (${t.by === 'people' ? 'a person' : 'an AI agent, not a person'}) who had only the ${t.version} version got ${t.points} of ${t.most} points. Without the document it was ${t.control}. ${t.left} of ${t.asked} questions count, the others can be guessed`
+const resultLine = (t) => `A newcomer (${t.by === 'people' ? 'a person' : 'an AI agent, not a person'}) who had only the ${t.version} version got ${t.points} of ${t.most} points. ${t.known ? 'This shows that the document has the answers, not that a person understands it: an agent may have known the technology before' : `Without the document it was ${t.control}. ${t.left} of ${t.asked} questions count, the others can be guessed`}`
 
 /** Runs with the strict check. */
 export function checkNewcomer({pages, project, work, say, mode, short}) {

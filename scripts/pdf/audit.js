@@ -69,7 +69,7 @@ document.fonts.ready.then(() => {
     }))
     page.querySelectorAll('.notes li').forEach((li) => {
       const line = page.querySelector(`.code [data-mark="${li.dataset.note}"]`)
-      if (line && Math.abs(box(line).top - box(li).top) > 48) say(`note ${li.dataset.note} is ${round(Math.abs(box(line).top - box(li).top) / 24)} lines away from its code: shorten the notes`)
+      if (line && Math.abs(box(line).top - box(li).top) > 72) say(`note ${li.dataset.note} is ${round(Math.abs(box(line).top - box(li).top) / 24)} lines away from its code: shorten the note above it, or mark a line further down`)
     })
     page.querySelectorAll('.panel, .sheet, .note, .endpoint, .code, .node, .who, .shot > div, .view, .chip, .list.even li, .body tr, .bars i').forEach((e) => {
       const b = box(e)
@@ -156,7 +156,9 @@ document.fonts.ready.then(() => {
       const code = block.querySelector('.code:not(.linked .code)')
       if (code) {
         const low = b.bottom - Math.max(...ink.map((r) => r.bottom))
-        if (low > 108) say(`the code leaves ${round(low)}px empty: take ${Math.floor(low / 96)} rows less, or on a ready page show ${Math.floor(low / 24) - 1} more lines of the file`)
+        // Two pieces of data side by side are as high as the longer one.
+        const beside = [...page.querySelectorAll('.block')].some((o) => o !== block && o.querySelector('.code') && Math.abs(box(o).top - b.top) < 2 && Math.abs(box(o).bottom - b.bottom) < 2 && box(o).bottom - Math.max(...inked(o).map((r) => r.bottom)) <= 108)
+        if (low > 108 && !beside) say(`the code leaves ${round(low)}px empty: take ${Math.floor(low / 96)} rows less, or on a ready page show ${Math.floor(low / 24) - 1} more lines of the file`)
       }
       if (!block.querySelector('.panel, .sheet, .note, .endpoint, .map, .seq, .shot, .view, .code, .notes') && h > 1 && !listed) {
         const low = b.bottom - Math.max(...ink.map((r) => r.bottom))
@@ -227,17 +229,19 @@ document.fonts.ready.then(() => {
     const letters = [...body.querySelectorAll('.block')].filter((b) => !b.querySelector('.code')).reduce((n, b) => n + b.textContent.trim().length, 0)
     if (!visual && icons < 3) say(`text only: ${icons} icons and no picture. Use tiles, steps, a map or a screenshot`)
     if (letters > 1100) say(`${letters} characters are too much for one page: split it`)
-    if (!answers) stats.push({n: i + 1, kind: page.dataset.kind, series: page.dataset.series, visual, table: !!page.querySelector('.sheet:not(.matrix)')})
+    if (!answers) stats.push({n: i + 1, kind: page.dataset.kind, series: page.dataset.series, visual, code: !!page.querySelector('.code'), asks: !!page.querySelector('.ask'), table: !!page.querySelector('.sheet:not(.matrix)')})
   })
 
   // Pages of one series show one thing after another, so they may look alike.
   const together = (a, b) => a.series && a.series === b.series
   stats.forEach((s, i) => {
-    if (i > 1 && s.kind !== 'code' && s.kind === stats[i - 1].kind && s.kind === stats[i - 2].kind && s.n - stats[i - 2].n === 2 && !(together(s, stats[i - 1]) && together(s, stats[i - 2]))) found.push(`pages ${s.n - 2} to ${s.n}: three pages of the kind "${s.kind}" in a row`)
+    // Each of them shows another piece of code or data, so they do not look alike.
+    if (i > 1 && s.kind !== 'code' && ![s, stats[i - 1], stats[i - 2]].every((x) => x.code) && s.kind === stats[i - 1].kind && s.kind === stats[i - 2].kind && s.n - stats[i - 2].n === 2 && !(together(s, stats[i - 1]) && together(s, stats[i - 2]))) found.push(`pages ${s.n - 2} to ${s.n}: three pages of the kind "${s.kind}" in a row`)
   })
-  const tables = stats.filter((s) => s.table).length, plain = stats.filter((s) => !s.visual).length
-  if (stats.length > 9 && tables > stats.length / 4) found.push(`${tables} of ${stats.length} pages are tables. Keep it under a quarter: show the rest as tiles, steps, a matrix or a map`)
-  if (stats.length > 9 && plain > stats.length / 2) found.push(`${plain} of ${stats.length} pages have no diagram, picture, code or number. Keep it under a half`)
+  // A table that goes on over three pages is one table. Questions come with every chapter and are never a picture.
+  const told = stats.filter((s, i) => !s.asks && !(i && !s.visual && together(s, stats[i - 1]))), tables = told.filter((s) => s.table).length, plain = told.filter((s) => !s.visual).length
+  if (told.length > 9 && tables > told.length / 4) found.push(`${tables} of ${told.length} pages are tables. Keep it under a quarter: show the rest as tiles, steps, a matrix or a map`)
+  if (told.length > 9 && plain > told.length / 2) found.push(`${plain} of ${told.length} pages have no diagram, picture, code or number. Keep it under a half`)
   const out = document.createElement('pre')
   out.id = 'audit'
   out.hidden = true

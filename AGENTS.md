@@ -6,7 +6,7 @@ This repository is one agent skill. The root is the skill folder: whoever instal
 |---|---|
 | `SKILL.md` | The entry point. Loaded whenever the skill runs, so only what both formats need |
 | `references/` | Read only for the format that was asked for |
-| `scripts/pdf/` | The engine of the HTML document and the PDF, run from the skill folder and never copied: `kt.mjs` the command, `engine.mjs` what it does, `profile.mjs` and `complete.mjs` what only a knowledge transfer needs (see [the profile](#the-profile)), `skill.mjs` the fields of a profile, `kit.mjs` the blocks, `patterns.mjs` the ready pages, `icons.json` the icons, `colors.mjs` the palette, `typography.mjs` the scale, the fonts and the small typography, `survey.mjs` what a script finds in the code, `screen.mjs` records a screen and connects it with an answer, `logic.mjs` what can be proved about a page, `signs.mjs` which icon fits a title, `tree.mjs` the files of the module, `voice.mjs` the example and the reading, `words.json` the fixed words and titles, `facts.mjs` code, numbers and proofs, `truth.mjs` the comparison of the texts with the code, `newcomer.mjs` the test on a newcomer, `claims.mjs` arrows, tables and evidence, `wording.json` officialese, `rules.mjs` settings and text, `audit.js` layout, `finish_pdf.py` navigation of a PDF, `reader.mjs` the HTML document with `reader.css`, `reader.js` (what it does by itself), `reader-check.js` (tries it out) and `pack.py` (fonts and pictures) |
+| `scripts/pdf/` | The engine of the HTML document and the PDF, run from the skill folder and never copied: `kt.mjs` the command, `engine.mjs` what it does, `profile.mjs` and `complete.mjs` what only a knowledge transfer needs (see [the profile](#the-profile)), `cards.mjs` the way with the cards, `forms.mjs` the cards about code and `learn.mjs` those about a technology, with the pages they become, `art.mjs` the illustrations drawn for them, `skill.mjs` the fields of a profile, `kit.mjs` the blocks, `patterns.mjs` the ready pages, `icons.json` the icons, `colors.mjs` the palette, `typography.mjs` the scale, the fonts and the small typography, `survey.mjs` what a script finds in the code, `screen.mjs` records a screen and connects it with an answer, `logic.mjs` what can be proved about a page, `signs.mjs` which icon fits a title, `tree.mjs` the files of the module, `voice.mjs` the example and the reading, `words.json` the fixed words and titles, `facts.mjs` code, numbers and proofs, `truth.mjs` the comparison of the texts with the code, `newcomer.mjs` the test on a newcomer, `claims.mjs` arrows, tables and evidence, `wording.json` officialese, `rules.mjs` settings and text, `audit.js` layout, `finish_pdf.py` navigation of a PDF, `reader.mjs` the HTML document with `reader.css`, `reader.js` (what it does by itself), `reader-check.js` (tries it out) and `pack.py` (fonts and pictures) |
 | `assets/pdf/` | What `kt.mjs new` copies into a work folder: sample pages, colours, words, pictures |
 | `assets/video/` | The Remotion template, copied into every new video |
 | `.claude-plugin/` | The plugin manifest and the marketplace entry |
@@ -17,7 +17,8 @@ This repository is one agent skill. The root is the skill folder: whoever instal
 - **No project data.** The repository is public. No names, code, colours or retold designs from real projects. Examples come from the made-up book shop in `.github/sample/shop` and `assets/video/script.md`.
 - **Changing the look?** Follow [references/improving.md](references/improving.md): compare a whole PDF before and after.
 - **Style belongs to the project** the skill runs in. The templates keep placeholder values, and only in `assets/pdf/theme.css`, `colors` of `assets/pdf/project.json` and `assets/video/src/theme.ts`.
-- **A floor and a default, never a ceiling.** Truth, reading and completeness are checked without exception: no document gets better by breaking them. Everything about form (ready pages, titles, how many names in a sentence) is a default with a way out by a reason in `project.json`, so a strong model can do better and a weak one still does well. Do not add modes for strong and weak models.
+- **A floor and a default, never a ceiling.** Truth, reading and completeness are checked without exception: no document gets better by breaking them. Everything about form (ready pages, titles, how many names in a sentence) is a default with a way out by a reason in `project.json`, so a strong model can do better and a weak one still does well. The cards are such a default: what they draw may be changed by hand. Do not add modes for strong and weak models.
+- **What a card allows must fit.** A limit of a card is measured, not guessed: `full_cards.mjs` fills every field to its limit, in English and Russian, and no page may complain. A question of a card names what to read, and its example comes from the book shop.
 - **A new check is first run on the best PDF you have.** If it complains about a good page, the check is wrong, not the page.
 - **A rule that a script can check gets a check**, and `test_pdf.mjs` gets a planted mistake that proves the check works.
 - **The HTML works without `<script>`.** GitHub's preview does not run it. A new feature works with links and CSS alone, or sits in the handlers of `reader.js` and is no loss without them. Never work around the preview's rules. Try a change in Safari and Firefox too, `build` only uses Chrome.
@@ -28,7 +29,7 @@ This repository is one agent skill. The root is the skill folder: whoever instal
 
 Other skills build their documents with this engine: they copy the files of `scripts/pdf/` and keep them equal to the ones here.
 
-- **Only three files know that this is kt**: `kt.mjs`, `profile.mjs` and `complete.mjs`. They hold the name of the command, the sample folder, the ready pages a document must have, the roles of the pages and their order, the check of completeness and the hints of `next`.
+- **Only five files know that this is kt**: `kt.mjs`, `profile.mjs`, `complete.mjs`, `forms.mjs` and `learn.mjs`. They hold the name of the command, the sample folder, the ready pages a document must have, the roles of the pages and their order, the cards, the check of completeness and the hints of `next`.
 - **Every other file of `scripts/pdf/` names no skill.** A message says `${skill.name}.mjs`, and what differs between skills is read from `skill` of `skill.mjs`. A new difference becomes a field there, with a line in the comment of `skill.mjs`.
 - **A field that kt does not set changes nothing in kt.** `sketch` is such a field: with it a page may show a screen that is not built yet, marked on the picture. kt shows only screens that exist.
 
@@ -49,6 +50,17 @@ node .github/scripts/test_pdf.mjs /tmp/kt-pdf/pdf
 node scripts/pdf/kt.mjs sample /tmp/kt-pdf/pdf --short
 node scripts/pdf/kt.mjs sample /tmp/kt-pdf/pdf
 ```
+
+After a change in a card, in `learn.mjs` or in a check, try the way with the cards. The two halves can run side by side, and so can the four fillings:
+
+```bash
+node .github/scripts/test_cards.mjs /tmp/kt-cards code
+node .github/scripts/test_cards.mjs /tmp/kt-cards change
+node .github/scripts/test_cards.mjs /tmp/kt-cards lesson
+cp -R /tmp/kt-cards/lesson /tmp/kt-full && node .github/scripts/full_cards.mjs /tmp/kt-full ru
+```
+
+The best test of a card is a small model that fills it in without help. What it asks twice is a mistake of the card.
 
 After a change in `.github/sample/shop`, record its two pictures again (`sh .github/scripts/screens.sh`): a record belongs to a commit, and the commit of the sample has changed.
 

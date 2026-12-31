@@ -116,7 +116,8 @@ export function checkLogic({pages, project, found, say, advise = () => {}, plain
     if (p.pattern === 'tree') first.tree ??= p
     if (p.pattern === 'firstFiles' || (p.kinds?.includes('code') && !skill.early?.(p))) first.file ??= p
     if (p.pattern === 'size') first.size ??= p
-    if (p.kinds?.includes('code')) first.path ??= p
+    // The usual path is told by code, or by a step of the run.
+    if (p.kinds?.includes('code') || skill.early?.(p)) first.path ??= p
     if (p.kinds?.includes('code') || p.kinds?.includes('sequence')) first.detail ??= p
     if (p.pattern === 'glossary') first.glossary ??= p
     if (p.pattern === 'priorities') first.priorities ??= p

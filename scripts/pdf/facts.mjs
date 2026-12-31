@@ -37,16 +37,19 @@ function cleanCopy(repo, commit, folder) {
 
 export function readSource({work, project, problem}) {
   const repo = repoFolder(work, project)
+  let head
   const source = {facts: {}, proofs: {}, files: [], commit: '', asOf: '', read: () => null, text: () => null, has: () => false, checkExample() {}, checkName() {}, checkText() {}, words: new Set(), scope: [], numbers: new Set(), front: null, changed: null}
   try {
-    source.commit = git(repo, 'rev-parse', 'HEAD')
+    skill.keepRepo?.({work, project, repo})
+    head = git(repo, 'rev-parse', 'HEAD')
+    source.commit = skill.commitOf?.({work, project, repo}) ?? head
   } catch {
     problem('repo', `project.json: repo "${project.repo}" is not a folder of a git repository`)
     return source
   }
 
   // ---- a clean copy of the commit
-  const {copy, files, texts: byFile} = cleanCopy(repo, source.commit, path.join(work, 'out/code'))
+  const {copy, files, texts: byFile} = cleanCopy(repo, head, path.join(work, 'out/code'))
   // A skill may know files of the repository that are no code, like the plan it describes.
   const apart = skill.notCode?.({work, project, repo})
   if (apart) for (const f of files.filter(apart)) { files.splice(files.indexOf(f), 1); delete byFile[f] }
@@ -60,6 +63,8 @@ export function readSource({work, project, problem}) {
   } catch { problem('repo', `project.json: frontend "${project.frontend}" is not a folder of a git repository`) }
   // For a change: {file: 'A' added, 'M' changed, 'D' removed}.
   if (project.base) try {
+    // The code before the change. A run of it may stand beside a run of the new code.
+    source.old = git(repo, 'merge-base', project.base, 'HEAD').trim()
     source.changed = Object.fromEntries(git(repo, 'diff', '--name-status', '--no-renames', `${project.base}...HEAD`).split('\n').filter(Boolean).map((l) => l.split('\t').reverse()))
   } catch { problem('repo', `project.json: base "${project.base}" is not a commit or branch the change started from`) }
   source.has = (part) => texts.some((t) => t.includes(part))
@@ -86,6 +91,9 @@ export function readSource({work, project, problem}) {
   const folder = path.join(work, 'proofs')
   if (fs.existsSync(folder)) for (const f of fs.readdirSync(folder).filter((x) => x.endsWith('.json'))) source.proofs[f.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(folder, f), 'utf8'))
   for (const [name, run] of Object.entries(source.proofs)) for (const line of run.changed ?? []) if (inside(line.slice(3))) problem('proof', `the run "${name}" was made with a changed ${line.slice(3)}. Run it on the code of the commit`)
+
+  // What a run printed is as real as the code, where the document is about what was run.
+  if (skill.runsAreSource?.(project)) for (const run of Object.values(source.proofs)) if (!failed('', run)) { for (const w of `${run.command}\n${run.output}`.match(IDENT) ?? []) source.words.add(w); for (const n of run.output.match(/\d[\d_]*(\.\d+)?/g) ?? []) source.numbers.add(n) }
 
   // ---- numbers: a command, or a match in the output of a recorded run
   const format = new Intl.NumberFormat(project.language, {maximumFractionDigits: 1})
@@ -174,7 +182,8 @@ export function prove({work, project, name, folder, command, expect = []}) {
     return run
   }
   const where = path.resolve(folder ?? repoFolder(work, project))
-  const commit = git(where, 'rev-parse', 'HEAD')
+  if (!folder) skill.keepRepo?.({work, project, repo: where})
+  const commit = (!folder && skill.commitOf?.({work, project, repo: where})) || git(where, 'rev-parse', 'HEAD')
   const started = new Date()
   let exit = 0, output = ''
   try { output = execSync(command + ' 2>&1', {cwd: where, encoding: 'utf8', shell: '/bin/bash', maxBuffer: 1 << 28}) } catch (e) { exit = e.status ?? 1; output = String(e.stdout ?? e.message) }

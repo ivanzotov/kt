@@ -8,7 +8,8 @@ const WORDS = JSON.parse(fs.readFileSync(new URL('./words.json', import.meta.url
 /** The fixed words of a language, with those of the skill. Nothing for a language that words.json does not have. */
 export const wordsOf = (language) => WORDS[language] && {...WORDS[language], ...skill.words?.[language], states: {...WORDS[language].states, ...skill.words?.[language]?.states}}
 /** The fixed words of the language of the document. project.json gives them only for a language that words.json does not have. */
-export const withWords = (project) => ({...project, own: project.words ?? {}, words: {...(wordsOf(String(project.language ?? '').slice(0, 2)) ?? {}), ...project.words}})
+export const withWords = (project) => ({...project, own: project.words ?? {}, words: merged(wordsOf(String(project.language ?? '').slice(0, 2)) ?? {}, skill.moreWords?.(project), project.words)})
+function merged(words, more = {}, own = {}) { const out = {...words, ...more}; for (const k of ['titles', 'heads']) if (more[k]) out[k] = {...words[k], ...more[k]}; return {...out, ...own} }
 
 const NAMES = 'Анна Мария Ольга Елена Наталья Екатерина Юлия Ирина Татьяна Светлана Иван Пётр Дмитрий Алексей Сергей Андрей Михаил Павел Николай Александр Александра Максим Кирилл Денис Виктор Олег Игорь Артём Антон Даша Маша Саша Петя Вася Anna Alice Bob John Mary Maria Jane Peter Emma Olivia Liam Noah James David Sarah Emily Michael Robert Linda Susan Tom Kate Lucy Jack Carol Dave Olga Ivan'.split(' ')
 const stem = (w) => /\p{Script=Cyrillic}/u.test(w) ? (w.length > 3 ? w.slice(0, -1) : w) + '\\p{L}{0,3}' : w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "(?:'s|’s)?"
@@ -78,7 +79,8 @@ export function takeAnswers({work, answers}) {
   const unclear = texts.filter((_, i) => answers[i + 1].trim() === '?')
   const fresh = texts.map((raw, i) => [raw, answers[i + 1].trim()]).filter(([raw, a]) => a !== 'ok' && a !== '?' && a !== raw)
   if (texts.length >= 40 && !fresh.length && Object.keys(answers.worst ?? {}).length < 5) return {problems: ['not one of so many texts was improved. Name the five weakest in "worst": {"12": "why it may stay", ...}, or give them a new wording']}
-  const files = fs.readdirSync(work).filter((f) => /\.mjs$/.test(f)), body = Object.fromEntries(files.map((f) => [f, fs.readFileSync(path.join(work, f), 'utf8')]))
+  // A page made from a card has the text twice: in the page and in the card.
+  const files = fs.readdirSync(work, {recursive: true}).filter((f) => /^[^\\/]+\.mjs$|^cards[\\/][^\\/]+\.json$/.test(f)), body = Object.fromEntries(files.map((f) => [f, fs.readFileSync(path.join(work, f), 'utf8')]))
   const quoted = (s, q) => q + s.replace(/\\/g, '\\\\').split(q).join('\\' + q).replace(/\n/g, '\\n') + q
   const done = new Set(texts.filter((raw) => !unclear.includes(raw) && !fresh.some(([r]) => r === raw)))
   for (const [raw, better] of fresh) {

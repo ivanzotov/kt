@@ -3,6 +3,8 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {checkFacts, facts} from './truth.mjs'
 import {checkNewcomer, handOver, newcomer} from './newcomer.mjs'
+import {BLOCKS, WORDS, cardOf, drawCode, planCode, seriesOf, settle} from './forms.mjs'
+import {checkCopied, checkLearn, drawLearn, keepLab, keepSource, labCommit, learnWords, newLesson, planLearn, settleLearn} from './learn.mjs'
 import {EXPECTED, ROLES, SIDES, checkComplete, checkReasons, checkShort} from './complete.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -12,7 +14,7 @@ export default {
   entry: path.join(HERE, 'kt.mjs'),
   template: path.join(HERE, '../../assets/pdf'),
   expected: EXPECTED,
-  checkComplete,
+  checkComplete: (all) => all.project.subject ? checkLearn(all) : checkComplete(all),
   checkShort,
   steps: [
     ['Make the files run', ['folder', 'settings', 'repo', 'colors', 'theme', 'import', 'content', 'order']],
@@ -36,7 +38,8 @@ export default {
     ],
   },
   // Why the document has no page of a role that is not always needed: {limits: 'a reason in words'}.
-  settings: ['noPage'],
+  // subject: {name, version, home}: the document teaches a technology, see learn.mjs.
+  settings: ['noPage', 'subject'],
   reasons: ['noPage'],
   pageOptions: ['role', 'result'],
   page: ({role, result}, {problem, title}) => {
@@ -45,12 +48,24 @@ export default {
     if (sides && (role !== 'run' || !sides.length || sides.some((x) => !SIDES.includes(x)))) problem('options', `page "${title}": result is ${SIDES.map((x) => `'${x}'`).join(', ')} or both in a list, and only a page with role: 'run' has it`)
     return {record: {role, result: sides}}
   },
-  // The steps of one run show one kind of thing after another.
-  series: (page) => page.role === 'run' && 'run',
+  // The steps of one run show one kind of thing after another, a long table goes on over several pages.
+  series: (page) => page.role === 'run' ? 'run' : seriesOf(page),
   // The run and the ideas come before the tree, and they show the code they are about.
   early: (page) => ['run', 'idea'].includes(page.role),
-  commands: {facts, newcomer},
-  checkPages: (all) => { checkReasons(all); checkFacts(all); checkNewcomer(all) },
+  words: WORDS,
+  moreWords: learnWords,
+  newFolder: newLesson,
+  keepRepo: keepLab,
+  commitOf: labCommit,
+  runsAreSource: (project) => !!project.subject,
+  screens: (project) => !project.subject,
+  cards: (all) => (all.project.subject ? planLearn : planCode)(all),
+  settleCards: (all) => (all.project.subject ? settleLearn : settle)(all),
+  drawCards: (all) => (all.project.subject ? drawLearn : drawCode)(all),
+  cardOf,
+  cardBlocks: BLOCKS,
+  commands: {facts, newcomer, source: keepSource},
+  checkPages: (all) => { checkReasons(all); checkCopied(all); checkFacts(all); checkNewcomer(all) },
   handOver,
   artifact: 'Knowledge transfer',
 }

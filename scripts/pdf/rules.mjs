@@ -21,7 +21,8 @@ export function checkSettings({project, say, template, work}) {
   if (!Array.isArray(project.scope) || !project.scope.length) say('settings', 'project.json: scope is a list of folders or files the document explains')
   for (const k of ['notInCode', 'numbers', 'leaveOut', 'icons', 'ownDesign', 'indirect', 'notInStack', 'noLogo', 'style', 'example', ...(skill.reasons ?? [])]) for (const [name, why] of Object.entries(project[k] ?? {})) if (typeof why !== 'string' || why.trim().length < 8) say('settings', `project.json: ${k}["${name}"] needs a reason in words`)
   for (const k of Object.keys(project.icons ?? {})) if (k in ICONS) say('settings', `project.json: the icon "${k}" is in the set already and means "${ICONS[k]}". Remove it from icons`)
-  for (const k of Object.keys(project.ownDesign ?? {})) if (!skill.expected.includes(k)) say('settings', `project.json: ownDesign["${k}"]: there is no such ready page. Close: ${nearest(k, skill.expected)}`)
+  const ready = [...skill.expected, 'beforeAfter', 'screenData']
+  for (const k of Object.keys(project.ownDesign ?? {})) if (!ready.includes(k)) say('settings', `project.json: ownDesign["${k}"]: there is no such ready page. Close: ${nearest(k, ready)}`)
   for (const [word, x] of Object.entries(project.terms ?? {})) {
     for (const k of Object.keys(x ?? {})) if (!['instead', 'known'].includes(k)) say('settings', `project.json: terms["${word}"] has "${k}". Use instead: [other names not to write] and known: "why the reader understands it before it is explained"`)
     if (!Array.isArray(x?.instead)) say('settings', `project.json: terms["${word}"] needs instead: the other names of this thing, which the document must not use. [] if there are none`)
@@ -156,7 +157,9 @@ export function checkTexts({page, project, source, lines, say}) {
       short.add(abbr)
       say('terms', `the abbreviation "${abbr}" is not explained. Add it to terms in project.json and explain it on a page, or write it out in words`)
     }
-    if (letters && own.replace(/[^\p{L}]/gu, '').length > 24 && !letters.test(own)) say('language', `not in the language of the document: "${open.slice(0, 50)}"`)
+    // The title of a page elsewhere stays as it is there.
+    const foreign = text.replace(/`[^`]*`|\[[^\]]*\]\(https?:[^)]*\)|«[^»]*»|"[^"]*"/g, ' ')
+    if (letters && foreign.replace(/[^\p{L}]/gu, '').length > 24 && !letters.test(foreign)) say('language', `not in the language of the document: "${open.slice(0, 50)}"`)
     // Long sentences and officialese.
     for (const [bad, better] of Object.entries(WORDING.officialese[project.language?.slice(0, 2)] ?? {})) {
       const hit = own.match(new RegExp(`(?<!\\p{L})(?:${bad})(?!\\p{L})`, 'iu'))
@@ -233,7 +236,8 @@ export function checkTerms({pages, project, say, advise = () => {}, plain, short
       continue
     }
     if (!home) { say('terms', `project.json: terms["${word}"]: no page explains it. Put it into the glossary, or name it in explains of its page`); continue }
-    const early = pages.find((p) => p.number < home.number && p.texts?.some((t) => search(word).test(spoken(t))))
+    // The summary and the first page of a chapter say in short what the pages after them explain.
+    const early = pages.find((p) => p.number < home.number && p.pattern !== 'essentials' && !['cover', 'opener'].includes(p.kind) && p.texts?.some((t) => search(word).test(spoken(t))))
     if (early && !known) say('terms', `page ${early.number} (${plain(early.title)}): "${word}" is used, but only page ${home.number} explains it. Say it in other words, explain it here (explains: ['${word}']), or give the reason in known of terms`)
     // The short version may need the reason, because its first page stands before every explanation.
     if (!early && known && !short) (project.versions ?? ['full', 'short']).includes('short') ? advise(`terms["${word}"].known is needed at most by the short version, no page of the full one uses the word before page ${home.number}`) : say('terms', `project.json: terms["${word}"].known is not needed, no page uses the word before page ${home.number}`)

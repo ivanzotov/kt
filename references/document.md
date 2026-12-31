@@ -14,6 +14,8 @@ Contents: [Steps](#steps) · [Evidence](#evidence) · [Comparing with the code](
 
 ## Steps
 
+There are two ways to the same pages. **With the cards** (`kt.mjs new` makes a folder `cards`, and `next` asks) the scripts write `pages.mjs` and `short.mjs` from short answers; this is the usual way, see SKILL.md. **By hand** you write these files yourself: delete the folder `cards` and follow the steps below. Both can be mixed: a page between the marks `// [id]` and `// [/id …]` that you change by hand stays yours, and so does a page you add between them.
+
 At any moment `node <skill>/scripts/pdf/kt.mjs next <work folder>` names the one step to do now and lists what is wrong. Run it again after every step. The order below is the usual one, not a rule: `next` looks only at what the folder holds.
 
 1. **Plan the pages.** List every page: its title, what it says and its ready page or its blocks from [design.md](design.md#grid-and-composition). Read the titles in a row: they should tell the whole story on their own. Then read the blocks in a row: if most pages are tables and lists, plan again.
@@ -44,6 +46,8 @@ At any moment `node <skill>/scripts/pdf/kt.mjs next <work folder>` names the one
 | Command, run in the work folder | What it does |
 |---|---|
 | `kt.mjs next` | The one step to do now. Says "Nothing is left" when the result is made from the pages as they are |
+| `kt.mjs cards` | All open questions at once |
+| `kt.mjs source <https address> [--from <file>]` | For a document made with `--learn`: keeps a page of the documentation in `lab/sources`. `--from` takes a text saved by hand, if the page is drawn by a script |
 | `kt.mjs survey` | The endpoints, tables, settings, tests and libraries a script finds in the module |
 | `kt.mjs read` | The texts nobody has read yet, without the layout. `--answers <file.json>` puts the new wordings into the pages |
 | `kt.mjs facts` | The texts nobody has compared with the code yet, in `out/facts.md`. `--answers <file.json>` takes the answers, `--by author` says that you compared them yourself |
@@ -104,7 +108,8 @@ A script knows that a method exists, not that it does what the text says. The wr
 2. Give the file to a fresh agent that may open the code and nothing else of yours. A long list can go to several agents, each with a range of numbers. Compare about 200 texts at a time.
 3. `kt.mjs facts --answers <file.json>` takes the answers: `"ok"`, `{"wrong": "what is true", "at": "File.java:31"}` or `{"unsure": "why"}`.
 4. **Open the place of every "wrong" before you change a text.** The reader can be mistaken too, and is often strict with a short title. Correct the text, or make it more exact. For an "unsure" one, name the source, give it the [status](#evidence) `'open'` or take it out.
-5. Run `facts` again. It lists only what is new or changed, until nothing is left.
+5. Some texts in the list are false on purpose, about one in forty. If the reader calls one of them "ok", the answers around it are not taken: nobody has really compared them. `facts` says after which numbers a long list may be divided.
+6. Run `facts` again. It lists only what is new or changed, until nothing is left.
 
 The order is **facts, language, facts again**: a text that was reworded is a new claim. If no other agent can be started, compare the texts yourself, line by line, and add `--by author`. The hand-over then says so.
 

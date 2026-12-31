@@ -49,6 +49,30 @@ class Block {
   constructor(kind, sizes, render, data = {}) { Object.assign(this, {kind, sizes, render, ...data}) }
 }
 
+/** The way of an arrow between two boxes of a map, or nothing if there is none. down: leave the first box at its top or bottom. */
+export function route(a, b, {shift: s = 0, down: first} = {}) {
+  const [ax, ay, bx, by] = [a.x + a.w / 2, a.y + a.h / 2, b.x + b.w / 2, b.y + b.h / 2]
+  const beside = a.x + a.w <= b.x || b.x + b.w <= a.x, right = bx > ax, down = by > ay
+  if (Math.abs(ay - by) < 1) {
+    const x1 = right ? a.x + a.w : a.x, x2 = right ? b.x - 6 : b.x + b.w + 6
+    return {points: [[x1, ay + s], [x2, ay + s]], d: `M${x1} ${ay + s}H${x2}`, lx: (x1 + x2) / 2, ly: ay + s - 28, mode: 'middle'}
+  }
+  if (Math.abs(ax - bx) < 1) {
+    const y1 = down ? a.y + a.h : a.y, y2 = down ? b.y - 6 : b.y + b.h + 6
+    return {points: [[ax + s, y1], [ax + s, y2]], d: `M${ax + s} ${y1}V${y2}`, lx: ax + s + 8, ly: (y1 + y2) / 2 - 12, mode: 'start'}
+  }
+  if (!beside) return null
+  const r = down ? 8 : -8, q = right ? 8 : -8
+  if (first) {
+    const y1 = down ? a.y + a.h : a.y, x2 = right ? b.x - 6 : b.x + b.w + 6
+    return {points: [[ax + s, y1], [ax + s, by], [x2, by]], d: `M${ax + s} ${y1}V${by - r}q0 ${r} ${q} ${r}H${x2}`, lx: (ax + s + x2) / 2, ly: by - 28, mode: 'middle'}
+  }
+  const x1 = right ? a.x + a.w : a.x, y2 = down ? b.y - 6 : b.y + b.h + 6
+  return {points: [[x1, ay], [bx + s, ay], [bx + s, y2]], d: `M${x1} ${ay}H${bx + s - q}q${q} 0 ${q} ${r}V${y2}`, lx: (x1 + bx + s) / 2, ly: ay - 28, mode: 'middle'}
+}
+/** The place of a box on the grid of a page, in pixels. */
+export const boxAt = ([c, r], [w, h] = [3, 1]) => ({x: c * COL, y: r * ROW, w: w * COL - GAP, h: h * ROW - GAP})
+
 /** work: the folder with the content. source: what the project's code really has, see facts.mjs. */
 export function makeKit({work, project, source, colors}) {
   const require = createRequire(path.join(work, 'package.json'))
@@ -297,7 +321,7 @@ export function makeKit({work, project, source, colors}) {
       used.proofs.add(name)
       if (!run) problem('proof', `there is no recorded run "${name}". Recorded: ${Object.keys(source.proofs).join(', ') || 'none'}`)
       else if (!run.texts && failed(name, run) && !told.has(name)) { told.add(name); problem('proof', failed(name, run)) }
-      else if (run.commit !== source.commit && !(run.texts && run.commit === source.front?.commit)) problem('proof', `the run "${name}" was made on commit ${run.commit.slice(0, 8)}, the document describes ${source.commit.slice(0, 8)}. Run it again`)
+      else if (run.commit !== source.commit && !(run.texts && run.commit === source.front?.commit) && !(run.commit === source.old && list.some((x) => source.proofs[x]?.commit === source.commit))) problem('proof', `the run "${name}" was made on commit ${run.commit.slice(0, 8)}, the document describes ${source.commit.slice(0, 8)}. Run it again`)
     }
   }
 
@@ -427,33 +451,20 @@ export function makeKit({work, project, source, colors}) {
       const [c, r] = n.at ?? [0, 0], [nw, nh] = n.size ?? [3, 1]
       if (![c, r, nw, nh].every(Number.isInteger) || c < 0 || r < 0 || c + nw > w || r + nh > h) problem('map', `map: "${n.title}" at ${c},${r} size ${nw}x${nh} does not fit into ${w}x${h} whole modules`)
       if (box[n.id]) problem('map', `map: two nodes have the id "${n.id}"`)
-      box[n.id] = {x: c * COL, y: r * ROW, w: nw * COL - GAP, h: nh * ROW - GAP}
+      box[n.id] = boxAt([c, r], [nw, nh])
       return n
     })
     const joined = new Set()
     const lines = count('map', edges, 1, 14, 'arrows').flatMap((given) => {
       const e = take('map arrow', given, ['from', 'to'], ['text', 'tone', 'back', 'shift', 'down'])
-      const a = box[e.from], b = box[e.to], s = e.shift ?? 0, t = tone(e.tone ?? 'none')
+      const a = box[e.from], b = box[e.to], t = tone(e.tone ?? 'none')
       if (!a || !b) { problem('map', `map: an arrow goes to "${a ? e.to : e.from}", there is no such node`); return [] }
       joined.add(e.from).add(e.to)
       const [from, to] = [e.from, e.to].map((id) => good.find((n) => n.id === id)), at = (n) => n.file ?? claims.fileOf(String(n.title).replace(/`/g, ''))
       claims.call({from: from.title, to: to.title, fromFile: at(from), toFile: at(to), label: e.text, back: e.back})
-      const [ax, ay, bx, by] = [a.x + a.w / 2, a.y + a.h / 2, b.x + b.w / 2, b.y + b.h / 2]
-      let d, lx, ly, mode = 'middle', points
-      const beside = a.x + a.w <= b.x || b.x + b.w <= a.x, right = bx > ax, down = by > ay
-      if (Math.abs(ay - by) < 1) {
-        const x1 = right ? a.x + a.w : a.x, x2 = right ? b.x - 6 : b.x + b.w + 6
-        points = [[x1, ay + s], [x2, ay + s]]; d = `M${x1} ${ay + s}H${x2}`; lx = (x1 + x2) / 2; ly = ay + s - 28
-      } else if (Math.abs(ax - bx) < 1) {
-        const y1 = down ? a.y + a.h : a.y, y2 = down ? b.y - 6 : b.y + b.h + 6
-        points = [[ax + s, y1], [ax + s, y2]]; d = `M${ax + s} ${y1}V${y2}`; lx = ax + s + 8; ly = (y1 + y2) / 2 - 12; mode = 'start'
-      } else if (beside && e.down) {
-        const y1 = down ? a.y + a.h : a.y, x2 = right ? b.x - 6 : b.x + b.w + 6, r = down ? 8 : -8, q = right ? 8 : -8
-        points = [[ax + s, y1], [ax + s, by], [x2, by]]; d = `M${ax + s} ${y1}V${by - r}q0 ${r} ${q} ${r}H${x2}`; lx = (ax + s + x2) / 2; ly = by - 28
-      } else if (beside) {
-        const x1 = right ? a.x + a.w : a.x, y2 = down ? b.y - 6 : b.y + b.h + 6, r = down ? 8 : -8, q = right ? 8 : -8
-        points = [[x1, ay], [bx + s, ay], [bx + s, y2]]; d = `M${x1} ${ay}H${bx + s - q}q${q} 0 ${q} ${r}V${y2}`; lx = (x1 + bx + s) / 2; ly = ay - 28
-      } else { problem('map', `map: "${e.from}" and "${e.to}" need the same row, the same column or separate columns`); return [] }
+      const way = route(a, b, e)
+      if (!way) { problem('map', `map: "${e.from}" and "${e.to}" need the same row, the same column or separate columns`); return [] }
+      const {d, points, lx, ly, mode} = way
       return [{d, t, points, from: from.title, to: to.title, back: e.back, text: e.text, lx, ly, mode}]
     })
     record('map', {nodes: good.map((n) => ({title: n.title, tone: n.tone})), lines})
@@ -480,7 +491,7 @@ export function makeKit({work, project, source, colors}) {
       if (!words_) problem('access', `sequence: call ${i + 1} has no words, so only its colour says what it is`)
       const y = 96 + 4 * Math.round((step * i + step / 2) / 4), dir = x[to] > x[from] ? 1 : -1
       lines += `<path class="wire t-${tone(t)} ${back ? 'back' : ''}" d="M${x[from]} ${y}H${x[to] - 5 * dir}" ${head(t)}/>`
-      labels += `<div class="on" style="left:${Math.min(x[from], x[to]) + cellW / 2}px;top:${y - 28}px;transform:translateX(-50%)">${onArrow(words_)}</div>`
+      labels += `<div class="on" style="left:${Math.min(x[from], x[to]) + cellW / 2}px;top:${y - 4}px;transform:translate(-50%, -100%)">${onArrow(words_)}</div>`
     })
     return `<div class="seq" data-visual><svg class="e" role="img" aria-label="${arrows((calls ?? []).map(([from, to, text]) => ({from, to, text})), (id) => (people ?? []).find((x) => x[0] === id)?.[1])}" width="${w}" height="${h}">${lines}</svg>${people.map(([, title, name, t = 'none'], i) =>
       `<div class="who t-${tone(t)}" style="left:${i * cellW}px;width:${cellW - GAP}px">${icon(name, 28)}<b>${bare(name, title)}</b></div>`).join('')}${labels}</div>`
@@ -554,7 +565,7 @@ export function makeKit({work, project, source, colors}) {
     load([lang])
     const seen = new Set()
     const painted = paint(Prism.tokenize(rows.map((r) => r.text).join('\n'), Prism.languages[lang] ?? {})).split('\n')
-    return `<figure role="group" class="code t-${t}" data-visual><figcaption>${icon('file-code', 20)}<span>${caption}</span><span>${extra || esc(lang)}</span></figcaption><pre>${painted.map((l, i) => {
+    return `<figure role="group" class="code t-${t}" data-visual><figcaption>${icon('file-code', 20)}<span>${caption}</span><span>${extra || esc(lang === 'text' ? '' : lang)}</span></figcaption><pre>${painted.map((l, i) => {
       const {n, text: raw} = rows[i], mark = marks[n], first = mark && !seen.has(mark)
       seen.add(mark)
       const indent = raw.match(/^ */)[0].length

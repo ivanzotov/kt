@@ -14,6 +14,7 @@ import {survey, surveyText} from './survey.mjs'
 import {typograph} from './typography.mjs'
 import {checkLogic} from './logic.mjs'
 import {checkExample, takeAnswers, unread, withWords, writeList} from './voice.mjs'
+import {LATER, askOf, blame, hasCards, layOut, turn} from './cards.mjs'
 import {createHash} from 'node:crypto'
 import {esc, makeKit} from './kit.mjs'
 import {LARGEST, makeReader, PREVIEW, serve} from './reader.mjs'
@@ -40,12 +41,25 @@ const pack = (items, height, limit = 552) => {
 const threeColumns = (columns, name, draw) => Array.from({length: 3}, (_, i) =>
   `<div class="block" data-size="4x6" style="grid-area:span 6/span 4"><div class="${name}">${(columns[i] ?? []).map(draw).join('')}</div></div>`).join('')
 
+/** A page that only asks the reader. */
+const asks = (page) => page.kinds?.length > 0 && page.kinds.every((k) => k === 'ask')
 function compose({project, kit, stamp, grid, work, short, colors}) {
   const {pages, icon, origin, withLogos, arrowHeads} = kit, {words} = project, problems = []
   const entries = pages.slice(1).map((p) => ({page: p, head: p.kind === 'opener', title: typograph(plain(p.title), project.language)}))
   const last = {page: {id: 'index', title: words.index}, title: words.index}
-  const listed = short ? entries : [...entries, last]
-  const tocColumns = pack(listed, (e, first) => e.head ? (first ? 40 : 64) : e.title.length > 42 ? 56 : 32)
+  let listed = short ? entries : [...entries, last]
+  const columnsOf = () => pack(listed, (e, first) => e.head ? (first ? 40 : 64) : e.title.length > 42 ? 56 : 32)
+  let tocColumns = columnsOf()
+  // If that saves a second page of contents: one line for all pages with answers, then no lines for the questions that end every chapter.
+  const all = listed, answers = all.filter((e) => e.page.kind === 'answers'), before = tocColumns
+  const fewer = [(e) => !answers.includes(e) || e === answers[0], (e) => (!answers.includes(e) || e === answers[0]) && !asks(e.page)]
+  for (const keep of tocColumns.length > 3 && answers.length > 1 ? fewer : []) {
+    listed = all.filter(keep).map((e) => e === answers[0] ? {...e, title: words.answers} : e)
+    tocColumns = columnsOf()
+    if (Math.ceil(tocColumns.length / 3) < Math.ceil(before.length / 3)) break
+    listed = all
+    tocColumns = before
+  }
   // A short document gets a column per chapter.
   const heads = entries.filter((e) => e.head).length
   // The short version has no chapters: one list over the whole width, or two.
@@ -73,7 +87,7 @@ function compose({project, kit, stamp, grid, work, short, colors}) {
   if (indexPages.length) last.page = indexPages[0]
 
   if (short) for (const p of tocPages) p.html = `<h1>${esc(p.title)}</h1><div class="body">${p.columns.map((list, i) =>
-    `<div class="block" data-size="${12 / p.columns.length}x6" style="grid-area:1/${1 + i * 6}/span 6/span ${12 / p.columns.length}"><div class="toc plain">${list.map(({page, title}) => `<a href="#${page.id}"><span>${esc(title)}</span><span>${page.number}</span></a>`).join('')}</div></div>`).join('')}</div>`
+    `<div class="block" data-size="${12 / p.columns.length}x6" style="grid-area:1/${1 + i * 6}/span 6/span ${12 / p.columns.length}"><div class="toc plain${entries.length > 15 ? ' close' : ''}">${list.map(({page, title}) => `<a href="#${page.id}"><span>${esc(title)}</span><span>${page.number}</span></a>`).join('')}</div></div>`).join('')}</div>`
   else for (const p of tocPages) p.html = `<h1>${esc(p.title)}</h1><div class="body">${threeColumns(p.columns, 'toc', ({page, head, title}) =>
     `<a href="#${page.id}" class="${head ? 'ch' : ''}">${head ? icon(page.icon, 28) : ''}<span>${head ? page.chapter + '. ' : ''}${esc(title)}</span><span>${page.number}</span></a>`)}</div>`
   for (const p of indexPages) p.html = `<h1>${esc(p.title)}</h1><div class="body">${threeColumns(p.columns, 'names', (name) =>
@@ -189,9 +203,11 @@ export async function inspect(folder, mode = 'check', {browser = true, short = f
 
   // What a script finds in the module, and the numbers it counts for free.
   const found = {...survey(source), own: {...source.facts}}, number = new Intl.NumberFormat(project.language)
-  for (const [k, v] of Object.entries({files: found.files, lines: found.lines, endpoints: found.endpoints.length, tables: found.tables.length})) source.facts[k] ??= number.format(v)
+  for (const [k, v] of Object.entries({files: found.files, lines: found.lines, endpoints: found.endpoints.length, tables: found.tables.length, testfiles: found.tests.length, parts: Object.keys(project.parts ?? {}).length})) source.facts[k] ??= number.format(v)
   const kit = makeKit({work, project, source, colors})
-  for (const f of fs.readdirSync(work, {recursive: true}).filter((x) => /\.m?js$/.test(x) && !/^(node_modules|out)[\\/]/.test(x)))
+  // A project that lives in the work folder is code to describe, not a part of the pages.
+  const inside = path.relative(work, repoFolder(work, project)), theirs = (f) => inside && !inside.startsWith('..') && f.startsWith(inside + path.sep)
+  for (const f of fs.readdirSync(work, {recursive: true}).filter((x) => /\.m?js$/.test(x) && !/^(node_modules|out)[\\/]/.test(x) && !theirs(x)))
     for (const [, goal] of fs.readFileSync(path.join(work, f), 'utf8').matchAll(/(?:\bfrom|\bimport)\s*\(?\s*['"]([^'"]+)['"]/g)) if (!/^\.\.?\//.test(goal)) say('import', `${f} imports "${goal}". Pages use only the blocks they are given and files of this folder. A helper script or a copy of the code stands beside the work folder, not in it`)
   if (problems.some((p) => p.id === 'import')) return {problems}
   try {
@@ -203,7 +219,7 @@ export async function inspect(folder, mode = 'check', {browser = true, short = f
   }
   if (kit.pages[0]?.kind !== 'cover') { say('order', 'the first page must be the cover'); return {problems} }
   if (kit.left().length) kit.pages.at(-1).problems.push(...kit.left())
-  if (mode === 'build' && skill.screens !== false) checkScreens({pages: kit.pages, project, found, short, say})
+  if (mode === 'build' && (typeof skill.screens === 'function' ? skill.screens(project) : skill.screens) !== false) checkScreens({pages: kit.pages, project, found, short, say})
   if (mode === 'build' && short) skill.checkShort({kit, project, source, say, template: skill.template})
   else if (mode === 'build') skill.checkComplete({kit, project, work, source, say, template: skill.template, found})
   kit.answerPages()
@@ -273,15 +289,25 @@ export async function main([mode, ...rest]) {
   const option = (name) => { const i = rest.indexOf(name); return i < 0 ? undefined : rest.splice(i, 2)[1] }
   if (skill.commands?.[mode]) return skill.commands[mode](rest, {option})
   if (mode === 'new') {
-    const repo = option('--repo'), folder = rest[0]
-    if (!folder || !repo) throw new Error(`${skill.name}.mjs new <folder> --repo <project>`)
+    const repo = option('--repo'), own = skill.newFolder?.({repo, option}), folder = rest[0]
+    if (!folder || !(repo || own)) throw new Error(`${skill.name}.mjs new <folder> --repo <project>`)
     if (fs.existsSync(folder) && fs.readdirSync(folder).length) throw new Error(`${folder} is not empty`)
     if (path.resolve(folder).startsWith(path.resolve(HERE, '../..') + path.sep)) throw new Error('Never build inside the skill. Take another folder')
     fs.cpSync(skill.template, folder, {recursive: true, filter: (f) => !/[\\/](node_modules|out)$/.test(f)})
     const file = path.join(folder, 'project.json')
-    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/"repo": "[^"]*"/, `"repo": ${JSON.stringify(path.resolve(repo))}`))
+    if (own) own(path.resolve(folder))
+    else fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/"repo": "[^"]*"/, `"repo": ${JSON.stringify(path.resolve(repo))}`))
     execFileSync('npm', ['install', '--no-audit', '--no-fund', '--loglevel=error'], {cwd: folder, stdio: 'inherit'})
-    console.log(`${path.resolve(folder)} is ready. Fill in project.json, also the brand colour, and the fonts in theme.css, then replace the sample in pages.mjs and art/`)
+    if (skill.cards) fs.mkdirSync(path.join(folder, 'cards'))
+    console.log(`${path.resolve(folder)} is ready. ${skill.cards ? `Now: node ${skill.entry} next ${folder}    It asks one question after another and draws the pages from your answers` : 'Fill in project.json, also the brand colour, and the fonts in theme.css, then replace the sample in pages.mjs and art/'}`)
+    return 0
+  }
+  if (mode === 'cards') {
+    const work = path.resolve(rest[0] ?? '.')
+    if (!hasCards(work)) throw new Error(`${work} has no cards, its pages are written by hand`)
+    const open = turn(work).list.filter((c) => c.state === 'empty')
+    for (const c of open) console.log(`\n=== ${layOut(work, c)}\n${askOf(c).join('\n')}`)
+    console.log(open.length ? `\n${open.length} cards are open. Some cards decide which others follow, so more may come. Then: node ${skill.entry} next ${rest[0] ?? '.'}` : 'No card is open')
     return 0
   }
   if (mode === 'colors') {
@@ -402,15 +428,42 @@ const remember = (out, tag, now, drawn) => fs.writeFileSync(seenFile(out, tag), 
 const unseen = ({out, marks}, tag) => { const had = readList(seenFile(out, tag)); return marks.flatMap((m, i) => had.includes(m) ? [] : [i + 1]) }
 const ranges = (numbers) => numbers.reduce((list, n) => { const last = list.at(-1); last && last[1] === n - 1 ? last[1] = n : list.push([n, n]); return list }, []).map(([a, b]) => a === b ? `${a}` : `${a}-${b}`)
 
+/** The card to fill in or to repair now, or nothing when all of them are good. */
+async function nextCard(work, folder, {list, kept}, versions) {
+  const file = (c) => path.join(work, 'cards', c.id + '.json'), at = (c) => `card ${list.indexOf(c) + 1} of ${list.length}`
+  const wrong = list.filter((c) => c.state === 'wrong')
+  if (wrong.length) return {title: `Repair ${wrong.length === 1 ? 'this card' : `these ${wrong.length} cards`}.`, lines: wrong.slice(0, 4).flatMap((c) => [file(c), ...c.problems.slice(0, 12).map((x) => '  ' + x), ...(c.problems.some((x) => /\[\d+\]/.test(x)) ? ['  (The items of a list are counted from 1)'] : [])])}
+  // A page is looked at as soon as its card is good, so that a mistake is not made again in the next one.
+  if (list.some((c) => c.state === 'good' && c.id !== 'start')) {
+    const seen = []
+    for (const v of versions) { const r = await inspect(work, 'check', {short: v === 'short', keep: true}); seen.push(...r.problems.map((p) => blame(p, r.pages, list)).filter((p) => !r.pages || p.card && !LATER.includes(p.id))) }
+    const found = [...new Map(seen.map((p) => [p.text.replace(/^page \d+/, ''), p])).values()]
+    if (found.length) return {title: `The new pages have ${found.length} problems. Repair the cards, not the pages.`, lines: found.slice(0, 15).map((p) => `[${p.id}] ${p.text}`)}
+  }
+  const open = list.filter((c) => c.state === 'empty')
+  if (!open.length) return null
+  layOut(work, open[0])
+  return {title: `Fill in ${at(open[0])}: ${file(open[0])}`, lines: [...askOf(open[0]), '',
+    ...(open.length > 1 ? [`Open after it: ${open.slice(1).map((c) => c.id).join(', ')}. All questions at once: node ${skill.entry} cards ${folder}`] : []),
+    ...(kept.length ? [`Pages written by hand, their cards are not used: ${kept.join(', ')}`] : [])]}
+}
+
 /** The one step to do now, found from what the folder holds. It never asks in which order the work was done. */
 export async function next(folder) {
   const work = path.resolve(folder), STEPS = skill.steps, me = `node ${skill.entry}`, total = STEPS.length + 4
   const say = (n, title, lines, done = false) => ({step: n, done, text: [`Step ${n} of ${total}. ${title}`, ...lines.map((l) => '  ' + l), ...(done ? [] : ['', `Then run again: ${me} next ${folder}`])].join('\n')})
   let versions = ['full', 'short']
   try { versions = JSON.parse(fs.readFileSync(path.join(work, 'project.json'), 'utf8')).versions ?? versions } catch { /* inspect says what is wrong */ }
+  let cards = null
+  if (hasCards(work)) {
+    cards = turn(work)
+    versions = cards.ctx.project.versions ?? versions
+    const step = await nextCard(work, folder, cards, versions)
+    if (step) return say(2, step.title, step.lines)
+  }
   const runs = []
   for (const v of Array.isArray(versions) && versions.length ? versions : ['full']) runs.push({short: v === 'short', tag: v === 'short' ? '-short' : '', ...await inspect(work, 'build', {short: v === 'short', keep: true})})
-  const problems = runs.flatMap((r) => r.problems.map((p) => ({...p, text: (r.short ? 'short: ' : '') + p.text}))).filter((p, i, all) => all.findIndex((q) => q.text.replace(/^short: /, '') === p.text.replace(/^short: /, '')) === i)
+  const problems = runs.flatMap((r) => r.problems.map((p) => cards ? blame(p, r.pages, cards.list) : p).map((p) => ({...p, text: (r.short ? 'short: ' : '') + p.text}))).filter((p, i, all) => all.findIndex((q) => q.text.replace(/^short: /, '') === p.text.replace(/^short: /, '')) === i)
   const show = (list) => [...list.slice(0, 15).map((p) => `[${p.id}] ${p.text}`), ...(list.length > 15 ? [`and ${list.length - 15} more of this kind`] : [])]
   const stopped = runs.some((r) => !r.pages)
   if (stopped) return say(1, `${STEPS[0][0]}: ${problems.length} to fix.`, show(problems))
@@ -465,7 +518,7 @@ const formatsOf = (project) => project?.formats ?? ['html']
 /** The files a build makes: one HTML document with every version, or a PDF for each version. */
 const resultFiles = (work, project, shorts) => formatsOf(project).flatMap((f) => f === 'html' ? ['result.html'] : shorts.map((s) => `result${s ? '-short' : ''}.pdf`)).map((f) => path.join(path.resolve(work), 'out', f))
 /** The command that puts the document on a pull request. Never run by the skill itself. */
-const publishing = ({project, source, out}) => skill.artifact && formatsOf(project).includes('html')
+const publishing = ({project, source, out}) => skill.artifact && !project.subject && formatsOf(project).includes('html')
   ? [`On a pull request, after the user agrees: gh pr-artifact publish <pull request> ${path.join(out, 'result.html')} --name "${skill.artifact}" --commit ${source.commit}`] : []
 /** Makes the formats of project.json from pages that have passed the check. */
 async function makeAll(seen, name) {

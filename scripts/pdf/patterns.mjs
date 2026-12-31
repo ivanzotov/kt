@@ -5,6 +5,9 @@ import {skill} from './skill.mjs'
 
 const NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'].map((n) => 'number-circle-' + n)
 
+/** How many more rows a line of code takes beside its notes, because it is too long for one. */
+export const brokenRows = (line) => Math.floor(Math.max(0, line.trimEnd().length - 1) / 82)
+
 export function makePatterns({blocks, words, project, take, count, problem, pages, claims, used, record, sign, source, look, binding, screenOf}) {
   const {page, tree, tile, list, panel, note, table, matrix, key, stat, bars, steps, tech, code, example, notes, endpoint, judge, ask} = blocks
   const parts = project.parts ?? {}
@@ -43,14 +46,14 @@ export function makePatterns({blocks, words, project, take, count, problem, page
     /** The whole module on one page, the first one of the short document. Six texts: purpose, flow (how it works), start (where to read first),
         sure (what is guaranteed), breaks (the known problem), before (what to know before a change). Titles and icons are fixed. */
     essentials: ready('essentials', ['purpose', 'flow', 'start', 'sure', 'breaks', 'before'], [], (d) => [['purpose', 'compass'], ['flow', 'path'], ['start', 'folder-open'], ['sure', 'shield-check', 'good'], ['breaks', 'warning', 'bad'], ['before', 'wrench', 'warn']]
-      .map(([k, icon, tone = 'none']) => [4, 3, tile({icon, tone, title: words[k] ?? k, text: d[k], ...(k === 'start' && {small: `[${words.where}](#tree)`})})])),
+      .map(([k, icon, tone = 'none']) => [4, 3, tile({icon, tone, title: words[k] ?? k, text: d[k], ...(k === 'start' && {small: `[${words.where}](#${words.whereId ?? 'tree'})`})})])),
 
     /** The made-up example, introduced before its first use. who: 2-4 {icon, title, text}, every name from example of project.json;
         story: 3-5 steps, what happens to them in this document. */
     meet: ready('meet', ['who', 'story'], [], (d) => { const who = count('meet', d.who, 2, 4, 'people and things'); return [...who.map((x) => [12 / Math.max(2, Math.min(4, who.length)), 3, tile({tone: 'none', ...x})]), [12, 3, steps(d.story)]] }),
 
     /** Words with one meaning. head: [word, meaning], words: [[icon, word, meaning], ...] 5-8 */
-    glossary: ready('glossary', ['words'], ['head'], (d) => [[12, 6, table(d.head ?? words.heads?.glossary ?? [], count('glossary', d.words, 5, 8, 'words').map(([icon, word, meaning]) => [[icon, word], meaning]), [22, 78])]]),
+    glossary: ready('glossary', ['words'], ['head'], (d) => [[12, 6, table(d.head ?? words.heads?.glossary ?? [], count('glossary', d.words, 5, 8, 'words').map(([icon, word, meaning, tone]) => [tone ? [icon, word, tone] : [icon, word], meaning]), [22, 78])]]),
 
     /** What it is built with: tools, libraries, and also the standards and approaches. 3, 4, 6, 8 or 9 items as in tech().
         More of them make a second page, for example standards and tools first, libraries after. */
@@ -92,12 +95,13 @@ export function makePatterns({blocks, words, project, take, count, problem, page
     /** Three questions, each {icon, question, hint, answer: [short, why]} */
     questions: ready('questions', null, [], (d) => count('questions', d, 3, 3, 'questions').map((x) => [12, 2, ask(x)])),
 
-    /** One endpoint. request and answer: JSON as text; status: 'the heading of the answer'; errors: 3-4 [icon, title, text, tone] */
-    request: ready('request', ['method', 'route', 'when', 'request', 'status', 'answer', 'errors'], [], (d) => [
+    /** One endpoint. request and answer: JSON as text; status: 'the heading of the answer'; errors: 3-4 [icon, title, text, tone].
+        note: [icon, text] for an answer of up to four lines, then with three errors */
+    request: ready('request', ['method', 'route', 'when', 'request', 'status', 'answer', 'errors'], ['note'], (d) => [
       [12, 1, endpoint(d.method, d.route, d.when)],
       [6, 2, example({title: words.request, lang: 'json', text: d.request, given: true})],
-      [6, 5, panel({icon: 'warning-circle', tone: 'warn', title: words.errors}, rows('request errors', d.errors, 3, 4, 'warn'))],
-      [6, 3, example({title: d.status, lang: 'json', text: d.answer})]]),
+      [6, d.note ? 4 : 5, panel({icon: 'warning-circle', tone: 'warn', title: words.errors}, rows('request errors', d.errors, 3, d.note ? 3 : 4, 'warn'))],
+      [6, d.note ? 2 : 3, example({title: d.status, lang: 'json', text: d.answer})], ...remark(d.note)]),
 
     /** An answer and the screen that shows it: the component on the left, the JSON on the right, an arrow from every field to its place.
         screen: a record made with the command screen <name> <url> --select '...' --data 'GET /...'; alt: what it shows, in a sentence.
@@ -159,13 +163,17 @@ export function makePatterns({blocks, words, project, take, count, problem, page
     complaints: ready('complaints', ['rows', 'note'], ['head'], (d) => [
       [12, 5, table(d.head ?? words.heads?.complaints ?? [], count('complaints', d.rows, 4, 6, 'complaints').map(([icon, says, look, fix, tone = 'warn']) => [[icon, says, tone], look, fix]), [29, 38, 33])], ...remark(d.note)]),
 
-    /** A method with its notes. file, lines as in code(); notes: 2-5 [line or [lines], title, text]: the note stands beside its first line */
-    walkthrough: ready('walkthrough', ['file', 'lines', 'notes'], ['tone'], (d) => {
+    /** A method with its notes. file, lines as in code(); notes: 2-5 [line or [lines], title, text]: the note stands beside its first line.
+        called: who calls it and when, for 9 to 16 lines of code. Without it the code has the whole page, 17 to 20 lines. */
+    walkthrough: ready('walkthrough', ['file', 'lines', 'notes'], ['tone', 'called'], (d) => {
+      const shown = [].concat(d.lines ?? []).reduce((n, part) => { const [a, b = a] = String(part).split('-').map(Number); return n + b - a + 2 + (source.read(d.file) ?? []).slice(a - 1, b).reduce((k, l) => k + brokenRows(l), 0) }, -1), high = d.called ? Math.min(5, Math.max(4, Math.ceil(shown / 4) + 1)) : 6
+      if (d.called && shown > 16) problem('count', `walkthrough: ${shown} lines leave no room for called. Show at most 16, or leave called out`)
       const marks = {}, texts = count('walkthrough', d.notes, 2, 5, 'notes').map(([at, title, text, status], i) => {
         for (const n of [].concat(at)) marks[n] = i + 1
         return [title, text, status]
       })
-      return [[8, 6, code({file: d.file, lines: d.lines, marks, tone: d.tone ?? 'accent'})], [4, 6, notes(texts, d.tone)]]
+      return [[8, high, code({file: d.file, lines: d.lines, marks, tone: d.tone ?? 'accent'})], [4, high, notes(texts, d.tone)],
+        ...(!d.called ? [] : high === 5 ? [[12, 1, note('plugs-connected', d.called)]] : [[12, 2, tile({icon: 'plugs-connected', tone: 'none', title: words.calledBy, text: d.called, wide: true})]])]
     }),
 
     /** What to repair first. head: four words; rows: 4-8 [problem, harm, what to do, whose opinion, tone]. The numbers appear by themselves. */

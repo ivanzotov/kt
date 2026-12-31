@@ -34,6 +34,12 @@ Then, inside your project:
 
 In Codex the command starts with a dollar sign: `$kt billing`.
 
+Or learn a technology that your code uses:
+
+```
+/kt Keycloak
+```
+
 Or just ask: "explain pull request 42 to a new developer". [Other ways to install](#other-ways-to-install)
 
 ## What the reader gets
@@ -78,6 +84,12 @@ One command makes two versions in one file. A switch at the top leads from one t
 
 The short version takes its pages from the full one, so the two never disagree. Need only one? Say `/kt billing short` or `/kt billing full`. A module with about 40 files gets 70–85 pages in the full version.
 
+## Learn a technology
+
+You read the code, meet Keycloak, Kafka or Redis, and do not know it? `/kt Keycloak` makes a lesson of seven chapters: what it is for and when to take something else, one real run, the ideas behind it, building blocks and settings, failures and safety, scripts that work, practice.
+
+The agent keeps the pages of the official documentation it has read and tries the technology in a small lab beside the document, for example in a container on your computer. What the lesson says has its place there. If your project uses the technology, one page shows in which files and what for.
+
 ## Three formats
 
 | | What it is | Ask for it |
@@ -107,11 +119,13 @@ page 12  there is no recorded run "three-servers"
 - **Endpoints and tables** are listed by a script, and the document must show them all.
 - **Layout**: nothing touches or covers anything else, and all text is easy to read, also for colour-blind people.
 
-No script can tell whether a sentence is true. So a fresh agent compares every sentence with the code, and nothing is made while one is wrong or unsure. A person who knows the module should read it too.
+No script can tell whether a sentence is true. So a fresh agent compares every sentence with the code, and nothing is made while one is wrong or unsure. A few sentences in its list are false on purpose, to notice an agent that says "ok" without looking. A person who knows the module should read it too.
 
 These readers cost time and tokens. In a trial on a small shop, comparing about 620 texts with the code took about 300,000 tokens. The test on a newcomer takes four agents with 70,000 to 100,000 tokens each. Each of the two took a few minutes, without the corrections. A larger module costs more.
 
 ## How it works
+
+A script leads the agent through all of it, one question after another, so the result depends less on the model. It is a floor, not a ceiling: a strong model may change every page or write its own.
 
 1. **Reads** the code, tests, git history and documents, and asks the owner up to seven questions.
 2. **Takes the style of your project**: brand colour, fonts and logo.
@@ -129,7 +143,7 @@ It never changes the code it explains.
 
 | Option | Values | Default |
 |---|---|---|
-| target | path, package, module, pull request or task | asks |
+| target | path, package, module, pull request, task or technology | asks |
 | format | `html`, `pdf`, `video` | `html` |
 | language | any for HTML and PDF; a video is always in English | the language you write in |
 | length | for HTML and PDF: `full` or `short`; for a video: `short` or `long` | both versions; a `long` video |

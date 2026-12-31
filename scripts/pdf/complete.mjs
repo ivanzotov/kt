@@ -89,13 +89,14 @@ function placed(p, source) {
 }
 
 /** The one real run: step by step, every step with its data and its place in the code. For a pull request with both results. */
-function checkRun({pages, project, source, say}) {
+export function checkRun({pages, project, source, say}) {
   const steps = pages.filter((p) => p.role === 'run')
   if (!steps.length) return
   if (steps.length < 2) say('story', 'the run has one page. Tell it step by step, from what comes in to what comes out: three to six pages are usual, two are the least')
   for (const p of steps) {
     if (!dataOf(p)) say('story', `"${p.title}" is a step of the run and shows no data. Add an example(...) with what comes in or out at this step, or take the role "run" away if the page is an overview`)
-    if (!placed(p, source)) say('story', `"${p.title}" is a step of the run and does not say where in the code it happens. Name the file, the class or the function in code type`)
+    // The steps of a technology happen in it, not in the files of the lab.
+    if (!project.subject && !placed(p, source)) say('story', `"${p.title}" is a step of the run and does not say where in the code it happens. Name the file, the class or the function in code type`)
   }
   if (!project.base) return
   for (const side of SIDES) {
@@ -168,20 +169,24 @@ export function checkComplete({kit, project, work, source, say, template, found}
   if (chapters.length !== 7) say('chapters', `the document has ${chapters.length} chapters, seven are needed: purpose and size, user scenarios, black box, internals, rules and failures, reading the code, practice`)
   for (const {opener, pages: own} of chapters) {
     const name = `chapter ${opener.chapter}`, count = (p, kind) => p?.kinds.filter((k) => k === kind).length ?? 0
-    if (own.length < 4) say('chapters', `${name} has only ${own.length} pages after its opener`)
+    if (own.length < 3) say('chapters', `${name} has only ${own.length} pages after its opener`)
     if (count(own.at(-1), 'ask') !== 3) say('chapters', `${name} must end with a page of three questions`)
-    if (opener.chapter < 7 && count(own.at(-2), 'judge') !== 6) say('chapters', `${name}: the page before the questions must be the assessment, six judge blocks`)
+    if (own.slice(0, -2).some((p) => count(p, 'judge') === 6)) say('chapters', `${name}: the assessment stands right before the questions`)
     if (count(own.at(-2), 'judge') === 6 && !/t-warn|t-bad/.test(own.at(-2).html.replace(/<span class="from">[\s\S]*?<\/span>/g, ''))) say('chapters', `${name}: the assessment only praises. Name what could be better`)
   }
+  // One honest assessment says more than six that repeat each other.
+  if (!pages.some((p) => p.kinds?.filter((k) => k === 'judge').length === 6)) say('chapters', 'no chapter has an assessment: six judge blocks right before the questions, at least once')
   checkStory({pages, project, source, say})
   const has = (kind) => pages.some((p) => p.kinds?.includes(kind))
-  for (const [kind, why] of [['map', 'who talks to whom'], ['sequence', 'the order of calls'], ['steps', 'a failure in time'], ['matrix', 'who does what to what'], ['stat', 'the size of the module']]) if (!has(kind)) say('chapters', `there is no ${kind} in the whole document: ${why}`)
+  for (const [kind, why] of [['map', 'who talks to whom'], ['sequence', 'the order of calls'], ['steps', 'a failure in time'], ...(found?.tables.length ? [['matrix', 'who does what to what']] : []), ['stat', 'the size of the module']]) if (!has(kind)) say('chapters', `there is no ${kind} in the whole document: ${why}`)
   const codePages = pages.filter((p) => p.kinds?.includes('code')).length
   if (codePages < 5) say('chapters', `${codePages} pages explain code, at least five are needed`)
 
   // The usual topics use the ready pages, or say why not.
   for (const name of EXPECTED) {
     const ready = pages.some((p) => p.pattern === name), own = name in (project.ownDesign ?? {})
+    // Nobody can call a module without endpoints, and without tables there is nothing to read or change.
+    if (name === 'request' && !found?.endpoints.length || name === 'operations' && !found?.tables.length) continue
     if (!ready && !own) say('ready', `no page is made with ${name}(...). Use it, or explain in ownDesign of project.json why this document needs another page or none`)
     if (ready && own) say('ready', `project.json: ownDesign["${name}"] is not needed, ${name}(...) is in use`)
   }

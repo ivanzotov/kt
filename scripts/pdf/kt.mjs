@@ -1,6 +1,9 @@
 // The only command of the HTML document and the PDF. It lives in the skill and works on a folder that holds nothing but the content.
 //
 //   node kt.mjs new <folder> --repo <project>   a folder with a sample of every block
+//   node kt.mjs new <folder> --learn "Keycloak" [--repo <project>]   a folder for a document that teaches a technology
+//   node kt.mjs source <https address> [folder] [--from <file>]   keeps a page of its documentation as a source
+//   node kt.mjs cards [folder]                  all open questions at once
 //   node kt.mjs check [folder]                  every check except "is anything missing"; use it after each chapter
 //   node kt.mjs check [folder] --advice         the same with the advice: what could be better and stops nothing
 //   node kt.mjs look [folder] [pages]           pictures of the pages in out/look, for example: look . 12-20

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.17.0
+
+- **Learn a technology**: `/kt Keycloak`. A lesson of seven chapters: what it is for and when to take something else, one real run, the ideas behind it, building blocks and settings, limits, failures and safety, scripts that work, practice. What it says comes from saved pages of the official documentation and from commands that were run in a small lab, not from memory. If your project uses the technology, the document shows where and how.
+- **Cards**: a guided way that does not depend on the model. `kt.mjs next` asks one question at a time, says what to read and how much fits, and checks the answer at once. The scripts draw the pages, choose the icons and place maps and arrows, so every card at its limit still fits on its page.
+- **The cards are a floor, not a ceiling.** A page changed by hand stays as it is, a new one may stand between the others, and whoever wants to write all pages by hand still can.
+- **A reader who only nods is noticed.** Some texts in the list for the comparison are false on purpose. If one of them is called "ok", the answers around it are not taken.
+- The contents fit on one page more often: the pages with answers share one line.
+- A run of the code before a change may stand beside a run of the new code.
+- A reader of the facts may add a word to a place, like `Shop.java:12 (the lock)`. The answer is taken.
+- A module without endpoints or tables needs no page about them, and no matrix.
+- A long name on an arrow of a sequence no longer covers the arrow.
+- Three pages in a row may look alike if each shows another piece of code or data. A table that goes on over several pages counts once.
+
 ## 0.16.2
 
 - **Code on a page stays as it is in the file.** The HTML gave `id="app"` in a piece of code a new name when a page showed HTML. Now only the tags of the page are changed.
