@@ -181,6 +181,8 @@ export function prove({work, project, name, folder, command, expect = []}) {
     fs.writeFileSync(file, JSON.stringify(run, null, 1))
     return run
   }
+  // The folder of the project itself, named with --in, is no other code.
+  if (folder && path.resolve(folder) === path.resolve(repoFolder(work, project))) folder = null
   const where = path.resolve(folder ?? repoFolder(work, project))
   if (!folder) skill.keepRepo?.({work, project, repo: where})
   const commit = (!folder && skill.commitOf?.({work, project, repo: where})) || git(where, 'rev-parse', 'HEAD')

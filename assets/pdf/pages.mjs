@@ -93,9 +93,9 @@ beforeAfter('The buyer now sees which book was paid for', {id: 'look', example: 
 })
 
 questions(null, {example: true}, [
-  {icon: 'lock', question: 'A colleague wants to store card numbers in the database to make payments faster. What do you answer?', hint: '[Only the payment service sends requests to Stripe](#map)', answer: ['Card numbers must not be stored', 'Only Stripe stores them. The shop would have to protect them itself.']},
+  {icon: 'lock', question: 'A colleague wants to store card numbers in the database to make payments faster. What do you answer?', hint: '[Look at the map](#map)', answer: ['Card numbers must not be stored', 'Only Stripe stores them. The shop would have to protect them itself.']},
   {icon: 'cursor-click', question: 'Anna pressed the button twice and received one order. Is it an error?', hint: 'Remember the cart lock', answer: ['It is not an error', 'The second request waited for the lock and returned the same order.']},
-  {icon: 'clock', question: 'Anna returned to her cart after 20 minutes. Is the book still reserved?', hint: '[Six terms used in this document](#words)', answer: ['The reservation has ended', 'A book is reserved for 15 minutes. If nobody bought it, she can add it again.']},
+  {icon: 'clock', question: 'Anna returned to her cart after 20 minutes. Is the book still reserved?', hint: '[Look at the terms](#words)', answer: ['The reservation has ended', 'A book is reserved for 15 minutes. If nobody bought it, she can add it again.']},
 ])
 
 chapter('Payment step by step', {
@@ -210,9 +210,9 @@ analogy('A reserved book lies behind the counter with a name on it', {id: 'analo
 
 // What sounds right and is not. Without a source for the beliefs the page says that they are a suggestion.
 myths('A second click is not refused, it waits', {id: 'myths', from: ['read']}, {rows: [
-  ['A second click on the button is refused', 'It waits for the lock and receives the same order', '`OrderService.js`'],
-  ['No answer from Stripe means that no money was taken', 'The card may be charged although the answer is lost', '`StripeClient.js`'],
-  ['A reserved book stays reserved until it is paid', 'After 15 minutes `releaseOld` returns the copy to the stock', '`Stock.js`'],
+  ['A second click on the button is refused', 'It waits for the lock and receives the same order', '`OrderService.js`', 'cursor-click'],
+  ['No answer from Stripe means that no money was taken', 'The card may be charged although the answer is lost', '`StripeClient.js`', 'cloud-slash'],
+  ['A reserved book stays reserved until it is paid', 'After 15 minutes `releaseOld` returns the copy to the stock', '`Stock.js`', 'timer'],
 ]})
 
 page('The book is kept before the money is taken', {id: 'idea-book', role: 'idea', from: ['read']},
@@ -294,7 +294,7 @@ assessment(null, {}, [
   {grade: 'good', title: 'Stripe is called in one place', text: 'Only `StripeClient` contains its address.', todo: 'Add new requests to this class', from: 'read'},
   {grade: 'better', title: 'The cart is locked too long', text: 'The lock is held while Stripe charges the card.', todo: 'Save the attempt first, then charge', from: 'idea'},
   {grade: 'better', title: 'One term has two names', text: 'The website calls an order a "purchase".', todo: 'Agree on one word', from: 'doc'},
-  {grade: 'change', title: 'Late answers are lost', text: 'The buyer has paid, but the order is not saved.', todo: 'Compare payments with Stripe every night', from: 'plan', at: 'StripeClient.js#charge'},
+  {grade: 'change', title: 'Late answers are lost', text: 'The buyer paid, no order is saved.', todo: 'Compare payments with Stripe every night', from: 'plan', at: 'StripeClient.js#charge'},
   {grade: 'change', title: 'Refunds are started manually', text: 'Support staff can forget a refund.', todo: 'Add a refund button for support', from: 'plan', at: 'RefundService.js#refund'},
 ])
 

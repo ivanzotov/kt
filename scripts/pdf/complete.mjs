@@ -120,7 +120,8 @@ function checkStory({pages, project, source, say}) {
   if (count('idea') < 2 || count('idea') > 5) say('story', `${count('idea')} pages have the role "idea", two to five are needed: ${ROLES.idea}`)
   if (project.base && !excused.silent) need('silent', `. A document about a pull request needs this page${exit('silent')}`)
   const limits = Object.values(limitsOf(pages, project))
-  if (limits.length > 2 && !excused.limits) need('limits', `. The texts name ${limits.length} different ones: ${limits.slice(0, 5).map((t) => `"${t}"`).join(', ')}${exit('limits')}`)
+  // In a document about a technology the full version and the cheat sheet have them.
+  if (!project.subject && limits.length > 2 && !excused.limits) need('limits', `. The texts name ${limits.length} different ones: ${limits.slice(0, 5).map((t) => `"${t}"`).join(', ')}${exit('limits')}`)
   need('local')
   need('change')
 }
@@ -155,8 +156,9 @@ export function checkTeaching({pages, say, advise, short}) {
   for (const p of pages.filter((x) => x.chapter > 0 && x.kinds?.length && x.kinds.every((k) => k === 'ask'))) {
     const to = (p.data ?? []).filter((d) => d.kind === 'ask').map((d) => d.to)
     const named = to.filter(Boolean)
+    for (const d of (p.data ?? []).filter((x) => x.kind === 'ask')) if (d.to && d.hint && d.hint === byId[d.to]?.title) say('teaching', `${name(p)}: the link beside a question is the title of the page with the answer, so it gives the answer away. Write only where to look`)
     if (new Set(named).size < named.length) say('teaching', `${name(p)}: two questions send the reader to the same page. Ask about another page`)
-    if (named.length < to.length) { advise?.(`${name(p)}: a question says in words where to look. Name the page instead, hint: '[its title](#its id)', then the reader gets there with one click`); continue }
+    if (named.length < to.length) { advise?.(`${name(p)}: a question says in words where to look. Name the page instead, hint: '[Where to look](#its id)', then the reader gets there with one click`); continue }
     // What is asked again later is remembered.
     if (p.chapter > 2 && !to.some((id) => byId[id] && byId[id].chapter < p.chapter)) say('teaching', `${name(p)}: all questions are about chapter ${p.chapter} itself. Let one of them ask about a page of chapters 1 to ${p.chapter - 1}: what is asked again later is remembered`)
   }
@@ -169,9 +171,10 @@ export function checkShort({kit, project, source, say, template}) {
   // The contents and the answers come by themselves. The cheat sheet repeats what the pages say, so it does not count.
   const total = pages.filter((p) => p.pattern !== 'sheet').length + 2
   if (total < 10 || total > SHORT_MOST) say('short', `the short document has ${total} pages, 10 to ${SHORT_MOST} are allowed, and 20 are enough for most. ${total > SHORT_MOST ? 'Leave out what a newcomer can live without on the first day' : 'The main path or the main failure is probably missing'}`)
-  if (pages[1]?.pattern !== 'essentials') say('short', 'the page after the cover must be essentials(...): the whole module in six sentences')
+  if (pages[1]?.pattern !== 'essentials') say('short', 'the page after the cover must be essentials(...): everything in six sentences')
   if (pages.at(-1)?.pattern !== 'questions' || pages.filter((p) => p.pattern === 'questions').length !== 1) say('short', 'the last page must be questions(...), once: three questions about the main thing')
-  for (const [kinds, why] of SHORT) if (!pages.some((p) => kinds.includes(p.pattern) || kinds.includes(p.role) || (!['failure', 'meet'].includes(p.pattern) && p.kinds?.some((k) => kinds.includes(k))))) say('short', `the short document has no ${kinds.join(' or ')}: ${why}`)
+  // The files of a lab need no tree.
+  for (const [kinds, why] of SHORT) if (!(project.subject && kinds[0] === 'tree') && !pages.some((p) => kinds.includes(p.pattern) || kinds.includes(p.role) || (!['failure', 'meet'].includes(p.pattern) && p.kinds?.some((k) => kinds.includes(k))))) say('short', `the short document has no ${kinds.join(' or ')}: ${why}`)
   checkStory({pages, project, source, say})
   checkOrder({pages, say})
   // Both versions tell one story. A page written twice would sooner or later say two things.
@@ -237,6 +240,15 @@ export function checkComplete({kit, project, work, source, say, template, found}
   for (const f of lost) say('coverage', `the document never mentions ${f}. Name it, or explain in leaveOut of project.json why not`)
   // Nor an endpoint or a table that a script can find.
   if (found) checkSurvey({found, shown: everything, project, say})
-  const least = Math.round(Math.min(68, files.length <= 15 ? 28 : 28 + (files.length - 15) * 1.3))
+  const least = Math.round(Math.min(68, limitOf(project), files.length <= 15 ? 28 : 28 + (files.length - 15) * 1.3))
   if (pages.length < least) say('coverage', `${pages.length} pages are too few for ${files.length} files, at least ${least} are expected`)
+}
+
+/** How long the full version may get. A reader finishes 100 pages. More only if the user has asked for it: then the first card says so. */
+const MOST_PAGES = 100
+export const limitOf = (project) => project.maxPages === 'all' ? Infinity : project.maxPages ?? MOST_PAGES
+/** The full version ends where a reader still gets to the end. */
+export function checkLong({kit, project, say}) {
+  const limit = limitOf(project), {length} = kit.pages
+  if (length > limit) say('length', `the full version has ${length} pages, the limit is ${limit}. ${project.subject ? 'Take pages out of the plans of the topics, the cards topic-1, topic-2 and so on, or leave out the rarest topic' : 'Join pages, and leave out what the reader finds in the code without help'}. Only if the user has asked for more: "pages" in cards/start.json, without cards maxPages in project.json, a number or "all"`)
 }

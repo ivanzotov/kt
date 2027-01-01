@@ -43,7 +43,20 @@ function baseline(e) {
   return y
 }
 
+/** A row of tiles in which the text of one takes the lower margin gets smaller gaps, all of them, so that their titles stay on one line. */
+function tighten() {
+  document.querySelectorAll('.body').forEach((body) => {
+    const rows = {}
+    body.querySelectorAll('.tile:not(.wide), .steps > li').forEach((e) => (rows[Math.round(e.getBoundingClientRect().top)] ??= []).push(e))
+    for (const row of Object.values(rows)) if (row.some((e) => {
+      const inner = e.querySelector(':scope > .in')?.getBoundingClientRect(), css = getComputedStyle(e)
+      return inner && inner.bottom + parseFloat(css.paddingBottom) + parseFloat(css.borderBottomWidth) > e.closest('.block').getBoundingClientRect().bottom + 1
+    })) row.forEach((e) => e.classList.add('tight'))
+  })
+}
+
 function setRhythm() {
+  tighten()
   // Equal rows, whole steps of 8, so that what is centred in them stays on a line of 4.
   const fill = (e, free, count) => e.style.setProperty('--row', Math.max(BEAT, Math.floor(free / count / 8) * 8) + 'px')
   document.querySelectorAll('.list.even').forEach((e) => fill(e, e.clientHeight, e.children.length))

@@ -45,10 +45,12 @@ const threeColumns = (columns, name, draw) => Array.from({length: 3}, (_, i) =>
 const asks = (page) => page.kinds?.length > 0 && page.kinds.every((k) => k === 'ask')
 function compose({project, kit, stamp, grid, work, short, colors}) {
   const {pages, icon, origin, withLogos, arrowHeads} = kit, {words} = project, problems = []
-  const entries = pages.slice(1).map((p) => ({page: p, head: p.kind === 'opener', title: typograph(plain(p.title), project.language)}))
+  // A table that goes on over several pages has one line, without its number.
+  const parted = (p) => plain(p?.title ?? '').match(/^(.+), (\d+)$/), entries = pages.slice(1).filter((p, i, all) => { const now = parted(p), was = parted(all[i - 1]); return !(now && was && now[1] === was[1] && Number(now[2]) === Number(was[2]) + 1) }).map((p) => ({page: p, head: p.kind === 'opener', title: typograph(parted(p)?.[2] === '1' ? parted(p)[1] : plain(p.title), project.language)}))
   const last = {page: {id: 'index', title: words.index}, title: words.index}
   let listed = short ? entries : [...entries, last]
-  const columnsOf = () => pack(listed, (e, first) => e.head ? (first ? 40 : 64) : e.title.length > 42 ? 56 : 32)
+  // A long name of a chapter takes two lines, as a long title of a page does.
+  const columnsOf = () => pack(listed, (e, first) => e.head ? (first ? 40 : 64) + (e.title.length > 29 ? 28 : 0) : e.title.length > 42 ? 56 : 32)
   let tocColumns = columnsOf()
   // If that saves a second page of contents: one line for all pages with answers, then no lines for the questions that end every chapter.
   const all = listed, answers = all.filter((e) => e.page.kind === 'answers'), before = tocColumns
@@ -76,7 +78,8 @@ function compose({project, kit, stamp, grid, work, short, colors}) {
   // Every name in code type, except whole sentences of code.
   const names = {}
   for (const p of pages.slice(1)) for (const [, name] of (p.html ?? '').replace(/<figure[\s\S]*?<\/figure>/g, '').matchAll(/<code>([^<\s]{3,40})<\/code>/g))
-    if (!project.notInIndex?.includes(name)) (names[name] ??= new Map()).set(p.number, p)
+    // A place in a file stands under the name of the file, and a number is not a name.
+    if (!project.notInIndex?.includes(name) && /\p{L}/u.test(name)) (names[name.replace(/(\.\w+):\d+(-\d+)?$/, '$1')] ??= new Map()).set(p.number, p)
   const sorted = Object.keys(names).sort((a, b) => a.replace(/^\W+/, '').localeCompare(b.replace(/^\W+/, ''), 'en', {sensitivity: 'base'}))
   // A long name next to many page numbers takes two lines.
   const indexHeight = (name) => name.length * 9.8 > 424 - Math.min(names[name].size, 6) * 26 ? 57 : 33
@@ -553,7 +556,8 @@ async function finishHtml(seen, name) {
 export async function tryHtml(out, made) {
   const ways = [['preview', 'in a preview like the one of GitHub', `${PREVIEW.width},${PREVIEW.height + 88}`], ['phone', 'on a phone', '800,900'], ['browser', 'in a browser', '1440,900']]
   return serve(made, async (address) => (await Promise.all(ways.map(async ([name, where, size]) => {
-    const {stdout, stopped} = await promisify(execFile)(chrome(), [...CHROME, `--user-data-dir=${path.join(out, 'profile-' + name)}`, '--virtual-time-budget=60000', `--window-size=${size}`, '--dump-dom', address(name)], {encoding: 'utf8', maxBuffer: 1 << 28, timeout: 180000}).catch((e) => ({stdout: '', stopped: chromeStopped(e)}))
+    // Chrome ignores more than 200 changes of the address in ten seconds, and a long document has more pages than that.
+    const {stdout, stopped} = await promisify(execFile)(chrome(), [...CHROME, '--disable-ipc-flooding-protection', `--user-data-dir=${path.join(out, 'profile-' + name)}`, '--virtual-time-budget=60000', `--window-size=${size}`, '--dump-dom', address(name)], {encoding: 'utf8', maxBuffer: 1 << 28, timeout: 900000}).catch((e) => ({stdout: '', stopped: chromeStopped(e)}))
     const text = stdout.match(/<pre id="audit"[^>]*>([\s\S]+?)<\/pre>/)?.[1]
     if (!text) return [stopped ? STOPPED : `${where}: the document could not be tried out`]
     return JSON.parse(text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')).found.map((x) => `${where}: ${x}`)

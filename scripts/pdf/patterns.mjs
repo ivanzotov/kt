@@ -73,12 +73,12 @@ export function makePatterns({blocks, words, project, take, count, problem, page
         [wide, 6, side(to(words.sheetFails, (p) => p.pattern === help), 'warning-circle', d.fails, d.limits ? 3 : 4)]]
     }),
 
-    /** What newcomers believe and what is true. rows: [[what they think, what is true, where it is seen], ...], 2 to 4.
+    /** What newcomers believe and what is true. rows: [[what they think, what is true, where it is seen, icon], ...], 2 to 4.
         source: where somebody says that people think so. Without it the beliefs are a suggestion of the author, and the page says so. */
     myths: ready('myths', ['rows'], ['source'], (d) => {
-      const own = count('myths', d.rows, 2, 4, 'rows').filter((r) => Array.isArray(r)), n = (i) => 'number-circle-' + ['one', 'two', 'three', 'four'][i], tall = d.source ? 5 : 6
-      return [[6, tall, panel({icon: 'x-circle', tone: 'warn', title: words.mythThink}, list(own.map((r, i) => [n(i), String(r[0])]), {tone: 'none', even: true}))],
-        [6, tall, panel({icon: 'check-circle', tone: 'good', title: words.mythFact}, list(own.map((r, i) => [n(i), {title: r[1], text: r[2]}]), {tone: 'none', even: true}))], ...(d.source ? [[12, 1, note('file-text', d.source)]] : [])]
+      const own = count('myths', d.rows, 2, 4, 'rows').filter((r) => Array.isArray(r)), tall = d.source ? 5 : 6
+      return [[6, tall, panel({icon: 'x-circle', tone: 'warn', title: words.mythThink}, list(own.map((r) => [r[3] ?? null, String(r[0])]), {tone: 'none', even: true}))],
+        [6, tall, panel({icon: 'check-circle', tone: 'good', title: words.mythFact}, list(own.map((r) => [r[3] ?? null, {title: r[1], text: r[2]}]), {tone: 'none', even: true}))], ...(d.source ? [[12, 1, note('file-text', d.source)]] : [])]
     }),
 
     /** A comparison with something everybody knows, and where it stops being true. like: the everyday thing, without a period;

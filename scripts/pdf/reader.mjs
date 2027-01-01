@@ -90,8 +90,19 @@ export function makeReader({versions, project, colors, work, stamp = '', pack}) 
     return `<div class="doc${n ? '' : ' first'}" data-version="${v.short ? 'short' : 'full'}"><input type="checkbox" class="fold" id="${id('fold')}" aria-label="${attr(words.contents)}"><header class="bar"><label class="menu" for="${id('fold')}">${icon('list')}<span>${esc(words.contents)}</span></label>${which}<span class="name">${stamp ? `<b class="stamped">${esc(stamp)}</b> ` : ''}${esc(project.title)}</span>${steps}</header><nav class="side" aria-label="${attr(words.contents)}"><input type="search" placeholder="${attr(words.search)}" aria-label="${attr(words.search)}">${v.toc.map((e) => `<a href="#${id(e.id)}" class="${e.head ? 'ch' : ''}"><span>${esc(e.title)}</span><span>${e.number}</span></a>`).join('')}<p hidden>${esc(words.noMatch)}</p></nav><main class="main">${body}</main></div>`
   }).join('\n')
 
-  // The page that is shown is marked in the contents and has its own arrows.
-  const marks = versions.flatMap((v) => v.pages.map((p) => { const x = (v.short && both ? 's-' : '') + p.id, now = `.kt:has(#${x}.shown, #${x}:target, #${x} :target)`; return `${now} .side a[href="#${x}"]{background:var(--soft);color:var(--ink);font-weight:600}${now} [id="${x}--step"]{display:flex}` })).join('\n')
+  // The page that is shown is marked in the contents and has its own arrows. There are two such rules for every page, and the browser
+  // tries them all at every step. So they look only at the pages themselves, never at everything inside them: with 450 pages that took
+  // more than a second for a step. A place inside a page is named only where a link leads to one.
+  const goals = new Set([...docs.matchAll(/ href="#([^"]+)"/g)].map((m) => m[1])), places = {}
+  for (const part of docs.split(/(?=<div class="page(?: first)?" id=")/).slice(1)) {
+    const [name, ...inside] = [...(part.match(/<[a-zA-Z](?:[^">]|"[^"]*")*>/g) ?? []).join('').matchAll(/ id="([^"]+)"/g)].map((m) => m[1])
+    places[name] = inside.filter((x) => goals.has(x))
+  }
+  const marks = versions.flatMap((v) => v.pages.map((p) => {
+    const x = (v.short && both ? 's-' : '') + p.id
+    const now = `.doc:has(>.main>#${x}.shown,>.main>#${x}:target${(places[x] ?? []).map((y) => `,[id="${y}"]:target`).join('')})`
+    return `${now} .side a[href="#${x}"]{background:var(--soft);color:var(--ink);font-weight:600}${now} [id="${x}--step"]{display:flex}`
+  })).join('\n')
   const pairs = [1, 2, 3, 4, 5].map((n) => `.body:has([data-note="${n}"]:hover) [data-mark="${n}"],.body:has([data-mark="${n}"]:hover) [data-note="${n}"]{background:color-mix(in srgb,var(--tone,var(--accent)) 24%,transparent)}`).join('\n')
 
   // Only the letters that are used, only the part of a screenshot that is shown.

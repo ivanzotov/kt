@@ -68,6 +68,15 @@ export function writeList({work, pages}) {
   return {file, count: left.length}
 }
 
+/** The marks of the drawn pages: [id] before a page, [/id and a sum of its text] behind it. Another sum means that somebody changed the page by hand. */
+export const SEGMENT = /^\/\/ \[([\w-]+)\][^\n]*\n([\s\S]*?)\n\/\/ \[\/\1 (\w+)\]$/gm
+export const sumOf = (s) => createHash('sha1').update(s).digest('hex').slice(0, 10)
+/** Gives new sums to the pages that had the right one before a change of words. */
+export function sameHand(before, after) {
+  const clean = new Set([...before.matchAll(SEGMENT)].filter((m) => sumOf(m[2]) === m[3]).map((m) => m[1]))
+  return after.replace(SEGMENT, (all, id, text, sum) => clean.has(id) ? all.slice(0, -(sum.length + 1)) + sumOf(text) + ']' : all)
+}
+
 /** answers: {"1": "ok", "2": "the new wording", ...}. Puts the new wordings into the pages and remembers what was read. */
 export function takeAnswers({work, answers}) {
   const texts = JSON.parse(fs.readFileSync(path.join(work, 'out/read-list.json'), 'utf8')), wrong = []
@@ -88,7 +97,8 @@ export function takeAnswers({work, answers}) {
     for (const f of files) for (const q of ["'", '"', '`']) if (body[f].includes(quoted(raw, q))) { body[f] = body[f].split(quoted(raw, q)).join(quoted(better, q)); hit = true }
     if (hit) done.add(better); else wrong.push(`change this one by hand: "${raw.slice(0, 60)}" -> "${better.slice(0, 80)}"`)
   }
-  for (const f of files) fs.writeFileSync(path.join(work, f), body[f])
+  // A page that nobody changed by hand stays the page of its card: its mark follows the new wording.
+  for (const f of files) fs.writeFileSync(path.join(work, f), f.endsWith('.mjs') ? sameHand(fs.readFileSync(path.join(work, f), 'utf8'), body[f]) : body[f])
   fs.writeFileSync(path.join(work, 'read.json'), JSON.stringify([...new Set([...listOf(work), ...[...done].map(mark)])]))
   for (const raw of unclear) wrong.push(`the reader cannot tell whether this is a problem or meant: "${raw.slice(0, 80)}". Give the page or the item a status, then let it be read again`)
   return {problems: wrong, read: texts.length, changed: fresh.length - wrong.length + unclear.length}
