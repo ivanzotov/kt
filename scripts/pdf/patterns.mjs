@@ -92,7 +92,7 @@ export function makePatterns({blocks, words, project, take, count, problem, page
     meet: ready('meet', ['who', 'story'], [], (d) => { const who = count('meet', d.who, 2, 4, 'people and things'); return [...who.map((x) => [12 / Math.max(2, Math.min(4, who.length)), 3, tile({tone: 'none', ...x})]), [12, 3, steps(d.story)]] }),
 
     /** Words with one meaning. head: [word, meaning], words: [[icon, word, meaning], ...] 5-8 */
-    glossary: ready('glossary', ['words'], ['head'], (d) => [[12, 6, table(d.head ?? words.heads?.glossary ?? [], count('glossary', d.words, 5, 8, 'words').map(([icon, word, meaning, tone]) => [tone ? [icon, word, tone] : [icon, word], meaning]), [22, 78])]]),
+    glossary: ready('glossary', ['words'], ['head'], (d) => [[12, 6, table(d.head ?? words.heads?.glossary ?? [], count('glossary', d.words, 3, 8, 'words').map(([icon, word, meaning, tone]) => [tone ? [icon, word, tone] : [icon, word], meaning]), [22, 78])]]),
 
     /** What it is built with: tools, libraries, and also the standards and approaches. 3, 4, 6, 8 or 9 items as in tech().
         More of them make a second page, for example standards and tools first, libraries after. */

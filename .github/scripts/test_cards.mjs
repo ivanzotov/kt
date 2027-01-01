@@ -67,6 +67,43 @@ if (!only || only === 'code') {
   await plant('neither a reason nor a quote', 'idea-1', (c) => { c.quote = '' }, 'why is empty')
   await plant('a quote of too many words', 'idea-1', (c) => { c.quote = 'Turns a cart into a paid order, exactly once. '.repeat(4) }, 'at most 30')
   same('a module without a mistake worth a page has none', !pages().includes('// [contrast]'), '')
+  // The pages in their order: the reader has to have read them, and every word that stopped the reader needs an explanation that does not come later.
+  {
+    const quiet = async (...args) => { const log = console.log, out = []; try { console.log = (x) => out.push(x); await main(['follow', ...args]) } catch (e) { out.push(e.message) } finally { console.log = log } return out.join('\n') }
+    const file = path.join(work, 'answers.json'), mine = path.join(work, 'follow.json'), give = (x, v = 'short') => { fs.writeFileSync(file, JSON.stringify(x)); return quiet(work, '--answers', file, '--version', v) }
+    const told = async () => (await inspect(work, 'build', {browser: false, short: true})).problems.filter((p) => p.id === 'follow').map((p) => p.text).join('\n')
+    same('nobody has read the pages in their order', (await told()).includes('nobody has read the short version'), await told())
+    await quiet(work)
+    const list = JSON.parse(fs.readFileSync(path.join(work, 'out/follow-short.json'), 'utf8')).pages, at = (id) => list.findIndex((p) => p.id === id) + 1, words = read('words').words
+    const good = {...Object.fromEntries(list.map((_, i) => [i + 1, 'ok'])), explained: words.slice(0, 5).map((w) => ({word: w.word, page: at('words')}))}
+    same('a reader who proves nothing', (await give({...good, explained: []})).includes('are needed'), '')
+    same('a page without an answer', (await give({...good, 2: undefined})).includes('no answer for the pages 2'), '')
+    same('a word that is not on the page', (await give({...good, 2: [{word: 'Zanzibar'}]})).includes('does not stand there'), '')
+    await give(good)
+    same('nothing stopped the reader', await told() === '', await told())
+    const word = words[0].word, page = list.find((p, i) => i + 1 > at('words') && p.text.includes(word)), decide = (x) => { const all = JSON.parse(fs.readFileSync(mine, 'utf8')); Object.assign(all.short.found[0], {fixed: undefined, known: undefined}, x); fs.writeFileSync(mine, JSON.stringify(all)) }
+    same('a word of the glossary stands on a later page', !!page, word)
+    if (page) {
+      await give({...good, [at(page.id)]: [{word, why: 'never said'}]})
+      same('a word nobody explains', (await told()).includes(`"${word}" on the page`), await told())
+      decide({fixed: 'words'}); same('an explanation on a page that was not changed', (await told()).includes('is the same as when it was read'), await told())
+      decide({fixed: list.at(-1).id}); same('an explanation that comes too late', page.id === list.at(-1).id || /comes later/.test(await told()), await told())
+      decide({known: 'no'}); same('a reason without words', (await told()).includes('needs a reason in words'), await told())
+      const old = read('words'); write('words', {words: old.words.map((w, i) => i ? w : {...w, meaning: 'Something that is explained in other words now.'})}); turn(work)
+      decide({fixed: 'words'}); same('a word that is explained now', await told() === '', await told())
+      write('words', old); turn(work)
+    }
+    fs.rmSync(mine); fs.rmSync(file)
+  }
+  // A glossary with many words takes two pages, and the names of the other cards are asked for.
+  {
+    const old = read('words'), log = turn(work).list.find((c) => c.id === 'words')
+    same('the words are asked for with the names of the other cards', log.form.ask(log.own).some((l) => l.includes('Stripe')), log.form.ask(log.own).join('\n'))
+    write('words', {words: Array.from({length: 12}, (_, i) => ({word: `Word${'abcdefghijkl'[i]}`, meaning: 'A thing that the reader has never heard of before, told in plain words that need two lines on the page, and what it does in the shop.'}))}); turn(work)
+    same('twelve words on two pages', (pages().match(/glossary\(/g) ?? []).length === 2, pages().slice(0, 600))
+    write('words', old); turn(work)
+  }
+
   // What newcomers get wrong: every answer has its place.
   await plant('a wrong belief put right without a place', 'myths', (c) => { c.rows[0].where = 'src/Nothing.js:3' }, 'myths.json', 'there is no such file')
   await plant('one wrong belief alone', 'myths', (c) => { c.rows.length = 1 }, 'one is too few')
@@ -157,7 +194,7 @@ if (!only || only === 'lesson') {
   const shortOf = () => fs.readFileSync(path.join(work, 'short.mjs'), 'utf8'), settings = () => JSON.parse(fs.readFileSync(path.join(work, 'project.json'), 'utf8')).versions.join()
   same('a lesson has both versions', settings() === 'full,short' && ['about', 'map', 'choice', 'run-1', 'idea-1', 'code-1', 'failure', 'local', 'change', 'sheet'].every((id) => shortOf().includes(`reuse("${id}")`)), shortOf())
   const brief = await inspect(work, 'build', {browser: false, short: true})
-  same('the short version of a lesson is complete', brief.pages.length <= 21 && !brief.problems.some((p) => !['facts', 'read', 'newcomer'].includes(p.id)), brief.problems.map((p) => p.text).join('\n'))
+  same('the short version of a lesson is complete', brief.pages.length <= 21 && !brief.problems.some((p) => !['follow', 'facts', 'read', 'newcomer'].includes(p.id)), brief.problems.map((p) => p.text).join('\n'))
   await plant('a question of the short version about a page of the full one', 'questions', (c) => { c.questions[0].from = 'settings' }, 'questions.json', 'there is no page "settings"')
   const all = {ideas: read('ideas'), run: read('run'), questions: read('questions')}
   write('ideas', {ideas: [...all.ideas.ideas, 'A copy needs a command of its own']}); write('idea-4', read('idea-3'))

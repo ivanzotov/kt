@@ -3,6 +3,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {checkFacts, facts} from './truth.mjs'
 import {checkNewcomer, handOver, newcomer} from './newcomer.mjs'
+import {checkFollow, follow, followed} from './follow.mjs'
 import {BLOCKS, WORDS, cardOf, drawCode, planCode, seriesOf, settle} from './forms.mjs'
 import {checkCopied, checkLearn, checkUses, drawLearn, keepLab, keepSource, labCommit, learnWords, newLesson, planLearn, settleLearn} from './learn.mjs'
 import {EXPECTED, ROLES, SIDES, checkComplete, checkLong, checkReasons, checkShort, checkTeaching} from './complete.mjs'
@@ -23,6 +24,7 @@ export default {
     ['Use the blocks as they are meant', ['count', 'size', 'options', 'block', 'tone', 'parts', 'icon', 'color', 'html', 'notes', 'map', 'access', 'contrast', 'logic']],
     ['Make the text read well', ['wording', 'style', 'example', 'typography', 'language', 'text']],
     ['Make every page fit', ['layout']],
+    ['Let somebody read the pages in their order and name every word that is not explained yet', ['follow']],
     ['Let somebody else compare the texts with the code', ['facts']],
     ['Let somebody else read the texts', ['read']],
     ['Let somebody who does not know the code try the document out', ['newcomer']],
@@ -67,8 +69,8 @@ export default {
   drawCards: (all) => (all.project.subject ? drawLearn : drawCode)(all),
   cardOf,
   cardBlocks: BLOCKS,
-  commands: {facts, newcomer, source: keepSource},
-  checkPages: (all) => { checkReasons(all); checkTeaching(all); checkCopied(all); checkFacts(all); checkNewcomer(all) },
-  handOver,
+  commands: {follow, facts, newcomer, source: keepSource},
+  checkPages: (all) => { checkReasons(all); checkTeaching(all); checkCopied(all); checkFollow(all); checkFacts(all); checkNewcomer(all) },
+  handOver: (all) => { const [first, ...rest] = handOver(all); return [first, ...followed(all.work), ...rest] },
   artifact: 'Knowledge transfer',
 }

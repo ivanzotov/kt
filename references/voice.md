@@ -13,7 +13,9 @@ The reader is a new developer. They want to know what the module does. Write lik
 5. **The plain word of the trade.** "Unavailable", not "down". "Overwrites", not "wipes out". "Manually", not "by hands".
 6. **A title says what the page shows**, so that it is clear in the contents, where nobody has read anything yet. No names, no riddles, no jokes, no "without which it will be hard".
 7. **A made-up person appears only after an introduction** and only where the page follows the example. Everything else is about "the user", "the buyer", "the administrator".
-8. **A problem is called a problem.** A text about a limit, a failure or a gap says whether it is a mistake of today or a decision. A neutral description leaves the reader guessing.
+8. **Nothing is used before it is explained.** The reader knows only the pages before this one. A name, an abbreviation or a special word gets a few words in the same sentence, at its first place.
+9. **Say how things are connected.** "Because", "so that", "only then": two facts side by side leave the reader guessing. One or two full sentences are better than three short remarks.
+10. **A problem is called a problem.** A text about a limit, a failure or a gap says whether it is a mistake of today or a decision. A neutral description leaves the reader guessing.
 
 ## Bad and good
 
@@ -23,6 +25,7 @@ The reader is a new developer. They want to know what the module does. Write lik
 | Anna opens the cart and sees at once where she is needed | The cart shows the items that need attention |
 | Six words without which it gets hard | Glossary |
 | The shop is silent about it | The shop does not show an error |
+| Kong checks the token (and nobody has said what Kong is) | Kong, the gateway in front of the API, checks the token |
 | Stripe went down, the cart does not care | The cart works while Stripe is unavailable |
 | We take the prices from the warehouse | The service reads the prices from the warehouse database |
 | Everything needed is already there | The order and its items are already in the database |
@@ -37,6 +40,7 @@ The same in Russian:
 | Анна открывает корзину и сразу видит, где нужна она | Корзина показывает товары, которые требуют внимания |
 | Шесть слов, без которых дальше будет трудно | Словарь |
 | Магазин об этом молчит | Магазин не показывает ошибку |
+| Kong проверяет токен (а что такое Kong, нигде не сказано) | Kong, шлюз перед API, проверяет токен |
 | Stripe упал, а корзине всё равно | Корзина работает, даже если Stripe недоступен |
 | Цены берём со склада | Сервис читает цены из базы склада |
 | Всё нужное уже лежит в базе | Заказ и его товары уже сохранены в базе |

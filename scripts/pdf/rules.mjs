@@ -217,11 +217,15 @@ export function russian(word) {
   return any(stems, ['', ...NOUN, ...(whole ? [] : ['о', 'ь', 'й', 'ью', 'ья', 'ье', 'ьи'])])
 }
 
+/** Finds a word in a text, in every form: endings change. */
+export function mentioning(name) {
+  const safe = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), stem = (w) => /\p{Script=Cyrillic}/u.test(w) && /^[\p{L}\d-]+$/u.test(w) ? russian(w) : safe(w) + "(?:s|es|'s)?"
+  return new RegExp(`(?<![\\p{L}\\d_-])${String(name).replace(/`/g, '').trim().split(/\s+/).map(stem).join('\\s+')}(?![\\p{L}\\d_-])`, 'iu')
+}
+
 /** One thing has one name, and a word is explained before it is used. */
 export function checkTerms({pages, project, say, advise = () => {}, plain, short = false}) {
-  // Endings change, so the search is for every form of the word.
-  const stem = (w) => /\p{Script=Cyrillic}/u.test(w) ? russian(w) : w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "(?:s|es|'s)?"
-  const search = (name) => new RegExp(`(?<![\\p{L}\\d_-])${name.trim().split(/\s+/).map(stem).join('\\s+')}(?![\\p{L}\\d_-])`, 'iu')
+  const search = mentioning
   const spoken = (t) => t.text.replace(/`[^`]*`|«[^»]*»|"[^"]*"|\]\([^)]*\)/g, ' ')
   const terms = project.terms ?? {}, where = {}
   for (const p of pages) for (const word of p.explains ?? []) {

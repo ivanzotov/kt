@@ -10,7 +10,7 @@ The result is **one HTML file** with two versions: the full one with seven chapt
 
 The pages, the blocks and the checks do not depend on the format.
 
-Contents: [Steps](#steps) · [Evidence](#evidence) · [Comparing with the code](#comparing-with-the-code) · [The test on a newcomer](#the-test-on-a-newcomer) · [Stack](#stack) · [The tree](#the-tree) · [The example](#the-example) · [Logic](#logic) · [Structure](#structure) · [The short version](#the-short-version) · [The HTML document](#the-html-document) · [On a pull request](#on-a-pull-request) · [Navigation](#navigation) · [What the user sees](#what-the-user-sees) · [Length](#length) · [Check](#check)
+Contents: [Steps](#steps) · [Evidence](#evidence) · [Reading in the order](#reading-in-the-order) · [Comparing with the code](#comparing-with-the-code) · [The test on a newcomer](#the-test-on-a-newcomer) · [Stack](#stack) · [The tree](#the-tree) · [The example](#the-example) · [Logic](#logic) · [Structure](#structure) · [The short version](#the-short-version) · [The HTML document](#the-html-document) · [On a pull request](#on-a-pull-request) · [Navigation](#navigation) · [What the user sees](#what-the-user-sees) · [Length](#length) · [Check](#check)
 
 ## Steps
 
@@ -38,10 +38,11 @@ At any moment `node <skill>/scripts/pdf/kt.mjs next <work folder>` names the one
 5. **Build** chapter by chapter. After each one run `kt.mjs check` and fix every problem it lists.
 6. **Look** at the pages: `kt.mjs look`, then see [Check](#check).
 7. **Write the short version** when the full one is ready, and check it with `kt.mjs check --short`.
-8. **Let somebody else compare the texts with the code**: `kt.mjs facts`, see [Comparing with the code](#comparing-with-the-code).
-9. **Let somebody else read the texts**: `kt.mjs read`, see [voice.md](voice.md#reading-by-somebody-else). A new wording can change a fact, so `facts` lists the changed texts once more.
-10. **Let somebody who does not know the code try the document out**: `kt.mjs newcomer`, see [The test on a newcomer](#the-test-on-a-newcomer).
-11. **Finish** with `kt.mjs build`. It writes everything that `formats` and `versions` ask for, or nothing, and only when nothing is wrong. Never hand over another file.
+8. **Let somebody read the pages in their order**: `kt.mjs follow`, see [Reading in the order](#reading-in-the-order).
+9. **Let somebody else compare the texts with the code**: `kt.mjs facts`, see [Comparing with the code](#comparing-with-the-code).
+10. **Let somebody else read the texts**: `kt.mjs read`, see [voice.md](voice.md#reading-by-somebody-else). A new wording can change a fact, so `facts` lists the changed texts once more.
+11. **Let somebody who does not know the code try the document out**: `kt.mjs newcomer`, see [The test on a newcomer](#the-test-on-a-newcomer).
+12. **Finish** with `kt.mjs build`. It writes everything that `formats` and `versions` ask for, or nothing, and only when nothing is wrong. Never hand over another file.
 
 | Command, run in the work folder | What it does |
 |---|---|
@@ -50,6 +51,7 @@ At any moment `node <skill>/scripts/pdf/kt.mjs next <work folder>` names the one
 | `kt.mjs source <https address> [--from <file>]` | For a document made with `--learn`: keeps a page of the documentation in `lab/sources`. `--from` takes a text saved by hand, if the page is drawn by a script |
 | `kt.mjs survey` | The endpoints, tables, settings, tests and libraries a script finds in the module |
 | `kt.mjs read` | The texts nobody has read yet, without the layout. `--answers <file.json>` puts the new wordings into the pages |
+| `kt.mjs follow` | The pages of each version one after another, in `out/follow-full.md` and `out/follow-short.md`, for a reader who names every word nobody has explained yet. `--answers <file.json> --version full` takes the answers, `--skip '<reason>'` leaves it out |
 | `kt.mjs facts` | The texts nobody has compared with the code yet, in `out/facts.md`. `--answers <file.json>` takes the answers, `--by author` says that you compared them yourself |
 | `kt.mjs newcomer` | The test on somebody who has never seen the code, one step at a time. `--skip '<reason>'` leaves it out, `--by people` says that the readers are people, `--again` starts a new test |
 | `kt.mjs logic` | Which rules of logic were tested on the pages, how often, and what breaks them |
@@ -100,6 +102,24 @@ The document is made for one commit, and the checks compare it with that commit.
 
 A reason is read by people. Do not use these lists to silence a mistake.
 
+## Reading in the order
+
+A reader goes from page to page and knows only what stands on the pages before. The writer knows the whole system and does not notice a word that nobody has explained yet. So:
+
+- **Say what a thing is before you name it, or in the same sentence**: "Kong, the gateway in front of the API, checks the token". Not "Kong checks the token" on page 2 and the explanation on page 7.
+- **The glossary stands first and has up to 12 words**: the words of the business and every service, product or protocol outside the module. More than eight, or more than six with long meanings, take two pages. Each meaning uses only words that stand above it. The [stack](#stack) follows at once.
+- **The first page of the short version comes before the glossary.** It says what things do and leaves out the names the reader can do without.
+- **A name in code type comes after what happens there**: "the service looks for an order of this cart (`findByCart`)".
+- **"The runs that are already going", "the second check"**: a thing that is spoken of as known must have been told.
+
+`kt.mjs follow` lets somebody else try it, before the texts are compared with the code:
+
+1. It writes one file for each version. Give each to a fresh agent, and nothing else: the short version leaves out pages that explain something, so its reader must not know the full one.
+2. `kt.mjs follow --answers <file.json> --version short` takes the answers: for every page `"ok"` or the words that stopped the reader, and five words with the page that explains them.
+3. Explain each word where it stands or on an earlier page, or say it in plain words. If the word still stands on its page, write `"fixed": "<id of the page>"` beside it in `follow.json`. The build checks that this page was changed, has the word and does not come later. Is it a word every developer knows? Then `"known": "why"`.
+4. **That there was no room is no reason.** An explanation is worth more than one more fact: take a fact away.
+5. Later changes need no second reading, unless a quarter of the pages is new.
+
 ## Comparing with the code
 
 A script knows that a method exists, not that it does what the text says. The writer reads what they meant. So somebody else compares every text with the code.
@@ -111,7 +131,7 @@ A script knows that a method exists, not that it does what the text says. The wr
 5. Some texts in the list are false on purpose, about one in forty. If the reader calls one of them "ok", the answers around it are not taken: nobody has really compared them. `facts` says after which numbers a long list may be divided.
 6. Run `facts` again. It lists only what is new or changed, until nothing is left.
 
-The order is **facts, language, facts again**: a text that was reworded is a new claim. If no other agent can be started, compare the texts yourself, line by line, and add `--by author`. The hand-over then says so.
+The order is **[reading in the order](#reading-in-the-order), facts, language, facts again**: a text that was reworded is a new claim. If no other agent can be started, compare the texts yourself, line by line, and add `--by author`. The hand-over then says so.
 
 ## The test on a newcomer
 
@@ -129,7 +149,7 @@ All checks can pass, and the reader still cannot work with the code. So somebody
 - **Do not read the questions before the answers are there.** You would write the document for the questions.
 - A question the control reader answers completely can be guessed, so it does not count. If fewer than six are left, the command asks for more.
 - **The full version decides.** The points of the short one are only told: it leaves things out on purpose. A document with the short version alone is judged by that one. A technology has no control reader, because an agent knows it already: there an answer counts only with its page. A lesson with a full version gets 20 questions, everything else 10.
-- **Every place where a reader stumbled needs a decision too**, the same way: `"fixed"` or `"why"` beside it in `stumbled`. These are pages that contradict each other, words that are used before they are explained, steps that cannot be followed.
+- **Every place where a reader stumbled needs a decision too**, the same way: `"fixed"` or `"why"` beside it in `stumbled`. These are pages that contradict each other, words that are used before they are explained, steps that cannot be followed. "No room" is no reason for a word that nobody explains: take a fact away and explain the word.
 - The result stands in `newcomer.json`. **Every incomplete answer needs a decision**: correct a page and write `"fixed": "<id of the page>"` beside the question (a list for several), or say in `"why"` for what reason the document leaves it out. `build` waits for it.
 - Correct what the reader was missing, not the one question.
 - A new test after the corrections is not needed. The last lines of `next` name the pages that changed since, so that you can say it.
@@ -366,11 +386,14 @@ All of this is made for you, also the chapter numbers, the numbers of the questi
 
 The full version: up to 15 files, 45–65 pages; around 40 files, 70–85 pages; scale in proportion between and slightly above. Over 100 files, first propose how to split the module.
 
+**How much on a page.** One thought, told so that it can be understood at once: what happens, why, and what an unknown word means. A text of a tile has one or two full sentences, about 15 to 20 words. Shorter is not clearer when the reader has to guess the connection. Longer is not better either: the limits of the cards are what fits, not what has to be filled.
+
 ## Check
 
 `kt.mjs build` refuses to make the document while any of these is wrong:
 
 - **Truth**: code, names, numbers and proofs, as described in [Evidence](#evidence).
+- **The order**: nobody has [read the pages in their order](#reading-in-the-order), or a word that stopped the reader has no explanation.
 - **Comparison**: a text that nobody has [compared with the code](#comparing-with-the-code), or that is wrong or not sure.
 - **The test**: no [test on a newcomer](#the-test-on-a-newcomer) and no reason why, or an incomplete answer nobody has followed up.
 - **Completeness**: seven chapters of at least four pages, an assessment second to last and three questions last, findings that are not only praise, a map, a sequence, steps, a matrix, numbers, five code pages, its own illustration for each chapter, every file of the scope named, enough pages, nothing left from the sample.

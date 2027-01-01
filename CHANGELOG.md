@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.20.0
+
+The reader of a page knows only the pages before it. Until now a script compared only the 5 to 8 words of the glossary with their first place, and products, protocols and names of the project came without a word about what they are.
+
+- **A reader goes through the pages in their order** (`kt.mjs follow`) and names every word that is not explained yet, in the full and in the short version. `build` waits until each of them is explained on the same page or an earlier one. "No room" is no reason.
+- **The glossary explains more**: up to 12 words, also the services, products and protocols outside the module, with up to 150 characters for each. Its card lists the names the other cards already use. Long ones take two pages.
+- **The technologies stand right after the glossary**, before the map that names them.
+- **Every card says it**: a name that no earlier page explains gets a few words where it stands. The first page of the short version, which comes before the glossary, says what a thing is before it names it.
+- **A little more text on a page.** Many fields of the cards have up to a quarter more room, for the reason and for what a word means. All limits are measured again. Where a page was full, they stay.
+
+### Work folders from before
+
+- A folder whose test on a newcomer is finished needs no reading in the order. Every other one gets this step from `next`.
+- A glossary of more than six words with long meanings now takes two pages.
+
 ## 0.19.0
 
 - **A lesson about a technology is as deep as the technology.** The card `topics` splits it into the topics a developer meets at work, and each topic becomes a chapter of its own: how it works, how it is set up, what to try, what to look up, what goes wrong. Without a limit of pages a lab with many sources needs at least eight topics. Every chapter has something to try, code or a mistake, and its own questions at the end.

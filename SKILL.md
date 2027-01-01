@@ -46,7 +46,7 @@ node <skill>/scripts/pdf/kt.mjs next <work folder>
 - **Some cards teach, not tell**: what newcomers get wrong, a comparison with something everybody knows, a mistake beside the right lines, a question before every chapter. Write them like a good teacher, and never invent: a wrong belief needs the place that puts it right, a quote stands in its source letter by letter, and where no comparison helps the card takes your reason instead.
 - **The cards are a floor, not a ceiling.** If a page should say or show more than its card can, change the page in `pages.mjs` or `short.mjs`, or write a new one between the others with any block of [references/design.md](references/design.md). From then on that page is yours and its card is not used for it. A better illustration goes into `art/`. Whoever wants to write all pages by hand, for example to follow a reference, reads [references/document.md](references/document.md) and does not use the cards.
 - After the pages of the run are drawn, make `kt.mjs sample <work folder>`, show it to the user and wait for the answer, unless they have said not to wait.
-- Three steps near the end need other agents: readers who compare the texts with the code, one for the language, and those who try the document out: one takes an exam with the full version, one with the short one. `next` writes their tasks. Start a fresh agent for each and give it only that file. **These steps make the quality, so never skip them to save time**: in a finished lesson they found dozens of wrong statements that every script had let through.
+- Four steps near the end need other agents: readers who go through the pages in their order and name every word that is not explained yet, readers who compare the texts with the code, one for the language, and those who try the document out: one takes an exam with the full version, one with the short one. `next` writes their tasks. Start a fresh agent for each and give it only that file. **These steps make the quality, so never skip them to save time**: in a finished lesson they found dozens of wrong statements that every script had let through.
 
 ## Learning a technology
 
@@ -144,7 +144,8 @@ Write like good product documentation: neutral, plain, in full sentences about w
 - The subject is the module, the service, the user or a table. Not "we" and not a person with a name.
 - A program has no will: it does not know, believe, stay silent or make mistakes. It stores, returns, checks, shows.
 - Full sentences with a verb. No fragments, officialese, word-for-word translation, slogans, images or jokes.
-- Explain a new term when it first appears. Call one thing by one word everywhere.
+- **The reader knows only the pages before this one.** Explain a term, a name or an abbreviation where it first stands, in a few words of the same sentence: "Kong, the gateway in front of the API, checks the token". This holds for the first page too. Call one thing by one word everywhere.
+- One or two full sentences for a thought, with the reason or the connection. Do not save words the reader needs, and do not fill a field because it has room.
 - A made-up person is introduced first, as made up, and appears only on pages that follow the example. Never in a title.
 - Bad: "Payment goes down, and Anna is none the wiser."
   Good: "If the payment service is unavailable, the buyer sees an error and can try again."

@@ -146,10 +146,12 @@ export function layOut(work, card) {
   return file
 }
 
+/** The one thing every card has in common: nobody can look up what the document has not said yet. */
+const MET = 'The reader knows only what earlier pages have said. A name, an abbreviation or a special word that none of them explains gets a few words right where it stands: "Kong, the gateway in front of the API, checks the token". Use the room of a field for that and for the reason, not for more facts.'
 /** What one card asks for, in words. */
 export function askOf(card) {
   const {form, own, fields} = card, lines = (x) => [].concat(typeof x === 'function' ? x(own) : x ?? []).filter(Boolean)
-  return [...lines(form.ask), '', 'Fields:', ...told(fields).map((l) => '  ' + l), ...(form.example ? ['', 'An example from another project. Take the way it is written, not what it says:', ...JSON.stringify(form.example, null, 1).split('\n').map((l) => '  ' + l)] : [])]
+  return [...lines(form.ask), ...(own.cards?.start ? ['', MET] : []), '', 'Fields:', ...told(fields).map((l) => '  ' + l), ...(form.example ? ['', 'An example from another project. Take the way it is written, not what it says:', ...JSON.stringify(form.example, null, 1).split('\n').map((l) => '  ' + l)] : [])]
 }
 
 // ---- pages from cards
@@ -291,4 +293,4 @@ export function blame(problem, pages, list) {
   return {...problem, card: id, text: `${problem.text}\n      -> cards/${id}.json${quote ? `, ${quote}` : ''}`}
 }
 /** Kinds of problems that say nothing about one card while others are missing. */
-export const LATER = ['icon', 'chapters', 'story', 'ready', 'tree', 'coverage', 'short', 'art', 'unfinished', 'terms', 'facts', 'read', 'newcomer', 'settings', 'order', 'stack', 'theme', 'screen', 'link', 'repo', 'teaching']
+export const LATER = ['icon', 'chapters', 'story', 'ready', 'tree', 'coverage', 'short', 'art', 'unfinished', 'terms', 'follow', 'facts', 'read', 'newcomer', 'settings', 'order', 'stack', 'theme', 'screen', 'link', 'repo', 'teaching']
