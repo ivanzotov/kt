@@ -65,7 +65,7 @@ Afterwards the developer can explain why the code exists, find the right place f
 
 ## Short and full, both by default
 
-One command makes two versions in one file. A switch at the top leads from one to the other. These are all pages of the example:
+One command makes two versions in one file, for code and for a [technology](#learn-a-technology). A switch at the top leads from one to the other. These are all pages of the example:
 
 <table>
 <tr>
@@ -86,7 +86,7 @@ The short version takes its pages from the full one, so the two never disagree. 
 
 ## Learn a technology
 
-You read the code, meet Keycloak, Kafka or Redis, and do not know it? `/kt Keycloak` makes a lesson of seven chapters: what it is for and when to take something else, one real run, the ideas behind it, building blocks and settings, failures and safety, scripts that work, practice.
+You read the code, meet Keycloak, Kafka or Redis, and do not know it? `/kt Keycloak` makes a lesson, short and full. The full one goes deep: what it is for and when to take something else, one real run, the ideas behind it, building blocks and settings, failures and safety, scripts that work, then a chapter for each main topic you meet at work, and practice. It stays within 100 pages. For a whole book ask for it: `/kt Keycloak, no page limit`.
 
 The agent keeps the pages of the official documentation it has read and tries the technology in a small lab beside the document, for example in a container on your computer. What the lesson says has its place there. If your project uses the technology, one page shows in which files and what for.
 
@@ -134,7 +134,7 @@ page 12  there is no recorded run "three-servers"
 
 No script can tell whether a sentence is true. So a fresh agent compares every sentence with the code, and nothing is made while one is wrong or unsure. A few sentences in its list are false on purpose, to notice an agent that says "ok" without looking. A person who knows the module should read it too.
 
-These readers cost time and tokens. In a trial on a small shop, comparing about 620 texts with the code took about 300,000 tokens. The test on a newcomer takes four agents with 70,000 to 100,000 tokens each. Each of the two took a few minutes, without the corrections. A larger module costs more.
+These readers cost time and tokens. In a trial on a small shop, comparing about 620 texts with the code took about 300,000 tokens. The test on a newcomer takes four or five agents with 70,000 to 130,000 tokens each. Each of the two took a few minutes, without the corrections. A larger module costs more.
 
 ## How it works
 

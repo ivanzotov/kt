@@ -76,10 +76,22 @@ document.fonts.ready.then(() => {
       if (lost(b.top) || lost(b.bottom)) say(`a box is off the 4 px lines: "${words(e) || e.className}"`)
     })
     page.querySelectorAll('.block').forEach((e) => (lost(box(e).top, BEAT) || lost(box(e).bottom, BEAT)) && say(`block ${e.dataset.size} is off the 24 px beat: "${words(e)}"`))
+    // An icon or a logo stands in the middle of its square. Its box is measured, not its ink: a play triangle is heavier on one side on purpose.
+    const astray = [...page.querySelectorAll('.chip')].flatMap((e) => {
+      const b = box(e), sign = e.querySelector(':scope > svg, :scope > img'), i = sign && box(sign), row = e.closest('li, td, .panel, .node, .who, .note') ?? e.parentElement, of = `"${words(row.querySelector('h1, h2, h3, b, .with span') ?? row)}"`
+      if (e.children.length !== 1 || !i?.width || !i.height) return [`beside ${of} there is a square without its icon`]
+      const x = (i.left + i.right - b.left - b.right) / 2, y = (i.top + i.bottom - b.top - b.bottom) / 2, far = [Math.abs(x) > 1.5 && `${Math.abs(x).toFixed(1)}px too far ${x < 0 ? 'left' : 'right'}`, Math.abs(y) > 1.5 && `${Math.abs(y).toFixed(1)}px too ${y < 0 ? 'high' : 'low'}`].filter(Boolean)
+      return far.length ? [`the icon "${sign.dataset.icon ?? 'logo'}" beside ${of} is not in the middle of its square, but ${far.join(' and ')}`] : []
+    })
+    if (astray.length) say(astray[0] + (astray.length > 1 ? `. ${astray.length} icons of this page stand like this` : ''))
     const title = page.querySelector('h1')
     if (title.scrollWidth > title.clientWidth + 1) say('the title does not fit on one line')
     const sub = page.querySelector('.sub')
     if (sub && sub.scrollWidth > sub.clientWidth + 1) say('the line under the title does not fit')
+
+    for (const e of page.querySelectorAll('.who')) { const b = box(e), s = [...e.children].map(box); if (Math.min(...s.map((x) => x.left)) - b.left < 8 || b.right - Math.max(...s.map((x) => x.right)) < 8) say(`the name touches its frame, take a shorter one: "${words(e)}"`) }
+    const foot = page.querySelector('footer')
+    if (foot) { const f = box(foot), out = [...foot.children].find((e) => { const b = box(e); return b.width && (b.right > f.right + 1 || b.height > f.height + 8 || e.scrollWidth > e.clientWidth + 1 && e !== foot.firstElementChild) }); if (out) say(`the line at the bottom does not fit: "${words(out) || out.className}"`) }
 
     if (page.matches('.cover, .opener')) {
       const w = box(page.querySelector('.words'))
@@ -152,6 +164,12 @@ document.fonts.ready.then(() => {
         if (over <= 1 && low < 6) say(`text touches the lower edge of its frame: "${words(frame)}"`)
         if (side < 6) say(`text touches the right edge of its frame: "${words(frame)}"`)
         if (frame.matches('.panel') && low > 96 && low > f.height * .4) say(`a panel is ${round(low / f.height * 100)}% empty, take fewer rows: "${words(frame)}"`)
+      })
+      // On paper a frame grows with its text and comes too close to the one below. On a screen it stays, and the text takes its lower margin. One line of the rhythm, 4 px, is not seen.
+      block.querySelectorAll('.panel, .sheet, .note, .code').forEach((frame) => {
+        const f = box(frame), look = getComputedStyle(frame), inside = [...frame.children].filter((e) => getComputedStyle(e).position !== 'absolute').map((e) => box(e).bottom)
+        const more = Math.max(f.bottom, frame.matches('.panel') && inside.length ? Math.max(...inside) + parseFloat(look.paddingBottom) + parseFloat(look.borderBottomWidth) : 0) - b.bottom
+        if (more > 4) say(`a frame is ${round(more)}px higher than its block ${size}: "${words(frame)}"`)
       })
       const code = block.querySelector('.code:not(.linked .code)')
       if (code) {
@@ -229,17 +247,20 @@ document.fonts.ready.then(() => {
     const letters = [...body.querySelectorAll('.block')].filter((b) => !b.querySelector('.code')).reduce((n, b) => n + b.textContent.trim().length, 0)
     if (!visual && icons < 3) say(`text only: ${icons} icons and no picture. Use tiles, steps, a map or a screenshot`)
     if (letters > 1100) say(`${letters} characters are too much for one page: split it`)
-    if (!answers) stats.push({n: i + 1, kind: page.dataset.kind, series: page.dataset.series, visual, code: !!page.querySelector('.code'), asks: !!page.querySelector('.ask'), table: !!page.querySelector('.sheet:not(.matrix)')})
+    if (!answers) stats.push({n: i + 1, looks: order.map((b) => `${b.dataset.size} ${b.firstElementChild?.className ?? ''}`).join(', '), kind: page.dataset.kind, series: page.dataset.series, visual, code: !!page.querySelector('.code'), asks: !!page.querySelector('.ask'), table: !!page.querySelector('.sheet:not(.matrix)')})
   })
 
   // Pages of one series show one thing after another, so they may look alike.
   const together = (a, b) => a.series && a.series === b.series
-  stats.forEach((s, i) => {
-    // Each of them shows another piece of code or data, so they do not look alike.
-    if (i > 1 && s.kind !== 'code' && ![s, stats[i - 1], stats[i - 2]].every((x) => x.code) && s.kind === stats[i - 1].kind && s.kind === stats[i - 2].kind && s.n - stats[i - 2].n === 2 && !(together(s, stats[i - 1]) && together(s, stats[i - 2]))) found.push(`pages ${s.n - 2} to ${s.n}: three pages of the kind "${s.kind}" in a row`)
+  const rows = []
+  for (const s of stats) { const last = rows.at(-1); if (last && last.end === s.n - 1 && together(s, last)) last.end = s.n; else rows.push({...s, end: s.n}) }
+  rows.forEach((s, i) => {
+    // Pages that show another piece of code each do not look alike, unless everything stands in the same place.
+    const three = [rows[i - 2], rows[i - 1], s]
+    if (i > 1 && s.kind !== 'code' && !(three.every((x) => x.code) && new Set(three.map((x) => x.looks)).size > 1) && three.every((x) => x.kind === s.kind) && three[1].n === three[0].end + 1 && s.n === three[1].end + 1) found.push(`pages ${three[0].n} to ${s.end}: three pages of the kind "${s.kind}" in a row`)
   })
   // A table that goes on over three pages is one table. Questions come with every chapter and are never a picture.
-  const told = stats.filter((s, i) => !s.asks && !(i && !s.visual && together(s, stats[i - 1]))), tables = told.filter((s) => s.table).length, plain = told.filter((s) => !s.visual).length
+  const told = stats.filter((s, i) => !s.asks && !(i && (s.table || !s.visual) && together(s, stats[i - 1]))), tables = told.filter((s) => s.table).length, plain = told.filter((s) => !s.visual).length
   if (told.length > 9 && tables > told.length / 4) found.push(`${tables} of ${told.length} pages are tables. Keep it under a quarter: show the rest as tiles, steps, a matrix or a map`)
   if (told.length > 9 && plain > told.length / 2) found.push(`${plain} of ${told.length} pages have no diagram, picture, code or number. Keep it under a half`)
   const out = document.createElement('pre')

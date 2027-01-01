@@ -39,6 +39,7 @@ Each skill has its own job:
 - **The icon follows the title**, not the text below: the reader sees the two together. Write `null` (or leave `icon` out), and the skill chooses: the icon of the part, the logo of a brand in the title, the icon of the first telling word, or for a class the icon of its ending (`...Repository` a database, `...Test` a test). Name an icon yourself only when you have a better one. The check then compares it with the title. If a title has no telling word, the title is usually the problem.
 - A thing that only this project has (a book, a parcel) goes to `icons` in `project.json` with its meaning.
 - **Each part of the module** gets its icon and colour once, in `parts` of `project.json`. The check refuses another one next to its name.
+- **A number is no icon.** It may only be a rank in `priorities` or a mark that is found again on a screen. If no word of a title decides, choose the icon by its meaning, or name the thing in the title. With the cards the last one, `icons`, asks for these titles.
 - Never draw icons yourself, never use emoji, never mix sets. Brands get their logo, not an icon.
 
 ## Grid and composition

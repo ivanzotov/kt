@@ -11,7 +11,7 @@ const same = (a, b) => fs.existsSync(a) && fs.existsSync(b) && fs.readFileSync(a
 
 export function checkSettings({project, say, template, work}) {
   const model = JSON.parse(fs.readFileSync(path.join(template, 'project.json'), 'utf8'))
-  const optional = ['web', 'keywords', 'numbers', 'notInCode', 'notInIndex', 'leaveOut', 'facts', 'icons', 'ownDesign', 'indirect', 'notInStack', 'noLogo', 'versions', 'formats', 'style', 'words', 'own', 'example', 'frontend', 'base', 'notRecorded', 'notOnScreen', ...(skill.settings ?? [])]
+  const optional = ['web', 'keywords', 'numbers', 'notInCode', 'notInIndex', 'leaveOut', 'facts', 'icons', 'signs', 'ownDesign', 'indirect', 'notInStack', 'noLogo', 'versions', 'formats', 'style', 'words', 'own', 'example', 'frontend', 'base', 'notRecorded', 'notOnScreen', ...(skill.settings ?? [])]
   for (const k of Object.keys(project)) if (!(k in model) && !optional.includes(k)) say('settings', `project.json: there is no setting "${k}". Close: ${nearest(k, [...Object.keys(model), ...optional])}`)
   for (const k of Object.keys(model)) if (!optional.includes(k) && (project[k] === undefined || project[k] === '')) say('settings', `project.json: "${k}" is missing`)
   for (const k of Object.keys(wordsOf('en'))) if (!project.words?.[k]) say('settings', `project.json: words.${k} is missing. For a language that has no words in scripts/pdf/words.json, translate all of "en" from there`)
@@ -132,7 +132,7 @@ export function checkTexts({page, project, source, lines, say}) {
   const ends = {}
   for (const {raw, kind, body} of page.texts.filter((t) => t.body && !t.fixed)) {
     const flat = raw.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[*`]/g, '').trim()
-    if (!LABELS.includes(kind) && words_(flat).length > 4) (ends[kind] ??= []).push([/[.!?…:;]["»”’)]*$/.test(flat), raw])
+    if (!LABELS.includes(kind) && !/^\[[^\]]+\]\([^)]*\)$/.test(raw.trim()) && words_(flat).length > 4) (ends[kind] ??= []).push([/[.!?…:;]["»”’)]*$/.test(flat), raw])
   }
   for (const [kind, list] of Object.entries(ends)) {
     const open = list.filter((x) => !x[0]), closed = list.filter((x) => x[0])

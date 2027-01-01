@@ -4,8 +4,8 @@ import {fileURLToPath} from 'node:url'
 import {checkFacts, facts} from './truth.mjs'
 import {checkNewcomer, handOver, newcomer} from './newcomer.mjs'
 import {BLOCKS, WORDS, cardOf, drawCode, planCode, seriesOf, settle} from './forms.mjs'
-import {checkCopied, checkLearn, drawLearn, keepLab, keepSource, labCommit, learnWords, newLesson, planLearn, settleLearn} from './learn.mjs'
-import {EXPECTED, ROLES, SIDES, checkComplete, checkReasons, checkShort, checkTeaching} from './complete.mjs'
+import {checkCopied, checkLearn, checkUses, drawLearn, keepLab, keepSource, labCommit, learnWords, newLesson, planLearn, settleLearn} from './learn.mjs'
+import {EXPECTED, ROLES, SIDES, checkComplete, checkLong, checkReasons, checkShort, checkTeaching} from './complete.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 
@@ -14,12 +14,12 @@ export default {
   entry: path.join(HERE, 'kt.mjs'),
   template: path.join(HERE, '../../assets/pdf'),
   expected: EXPECTED,
-  checkComplete: (all) => all.project.subject ? checkLearn(all) : checkComplete(all),
-  checkShort,
+  checkComplete: (all) => { all.project.subject ? checkLearn(all) : checkComplete(all); checkLong(all) },
+  checkShort: (all) => { checkShort(all); if (all.project.subject) checkUses(all) },
   steps: [
     ['Make the files run', ['folder', 'settings', 'repo', 'colors', 'theme', 'import', 'content', 'order']],
     ['Make it true', ['name', 'claim', 'counted', 'proof', 'fact', 'example', 'lines', 'file', 'link', 'secret', 'stack', 'logo', 'origin', 'screen', 'quote']],
-    ['Forget nothing', ['chapters', 'story', 'ready', 'tree', 'coverage', 'short', 'art', 'unfinished', 'terms', 'teaching']],
+    ['Forget nothing', ['chapters', 'story', 'ready', 'tree', 'coverage', 'short', 'art', 'unfinished', 'terms', 'teaching', 'length']],
     ['Use the blocks as they are meant', ['count', 'size', 'options', 'block', 'tone', 'parts', 'icon', 'color', 'html', 'notes', 'map', 'access', 'contrast', 'logic']],
     ['Make the text read well', ['wording', 'style', 'example', 'typography', 'language', 'text']],
     ['Make every page fit', ['layout']],
@@ -39,7 +39,10 @@ export default {
   },
   // Why the document has no page of a role that is not always needed: {limits: 'a reason in words'}.
   // subject: {name, version, home}: the document teaches a technology, see learn.mjs.
-  settings: ['noPage', 'subject'],
+  // maxPages: how long the full version may get, a number or 'all'. Without it 100.
+  settings: ['noPage', 'subject', 'maxPages'],
+  // A technology is read in its documentation and tried in the lab.
+  origins: {lab: 'folder-open'},
   reasons: ['noPage'],
   pageOptions: ['role', 'result'],
   page: ({role, result}, {problem, title}) => {

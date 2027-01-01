@@ -1,17 +1,15 @@
 // The document as answers to questions. A card is a small JSON file: one thought, what the reader needs to know about it.
 // The skill says which card comes next, checks it at once and draws its page: the blocks, sizes, icons and the order are decided here.
 // Nothing is locked. A page that somebody changed in pages.mjs stays as it is, and pages of one's own may stand between the others.
-import {createHash} from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import {readSource} from './facts.mjs'
-import {nearest} from './kit.mjs'
+import {ICONS, nearest} from './kit.mjs'
 import {iconsFor} from './signs.mjs'
 import {skill} from './skill.mjs'
 import {survey} from './survey.mjs'
-import {withWords} from './voice.mjs'
+import {SEGMENT, sumOf, withWords} from './voice.mjs'
 
-const mark = (s) => createHash('sha1').update(s).digest('hex').slice(0, 10)
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'))
 
 // ---- what a field holds
@@ -163,31 +161,46 @@ class Code { constructor(text) { this.text = text } }
 export const block = (name, ...args) => new Code(`${name}(${args.map(js).join(', ')})`)
 export const put = (name, title, options, ...rest) => `${name}(${js(title)}, ${js(options)}${rest.map((r) => `,\n  ${js(r)}`).join('')})`
 
-/** Icons for titles that stand together, never the same twice. If one of them has no icon that fits, all get numbers: a number between pictures looks like a mistake.
-    spare: icons for a place where the order means nothing, such as a map. */
-export function iconsOf(titles, project, {taken = [], spare} = {}) {
-  const had = new Set([...taken, ...Object.values(project.parts ?? {}).map((x) => x.icon)]), numbers = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'].map((n) => 'number-circle-' + n)
-  const found = titles.map((t) => {
-    const own = project.parts?.[String(t).replace(/`/g, '')], icon = own ? own.icon : iconsFor(t, project.language, project.icons).find((x) => !had.has(x))
-    if (icon) had.add(icon)
-    return icon
-  })
-  return found.every(Boolean) ? found : found.map((x, i) => {
-    if (project.parts?.[String(titles[i]).replace(/`/g, '')] || x && spare) return x
-    const icon = spare ? spare.find((y) => !had.has(y)) : numbers[i]
-    had.add(icon)
-    return icon
-  })
+/** Titles whose icon no word decides. Filled while the pages are drawn, asked for by the card "icons". */
+let open = new Map(), drawn = new Set()
+/** Icons for titles that stand together, never the same twice. A title that no word decides has the icon somebody chose in the card "icons", until then null.
+    texts: what stands under the titles, shown beside the question. It decides nothing: a text is about many things, its title about one. find: another way to read the titles. */
+export function iconsOf(titles, project, {taken = [], texts = [], find, quiet} = {}) {
+  const parts = project.parts ?? {}, name = (t) => String(t).replace(/`/g, ''), own = titles.map((t) => parts[name(t)]?.icon ?? (project.logos?.[name(t)] && `logo:${name(t)}`))
+  const never = new Set([...taken, ...Object.values(parts).map((x) => x.icon)].filter(Boolean))
+  const may = titles.map((t, i) => own[i] ? [] : project.signs?.[t] ? [project.signs[t]] : (find ?? ((x) => iconsFor(x, project.language, project.icons, true)))(t).filter((x) => !never.has(x)))
+  // Every title gets the best icon that leaves one for the others.
+  const has = {}, give = (i, tried) => may[i].some((x) => { if (tried.has(x)) return false; tried.add(x); if (has[x] === undefined || give(has[x], tried)) { has[x] = i; return true } return false })
+  titles.forEach((_, i) => own[i] || may[i].some((x) => has[x] === undefined && (has[x] = i, true)) || give(i, new Set()))
+  const icons = titles.map((_, i) => own[i] ?? Object.keys(has).find((x) => has[x] === i) ?? null)
+  if (!quiet) titles.forEach((t, i) => { drawn.add(t); if (!own[i] && (!icons[i] || project.signs?.[t])) open.set(t, {beside: [...new Set([...(open.get(t)?.beside ?? []), ...never, ...icons.filter((x, k) => x && k !== i)])], group: titles.filter((x) => x !== t), text: open.get(t)?.text || (texts[i] ?? '')}) })
+  return icons
+}
+/** The last card: an icon for every title that no word decides. It comes when all others are good, and only if there are such titles. */
+function iconCard(work, ctx) {
+  const {cards, broken} = readCards(work), given = cards.icons?.icons ?? {}, extra = Object.keys(given).filter((t) => !open.has(t) && drawn.has(t) && given[t])
+  if (!open.size && !extra.length) return null
+  const names = Object.keys(ICONS).filter((n) => !n.startsWith('number-circle')), all = {...Object.fromEntries(names.map((n) => [n, ICONS[n]])), ...ctx.project.icons}
+  const form = {ask: ['Some titles name things that the skill has no icon for. Choose one for each, by its meaning. The same title gets the same icon on every page.', 'The icon shows the thing the title names. Titles in one line of "beside" stand together and need different icons. A title you cannot find an icon for says too little: change the title in its card.', '',
+    ...Object.entries(all).reduce((rows, [n, m]) => { const text = `${n}: ${m}`; if (rows.at(-1).length + text.length > 180) rows.push(text); else rows[rows.length - 1] += (rows.at(-1) ? '; ' : '') + text; return rows }, ['']), '', 'Titles:', ...[...open].map(([t, x]) => `  ${t}${x.text ? ` = ${String(x.text).slice(0, 90)}` : ''}${x.group.length ? ` | beside: ${x.group.slice(0, 5).join('; ')}` : ''}${x.beside.length ? ` | taken: ${x.beside.join(', ')}` : ''}`)]}
+  const fields = group({icons: each([...open.keys(), ...extra], raw('the name of an icon from the list'), 'for every title the name of one icon. A title that has an icon already may be added to change it')}), base = {id: 'icons', form, fields, own: {...ctx, work}}
+  if (broken.icons) return {...base, state: 'wrong', problems: [`the card is not JSON: ${broken.icons}`]}
+  if (!cards.icons || untouched(cards.icons)) return {...base, state: 'empty', problems: []}
+  const {value, problems} = fit(fields, cards.icons)
+  for (const [t, icon] of Object.entries(value.icons ?? {})) if (icon) {
+    if (!(icon in all)) problems.push(`icons["${t}"]: there is no icon "${icon}". Close: ${nearest(icon, Object.keys(all))}`)
+    else if (open.get(t)?.beside.includes(icon)) problems.push(`icons["${t}"]: "${icon}" stands beside it already, or belongs to a part of the module. Take another one`)
+  }
+  return {...base, value, problems, state: problems.length ? 'wrong' : 'good'}
 }
 
-const SEGMENT = /^\/\/ \[([\w-]+)\][^\n]*\n([\s\S]*?)\n\/\/ \[\/\1 (\w+)\]$/gm
 /** Puts new pages into a file and keeps what somebody has written there: a changed page, and everything between two pages. */
 export function merge(old, segments, head, foot) {
   const had = {}, order = []
   let last = '', end = 0
   for (const m of old.matchAll(SEGMENT)) {
     if (last) had[last].after = old.slice(end, m.index).trim()
-    had[m[1]] = {body: m[2], own: mark(m[2]) !== m[3], after: ''}
+    had[m[1]] = {body: m[2], own: sumOf(m[2]) !== m[3], after: ''}
     order.push(m[1]); last = m[1]; end = m.index + m[0].length
   }
   if (last) had[last].after = old.slice(end).trim().replace(/\n?\}$/, '').trim()
@@ -195,7 +208,7 @@ export function merge(old, segments, head, foot) {
     const mine = had[id], own = mine?.own && mine.body !== src
     if (own) kept.push(id)
     const body = own ? mine.body : src
-    return `// [${id}]${own ? ' written by hand' : ''}\n${body}\n// [/${id} ${own ? '0' : mark(body)}]${mine?.after ? `\n\n${mine.after}` : ''}`
+    return `// [${id}]${own ? ' written by hand' : ''}\n${body}\n// [/${id} ${own ? '0' : sumOf(body)}]${mine?.after ? `\n\n${mine.after}` : ''}`
   })
   const lost = order.filter((id) => !segments.some((s) => s.id === id) && had[id].after).map((id) => had[id].after)
   return {text: [head, ...out, ...lost, foot].join('\n\n') + '\n', kept}
@@ -239,6 +252,7 @@ export function contextOf(work) {
 
 /** Draws everything that is ready. Returns {ctx, list, kept}: the cards in their order and the pages somebody has written by hand. */
 export function turn(work) {
+  open = new Map(); drawn = new Set()
   let ctx = contextOf(work), list = cardsOf(work, ctx), kept = []
   const good = () => Object.fromEntries(list.filter((c) => c.state === 'good').map((c) => [c.id, c.value]))
   if (list[0]?.state !== 'good') return {ctx, list, kept}
@@ -249,7 +263,18 @@ export function turn(work) {
     if (fs.readFileSync(path.join(work, 'project.json'), 'utf8') === before) break
     ctx = contextOf(work); list = cardsOf(work, ctx)
   }
-  if (list.some((c) => c.state === 'good' && c.id !== list[0].id)) kept = writePages(work, ctx, list)
+  const draw = () => { if (list.some((c) => c.state === 'good' && c.id !== list[0].id)) kept = writePages(work, ctx, list) }
+  draw()
+  if (list.every((c) => c.state === 'good')) {
+    let card = iconCard(work, ctx)
+    // The choices are drawn and looked at once more: two of them may stand on one page.
+    if (card?.state === 'good' && JSON.stringify(ctx.project.signs) !== JSON.stringify(card.value.icons)) {
+      setProject(work, (p) => { p.signs = card.value.icons })
+      ctx = contextOf(work); skill.settleCards({...ctx, work, good: good()}); ctx = contextOf(work); open = new Map(); draw()
+      card = iconCard(work, ctx)
+    }
+    if (card) list.push(card)
+  }
   return {ctx, list, kept}
 }
 
@@ -266,4 +291,4 @@ export function blame(problem, pages, list) {
   return {...problem, card: id, text: `${problem.text}\n      -> cards/${id}.json${quote ? `, ${quote}` : ''}`}
 }
 /** Kinds of problems that say nothing about one card while others are missing. */
-export const LATER = ['chapters', 'story', 'ready', 'tree', 'coverage', 'short', 'art', 'unfinished', 'terms', 'facts', 'read', 'newcomer', 'settings', 'order', 'stack', 'theme', 'screen', 'link', 'repo', 'teaching']
+export const LATER = ['icon', 'chapters', 'story', 'ready', 'tree', 'coverage', 'short', 'art', 'unfinished', 'terms', 'facts', 'read', 'newcomer', 'settings', 'order', 'stack', 'theme', 'screen', 'link', 'repo', 'teaching']

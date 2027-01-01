@@ -11,7 +11,7 @@ const SHARES = {
   third: [[/треть|\bthird\b/iu, .28, .39]], quarter: [[/четверт|\bquarter\b/iu, .2, .3]],
 }
 const RULES = {
-  colour: 'a colour of a part means only this part', icon: 'an icon of a part means only this part', parts: 'an overview shows every part', order: 'the parts stand in one order everywhere',
+  colour: 'a colour of a part means only this part', icon: 'an icon of a part means only this part', number: 'an icon shows what a title names, a number does not', parts: 'an overview shows every part', order: 'the parts stand in one order everywhere',
   reply: 'an answer returns to the one who asked', sum: 'numbers of one chart add up', count: 'one name means one number', failure: 'a failure page shows a failure, in the order of time',
   rank: 'a ranked list goes from the worst down', story: 'the reader sees the whole before the details and the usual path before the failure', cross: 'arrows do not cross', status: 'the reader must see whether something bad is a problem to repair or meant this way', sign: 'an icon is read together with the title above the text', twins: 'different things on a page have different icons',
 }
@@ -47,6 +47,8 @@ export function checkLogic({pages, project, found, say, advise = () => {}, plain
     const all = (kind) => (p.data ?? []).filter((x) => x.kind === kind)
 
     for (const {icon, tone} of all('chip')) {
+      // A number says nothing about a thing. It may only be a rank, or a mark that is found again on a screen.
+      if (icon?.startsWith?.('number-circle')) test('number', ['priorities', 'beforeAfter'].includes(p.pattern), 'a number stands in the place of an icon. Take an icon that shows what the title names')
       if (PARTS.includes(tone)) test('colour', tones.includes(tone), `the tone "${tone}" is the colour of no part in project.json. Use none, or good, warn, bad for a verdict`)
       const owner = parts.find(([, x]) => x.icon === icon)
       if (owner) test('icon', tone === owner[1].tone || STATUS.includes(tone), `the icon "${icon}" belongs to the part "${owner[0]}", here it stands for something else. Take another icon, or the tone "${owner[1].tone}" if it is about this part`)
@@ -55,6 +57,8 @@ export function checkLogic({pages, project, found, say, advise = () => {}, plain
     if (!p.id?.startsWith('answers')) for (const {title: head, icon, text, tone} of all('sign')) {
       const brand = icon.startsWith('logo:') && icon.slice(5), owner = parts.find(([n]) => low(n) === low(head))
       // A number, the user of the example and the sign of a verdict stand for themselves.
+      // The sign of a wrong belief stands beside the truth too. Or somebody chose it for this title, it is the sign of a danger that stands beside its answer too, or the title is only a value like "5 minutes".
+      if (p.pattern === 'myths' || project.signs?.[head] === icon || /^\d/.test(plain(head)) || p.id === 'safety' && all('sign').some((x) => x.title !== head && x.icon === icon && (project.signs?.[x.title] === icon || iconsFor(x.title, project.language, project.icons).includes(icon)))) continue
       if (owner || icon.startsWith('number-circle') || icon === 'user' && Object.keys(project.example ?? {}).some((n) => head.includes(n)) || VERDICT.includes(icon) && STATUS.includes(tone)) continue
       const fit = iconsFor(head, project.language, project.icons), name = plain(head)
       if (brand) test('sign', low(head).includes(low(brand)), `the title "${name}" stands beside the logo of ${brand} and does not name it. Name it in the title, or write null instead of the icon`)
@@ -69,7 +73,8 @@ export function checkLogic({pages, project, found, say, advise = () => {}, plain
       else if (p.status) test('status', true)
     }
     const tiles = all('tile')
-    if (tiles.length > 1) for (const [i, t] of tiles.entries()) { const twin = tiles.slice(0, i).find((x) => x.icon === t.icon && !x.icon.startsWith('logo:')); test('twins', !twin, `"${plain(twin?.title ?? '')}" and "${plain(t.title)}" have the same icon`) }
+    // An icon that is still open, null, is asked for by its card.
+    if (tiles.length > 1) for (const [i, t] of tiles.filter((x) => x.icon !== 'null').entries()) { const twin = tiles.filter((x) => x.icon !== 'null').slice(0, i).find((x) => x.icon === t.icon && !x.icon.startsWith('logo:')); test('twins', !twin, `"${plain(twin?.title ?? '')}" and "${plain(t.title)}" have the same icon`) }
 
     for (const m of all('map')) {
       const shown = tones.filter((t) => m.nodes.some((n) => n.tone === t)), missing = tones.filter((t) => !shown.includes(t))

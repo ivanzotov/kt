@@ -125,7 +125,8 @@ export function makeKit({work, project, source, colors}) {
     const mine = project.parts?.[String(title).replace(/`/g, '')]
     if (mine) return mine.icon
     const brand = Object.keys(logos).find((n) => String(title).includes(n))
-    const found = brand ? 'logo:' + brand : iconsFor(title, project.language, project.icons)[0]
+    const owned = Object.values(project.parts ?? {}).map((x) => x.icon) // the icon of a part means only this part
+    const found = brand ? 'logo:' + brand : iconsFor(title, project.language, project.icons).find((x) => !owned.includes(x))
     if (!found) problem('icon', `no icon fits the title "${title}" by itself. Name the thing in the title, or choose an icon`)
     return found ?? 'circle'
   }
@@ -256,7 +257,7 @@ export function makeKit({work, project, source, colors}) {
     const [question, to] = Array.isArray(o.ask) ? o.ask : []
     if (o.ask && !(question && /^[\w-]+$/.test(String(to)))) problem('options', `chapter "${title}": ask is [question, id of the page of this chapter that answers it]`)
     asked = question ? {chapter: chapterNow, to: String(to)} : null
-    add({kind: 'opener', id: 'ch' + chapterNow, ...(asked && {asks: asked.to}), title, icon: (icon(o.icon), iconNames.includes(o.icon) ? o.icon : 'question'), html: `<div class="words ${question ? 'more' : ''}"><h1>${rich(title)}</h1>${p(o.text)}<h2>${esc(words.goals)}</h2>${list(goals).render()}${question ? `<h2>${esc(words.guess)}</h2><p class="guess">${rich(question)}</p>` : ''}</div><div class="art" aria-hidden="true">${art(o.art)}</div>`})
+    add({kind: 'opener', id: 'ch' + chapterNow, ...(asked && {asks: asked.to}), title, icon: (icon(o.icon), iconNames.includes(o.icon) ? o.icon : 'question'), html: `<div class="words ${question ? 'more' : ''} ${title.length > 32 ? 'long' : ''}"><h1>${rich(title)}</h1>${p(o.text)}<h2>${esc(words.goals)}</h2>${list(goals).render()}${question ? `<h2>${esc(words.guess)}</h2><p class="guess">${rich(question)}</p>` : ''}</div><div class="art" aria-hidden="true">${art(o.art)}</div>`})
   }
 
   /** page('Title that states the thought', {from: ['run'], proof: 'tests', id, sub, explains: ['Word']}, [8, 6, block], [4, 3, block], ...) */
@@ -295,7 +296,7 @@ export function makeKit({work, project, source, colors}) {
     if (kinds.includes('code') !== kinds.includes('notes')) problem('notes', 'code and notes go together on one page')
     if (kinds.includes('matrix') && !kinds.includes('key')) problem('block', 'a matrix needs its key on the same page')
     if (kinds.filter((k) => k === 'quote').length > 1) problem('quote', 'two quotes on one page. One voice of somebody else is enough')
-    add({id: o.id, title, kinds, status, ...(told && {answers: chapterNow}), example: !!o.example, explains: [].concat(o.explains ?? []), kind: main?.kind ?? 'empty', from: origins.filter((x) => ORIGINS[x]), proof: [].concat(o.proof ?? []), ...more.record, html: `<h1>${(now = 'title', rich(title))}</h1>${o.sub || status || marks.length ? `<div class="sub">${marks.map((m) => badge(m, false)).join('')}${badge(status, false)}<span>${o.sub ? (now = 'sub', rich(o.sub)) : esc(words.states?.[status ?? (marks.length === 1 ? marks[0] : '')]?.[1] ?? '')}</span></div>` : ''}<div class="body">${html}</div>`})
+    add({id: o.id, title, kinds, status, ...(told && {answers: chapterNow}), example: !!o.example, explains: [].concat(o.explains ?? []), kind: main?.kind ?? 'empty', from: origins.filter((x) => ORIGINS[x]), proof: [].concat(o.proof ?? []), ...more.record, html: `<h1>${(now = 'title', rich(title))}</h1>${o.sub || status || marks.length ? `<div class="sub">${marks.map((m) => badge(m, false)).join('')}${badge(status, false)}<span>${o.sub ? (now = 'sub', rich(o.sub)) : esc((status === 'open' && words.openSays) || (words.states?.[status ?? (marks.length === 1 ? marks[0] : '')]?.[1] ?? ''))}</span></div>` : ''}<div class="body">${html}</div>`})
     now = ''
   }
   // ---- the short version
@@ -338,10 +339,11 @@ export function makeKit({work, project, source, colors}) {
   /** 3-6 x 3, or wide: true for 6-12 x 2 with the icon beside the text. */
   const tile = (options) => {
     const o = take('tile', options, ['title', 'text'], ['icon', 'tone', 'small', 'wide', 'tint', 'status'])
+    const open = o.icon === null
     o.icon = sign(o.icon, o.title)
     const t = tone(o.tone ?? 'accent')
     part(o.title, o.icon, t, o.text)
-    record('tile', {icon: String(o.icon), title: String(o.title), tone: t})
+    record('tile', {icon: open ? 'null' : String(o.icon), title: String(o.title), tone: t})
     const flag = state(o.status, o.title, t)
     return new Block('tile', o.wide ? [[6, 12], [2, 2]] : [[3, 6], [3, 3]], () => under(o.status, () =>
       `<div class="panel tile ${o.wide ? 'wide' : ''} ${o.tint ? 'tint' : ''} t-${t}">${flag && !o.wide ? `<div class="top">${chip(o.icon, t)}${flag}</div>` : chip(o.icon, t)}<div class="in">${flag && o.wide ? `<div class="head"><h2>${rich(o.title)}</h2>${flag}</div>` : `<h2>${rich(o.title)}</h2>`}${p(o.text)}${o.small ? `<small>${rich(o.small)}</small>` : ''}</div></div>`))
@@ -369,7 +371,7 @@ export function makeKit({work, project, source, colors}) {
     return new Block('panel', [[4, 12], [3, 6]], () => {
       const flag = state(o.status, o.title, inner?.kind === 'list' ? 'none' : t)
       // The heading is written down before what stands under it.
-      const heading = rich(o.title), body = under(o.status, () => inner instanceof Block ? inner.render() : '')
+      const heading = bare(o.icon, o.title), body = under(o.status, () => inner instanceof Block ? inner.render() : '')
       return `<div class="panel ${o.tint ? 'tint' : ''} t-${t}"><header>${o.icon ? chip(o.icon, t) : ''}<h2>${heading}</h2>${flag}</header>${body}</div>`
     })
   }
@@ -458,7 +460,7 @@ export function makeKit({work, project, source, colors}) {
     return `<div class="fork t-none" data-visual style="--n:${own.length}">${own.map((o, i) => {
       const t = tone(o.tone ?? 'none'), name = sign(o.icon, o.title)
       part(o.title, name, t, o.text)
-      return `<div class="q ${o.ask ? '' : 'rest'}">${icon(o.ask ? 'question' : 'arrow-bend-up-left', 28)}<p>${o.ask ? rich(o.ask) : esc(words.otherwise)}</p>${o.ask ? `<i>${esc(words.no)}</i>` : ''}</div><div class="go">${o.ask ? `<i>${esc(words.yes)}</i>` : ''}${icon('arrow-right', 28)}</div><div class="panel t-${t}">${chip(name, t, true)}<div><h2>${rich(o.title)}</h2>${p(o.text)}${o.small ? `<small>${rich(o.small)}</small>` : ''}</div></div>`
+      return `<div class="q ${o.ask ? '' : 'rest'}">${icon(o.ask ? 'question' : 'arrow-bend-up-left', 28)}<p>${o.ask ? rich(o.ask) : esc(words.otherwise)}</p>${o.ask ? `<i>${esc(words.no)}</i>` : ''}</div><div class="go">${o.ask ? `<i>${esc(words.yes)}</i>` : ''}${icon('arrow-right', 28)}</div><div class="panel t-${t}">${chip(name, t, true)}<div><h2>${bare(name, o.title)}</h2>${p(o.text)}${o.small ? `<small>${rich(o.small)}</small>` : ''}</div></div>`
     }).join('')}</div>`
   })
 
@@ -527,7 +529,7 @@ export function makeKit({work, project, source, colors}) {
       labels += `<div class="on" style="left:${Math.min(x[from], x[to]) + cellW / 2}px;top:${y - 4}px;transform:translate(-50%, -100%)">${onArrow(words_)}</div>`
     })
     return `<div class="seq" data-visual><svg class="e" role="img" aria-label="${arrows((calls ?? []).map(([from, to, text]) => ({from, to, text})), (id) => (people ?? []).find((x) => x[0] === id)?.[1])}" width="${w}" height="${h}">${lines}</svg>${people.map(([, title, name, t = 'none'], i) =>
-      `<div class="who t-${tone(t)}" style="left:${i * cellW}px;width:${cellW - GAP}px">${icon(name, 28)}<b>${bare(name, title)}</b></div>`).join('')}${labels}</div>`
+      `<div class="who ${people.length > 3 ? 'many ' : ''}t-${tone(t)}" style="left:${i * cellW}px;width:${cellW - GAP}px">${icon(name, people.length > 3 ? 20 : 28)}<b>${bare(name, title)}</b></div>`).join('')}${labels}</div>`
   })
 
   // ---- the files of the module
@@ -627,7 +629,7 @@ export function makeKit({work, project, source, colors}) {
       for (const n of Object.keys(o.marks ?? {})) if (!rows.some((r) => r.n === Number(n))) problem('lines', `code: line ${n} has a note but is not on the page`)
       rows.forEach((r) => r.n && used.lines.add(String(r.n)))
       record('file', {file: String(o.file), lines: o.lines, marks: o.marks})
-      const name = placeOf(o.file), ext = name.split('.').pop().toLowerCase()
+      const name = placeOf(o.file), ext = /^(Container|Docker)file$/.test(name.split('/').pop()) ? 'dockerfile' : name.split('.').pop().toLowerCase()
       const url = project.web ? `${project.web.replace(/\/$/, '')}/${source.commit}/${o.file}#L${rows[0]?.n}` : ''
       return listing({caption: url ? `<a href="${esc(url)}"><code>${esc(name)}</code></a>` : `<code>${esc(name)}</code>`, lang: o.lang ?? LANGUAGES[ext] ?? 'clike', rows, marks: o.marks, t: tone(o.tone ?? 'accent')})
     }, {})
@@ -859,10 +861,10 @@ export function makeKit({work, project, source, colors}) {
   const ask = (options) => {
     const o = take('ask', options, ['icon', 'question', 'hint', 'answer'])
     if (!Array.isArray(o.answer) || o.answer.length !== 2) problem('options', 'ask: answer is [short answer, why]')
-    // A hint that is a link to a page repeats its title and says nothing new.
+    // A hint that is a link to a page says nothing new.
     const to = String(o.hint).match(/^\[[^\]]+\]\(#([\w-]+)\)$/)?.[1]
     return new Block('ask', [[12, 12], [2, 2]], () => {
-      record('ask', {to})
+      record('ask', {to, hint: to && String(o.hint).replace(/^\[([^\]]+)\].*$/, '$1')})
       const number = `${chapterNow ? chapterNow + '.' : ''}${questions.filter((q) => q.chapter === chapterNow).length + 1}`
       questions.push({chapter: chapterNow, number, question: String(o.question), icon: o.icon, answer: o.answer ?? ['', ''], html: quiet(() => withLogos(`<b>${rich(o.answer?.[0] ?? '')}</b><span>${rich(o.answer?.[1] ?? '')}</span>`))})
       return `<div class="panel ask t-accent">${chip(o.icon)}<strong>${number}</strong><p>${rich(o.question)}</p><div><small>${to ? quiet(() => rich(o.hint)) : rich(o.hint)}</small><small><a href="#answers${chapterNow || ''}">${esc(words.answer)} ${number}</a></small></div></div>`

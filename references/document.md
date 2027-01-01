@@ -27,7 +27,7 @@ At any moment `node <skill>/scripts/pdf/kt.mjs next <work folder>` names the one
    - `theme.css`: the project's fonts and corner radius. No colours.
    - `project.json`: title, author, language, the brand `colors` ([how to choose](design.md#colours)), logos, the made-up `example`, the `parts` of the module with their icon and colour, the `terms` with the names not to use for them, the `scope` (every file the document must explain) and the `facts`. For a pull request also `base`. Set `repo`, `scope` and `base` before the first `survey`.
    - `formats` in `project.json`: `["html"]`, unless the user asks for a PDF, see above.
-   - `versions` in `project.json`: `["full", "short"]`, or only one of them if the user wants one.
+   - `versions` in `project.json`: `["full", "short"]`, or only one of them if the user wants one. With the cards the field `versions` of the first card sets it.
    - `short.mjs`: the pages of the short version, see [The short version](#the-short-version).
    - `pages.mjs`: the pages. The sample in it shows the blocks in use; replace all of it. A long document can have one file per chapter, imported here.
    - `art/`: the illustrations, one SVG of 802×696 for the cover and each chapter.
@@ -121,17 +121,20 @@ All checks can pass, and the reader still cannot work with the code. So somebody
 |---|---|---|---|
 | 1 | The author of the questions | The code | The document |
 | 2 | The control reader | The name and the purpose of the system | The code and the document |
-| 2 | The newcomer | The pages of the short version as pictures, of the full one if there is no other | The code |
-| 3 | The grader | The questions, the key and two answers without names | Everything else |
+| 2 | The newcomer | The pages of the short version as pictures | The code |
+| 2 | The reader of the full version | Its whole text with the numbers of the pages, without the answers and the index | The code |
+| 3 | The grader | The questions, the key and the answers without names | Everything else |
 
 - **Every participant is a fresh agent**, or a person. Give them only the path of their task, with no word about the document.
 - **Do not read the questions before the answers are there.** You would write the document for the questions.
 - A question the control reader answers completely can be guessed, so it does not count. If fewer than six are left, the command asks for more.
+- **The full version decides.** The points of the short one are only told: it leaves things out on purpose. A document with the short version alone is judged by that one. A technology has no control reader, because an agent knows it already: there an answer counts only with its page. A lesson with a full version gets 20 questions, everything else 10.
+- **Every place where a reader stumbled needs a decision too**, the same way: `"fixed"` or `"why"` beside it in `stumbled`. These are pages that contradict each other, words that are used before they are explained, steps that cannot be followed.
 - The result stands in `newcomer.json`. **Every incomplete answer needs a decision**: correct a page and write `"fixed": "<id of the page>"` beside the question (a list for several), or say in `"why"` for what reason the document leaves it out. `build` waits for it.
-- Correct what the reader was missing, not the one question. The places where they stumbled are printed as well.
+- Correct what the reader was missing, not the one question.
 - A new test after the corrections is not needed. The last lines of `next` name the pages that changed since, so that you can say it.
 - Cannot start another agent? `kt.mjs newcomer --skip '<reason>'`. The hand-over then says that nobody has tried the document out.
-- It costs four agents with 70,000 to 100,000 tokens each and a few minutes, for a short version of 14 to 20 pages. The [comparison with the code](#comparing-with-the-code) costs about 500 tokens for each text.
+- It costs four or five agents with 70,000 to 130,000 tokens each and a few minutes. The [comparison with the code](#comparing-with-the-code) costs about 500 tokens for each text.
 
 ## Stack
 
@@ -230,7 +233,7 @@ It cannot be started without keys or hardware you do not have? Follow a test or 
 |---|---|---|
 | A question before a chapter | `chapter(..., {ask: ['What do you expect when two requests come at once?', 'idea-lock']})`: the reader guesses, and a page of this chapter answers. That page gets a mark that leads back | Every chapter asks, and the page is in this chapter |
 | Wrong beliefs | `myths(...)`: what newcomers think, what is true, where it is seen. Full version only | Two to four rows. Without a source for the beliefs the page is marked as a suggestion. A reason in `noPage`: `{"myths": "..."}` |
-| Questions that come back | The hint of a question is a link to the page with the answer: `hint: '[The cart is locked](#idea-lock)'`. From chapter 3 on, one of the three asks about an earlier chapter | No page twice in one set of questions. A hint in words is only advised against |
+| Questions that come back | The hint of a question is a link to the page with the answer: `hint: '[Look at the page about the lock](#idea-lock)'`, never its title, because the title gives the answer away. From chapter 3 on, one of the three asks about an earlier chapter | No page twice in one set of questions. A hint in words is only advised against |
 | A comparison | `analogy(...)`: an everyday thing, what is alike, where the likeness ends | One at most, always marked as a suggestion, two points on each side |
 | A quote | `quote({title, text, at: 'Stock.js:5'})`: the words of a comment or a document in the place of your own | The words stand at the place letter by letter, at most 30 words, one on a page. Nobody rewords a quote, and it is no claim of yours |
 | A mistake beside the right lines | Two `example` blocks with `tone: 'bad'` and `tone: 'good'` | Nothing: say on the page that the wrong one is made up |
@@ -301,9 +304,10 @@ Take 3–5 fields that matter, at most six. A large screen becomes several pages
 
 A fifth of the pages gives most of the understanding. The reader gets it in 10–15 minutes and can then talk about the module, find the main code and recognize the main failure.
 
-- **10–20 pages**, with the cover, the contents and the answers. Up to 24 pass if the run is long and the change needs its screen, silent stops and limits. With the cards the scripts leave out the second view of the failures and the ideas after the second one to stay near 20. No chapters, no index.
+- **10–20 pages**, with the cover, the contents and the answers. Up to 24 pass if the run is long and the change needs its screen, silent stops and limits. With the cards the scripts leave out the second view of the failures and the ideas after the second one to stay near 20, for a technology also the limits (the cheat sheet has them) and at last the page about when to take it. A page that one of the three questions sends to always stays. No chapters, no index.
 - **First page: `essentials`**, the whole module in six texts: `purpose`, `flow`, `start`, `sure` (what is guaranteed), `breaks` (the known problem), `before` (what to know before a change). Titles and icons are fixed. Somebody who reads only this page already knows the main thing, so `sure` and `before` carry their condition with them: not "a paid cart is never charged again" but "once the order is saved, the cart is never charged again". One condition is enough, the one that changes what a developer does.
 - **Then the story in the order of [Structure](#structure)**, with pages of the full version taken over by `reuse('id')`: who talks to whom and the words, the real run, the ideas, the tree and the one function to know, the main failure, for a pull request the silent stops, the limits, the local start, the changes. The stack and the complaints stay in the full version if there is no room. Give such a page an `id` in `pages.mjs`. A page is never copied, so the two versions cannot disagree.
+- **For a technology** the order is the same, without the tree: the words, when to take it, who talks to whom, the run, the ideas, one file of the lab, where the project uses it, the main failure, the local start, the first tasks, the cheat sheet. Wrong beliefs, building blocks, settings, safety and what to read next stay in the full version.
 - **Last page: three questions** about the main thing, not taken from the full version. Their answers are added by themselves.
 - **How to choose a page**: would a newcomer make a mistake or get lost in the first week without it? If not, leave it out. Rare cases, reference lists, all endpoints and all classes stay in the full version.
 - A page that needs a chapter of explanation first is the wrong page. Make a simpler one for `short.mjs`. Pages with a `role` are the exception: when both versions are made, they stand in `pages.mjs` and are taken over.
@@ -358,6 +362,8 @@ All of this is made for you, also the chapter numbers, the numbers of the questi
 
 ## Length
 
+**At most 100 pages in the full version**, for a module and for a technology. `build` refuses more. Only when the user asks for a longer one: `pages` in the first card, without cards `maxPages` in `project.json`, a number or `all`.
+
 The full version: up to 15 files, 45–65 pages; around 40 files, 70–85 pages; scale in proportion between and slightly above. Over 100 files, first propose how to split the module.
 
 ## Check
@@ -368,7 +374,7 @@ The full version: up to 15 files, 45–65 pages; around 40 files, 70–85 pages;
 - **Comparison**: a text that nobody has [compared with the code](#comparing-with-the-code), or that is wrong or not sure.
 - **The test**: no [test on a newcomer](#the-test-on-a-newcomer) and no reason why, or an incomplete answer nobody has followed up.
 - **Completeness**: seven chapters of at least four pages, an assessment second to last and three questions last, findings that are not only praise, a map, a sequence, steps, a matrix, numbers, five code pages, its own illustration for each chapter, every file of the scope named, enough pages, nothing left from the sample.
-- **The short one**: 10 to 24 pages without the cheat sheet, `essentials` first, a map, the main path, code, a failure and three questions, no page twice, every word explained in it.
+- **The short one**: 10 to 24 pages without the cheat sheet, `essentials` first, a map, the main path, the tree (not for a technology), code, a failure and three questions, no page twice, every word explained in it.
 - **Access** (from WCAG 2.2, as far as a script can see): text has contrast 4.5 and arrows 3. Every picture, diagram and mark has words. Colour is never the only sign, and the colours of the parts differ for colour-blind people. Blocks are read in the order they are seen. A link says where it leads.
 - **Typography**: titles without a period, running texts of one kind of block end the same way, fonts that come as files and have a bold face and the letters of the language. See [design.md](design.md#typography).
 - **Wording**: at most 20 words in a sentence, no officialese (`wording.json`, English and Russian). One name for one thing, no word before its explanation, no abbreviation without one.

@@ -13,10 +13,10 @@ import {checkPalette, russian} from '../../scripts/pdf/rules.mjs'
 import {iconsFor} from '../../scripts/pdf/signs.mjs'
 import {columns, treeRows} from '../../scripts/pdf/tree.mjs'
 import {crossings} from '../../scripts/pdf/logic.mjs'
-import {takeAnswers, unread, writeList} from '../../scripts/pdf/voice.mjs'
+import {sameHand, sumOf, takeAnswers, unread, writeList} from '../../scripts/pdf/voice.mjs'
 import {checkScreens, lead, linesOf, shows, spread, withoutGaps, writeAnswer} from '../../scripts/pdf/screen.mjs'
 import {claimsOf, noPlace, takeFacts, writeFacts} from '../../scripts/pdf/truth.mjs'
-import {checkQuestions, countPoints, handOver, openAnswers} from '../../scripts/pdf/newcomer.mjs'
+import {checkQuestions, countPoints, handOver, openAnswers, readersOf, textParts} from '../../scripts/pdf/newcomer.mjs'
 import {isVisual} from '../../scripts/pdf/survey.mjs'
 import {makeReader, ownNames} from '../../scripts/pdf/reader.mjs'
 import {main} from '../../scripts/pdf/engine.mjs'
@@ -41,6 +41,12 @@ const cases = [
   ['raw HTML instead of a block', 'block', 'must go through a block', 'pages.mjs', "[12, 1, note(", "[12, 1, '<div>x</div>'], [12, 1, note("],
   ['an unknown icon', 'icon', 'Close: receipt', 'pages.mjs', "icon: 'receipt', tone: 'none', title: 'Order'", "icon: 'receit', tone: 'none', title: 'Order'"],
   ['an unknown tone', 'tone', 'no tone "blue"', 'pages.mjs', "tone: 'a', title: 'Payment'", "tone: 'blue', title: 'Payment'"],
+  ['a number in the place of an icon', 'logic', 'a number stands in the place of an icon', 'pages.mjs', "icon: 'receipt', tone: 'none', title: 'Order'", "icon: 'number-circle-one', tone: 'none', title: 'Order'"],
+  ['a row of steps that grows over its block', 'layout', 'higher than its block', 'theme.css', ':root {', '.steps .in { padding-bottom: 90px !important }\n:root {', LAYOUT],
+  ['a line at the bottom that is too long', 'layout', 'the line at the bottom does not fit', 'theme.css', ':root {', 'footer > :nth-last-child(2) { padding-left: 1500px }\n:root {', LAYOUT],
+  ['a column of a sequence that touches its frame', 'layout', 'the name touches its frame', 'theme.css', ':root {', '.who { gap: 400px !important }\n:root {', LAYOUT],
+  ['an icon that is not in the middle of its square', 'layout', 'is not in the middle of its square', 'theme.css', ':root {', '.chip { display: block !important }\n:root {', LAYOUT],
+  ['a hint that is the title of the answer', 'teaching', 'gives the answer away', 'pages.mjs', "'[Look at the map](#map)'", "'[Only the payment service sends requests to Stripe](#map)'"],
   ['an icon outside the set', 'icon', 'is not in the set', 'pages.mjs', "icon: 'receipt', tone: 'none', title: 'Order'", "icon: 'airplane', tone: 'none', title: 'Order'"],
   ['an icon of the project nobody uses', 'settings', 'icon "airplane" is not used', 'project.json', '"icons": {', '"icons": {"airplane": "a delivery by air", '],
   ['another icon for a part', 'parts', 'gives this part credit-card', 'pages.mjs', "icon: 'credit-card', tone: 'a', title: 'Payments'", "icon: 'receipt', tone: 'a', title: 'Payments'"],
@@ -51,14 +57,14 @@ const cases = [
   ['a cheat sheet that says something new', 'sheet', 'stands on no page before', 'pages.mjs', "'I was charged twice', 'Refund one of them'", "'I was charged twice', 'Call the bank of the buyer'"],
   ['a document without a cheat sheet', 'ready', 'made with sheet', 'pages.mjs', "sheet(null, {id: 'sheet', from: ['read']}, {", "void ({", false, 'build'],
   ['a document that corrects no wrong belief', 'ready', 'made with myths', 'pages.mjs', "myths('A second click is not refused, it waits', {id: 'myths', from: ['read']}, {rows: [", 'void ({rows: [', false, 'build'],
-  ['one wrong belief alone', 'count', 'myths', 'pages.mjs', "  ['No answer from Stripe means that no money was taken', 'The card may be charged although the answer is lost', '`StripeClient.js`'],\n  ['A reserved book stays reserved until it is paid', 'After 15 minutes `releaseOld` returns the copy to the stock', '`Stock.js`'],\n", ''],
+  ['one wrong belief alone', 'count', 'myths', 'pages.mjs', "  ['No answer from Stripe means that no money was taken', 'The card may be charged although the answer is lost', '`StripeClient.js`', 'cloud-slash'],\n  ['A reserved book stays reserved until it is paid', 'After 15 minutes `releaseOld` returns the copy to the stock', '`Stock.js`', 'timer'],\n", ''],
   ['a quote with a changed word', 'quote', 'letter by letter', 'pages.mjs', "text: 'Keeps a book for one cart while its owner is paying.'", "text: 'Keeps a book for one cart while the buyer is paying.'"],
   ['a quote from a place that is not there', 'quote', 'names no file', 'pages.mjs', "is paying.', at: 'Stock.js:5'})", "is paying.', at: 'Shelf.js:5'})"],
   ['two comparisons in one document', 'teaching', 'Keep the one that explains most', 'pages.mjs', '// A document has one comparison at most.\n', "analogy('The counter of a shop keeps what is reserved', {id: 'analogy-2'}, {\n  like: 'a book that the shop assistant puts behind the counter',\n  same: [['bookmark-simple', 'The counter', 'The list of reserved copies, one for each cart'], ['shopping-cart', 'The name on it', 'The number of the cart that asked for the copy']],\n  ends: [['power', 'Nobody remembers', 'After a restart the list is empty, an assistant would still know'], ['clock', 'No closing time', 'A copy returns to the stock only when `releaseOld` is called']],\n})\n"],
   ['a comparison without its limits', 'count', 'analogy', 'pages.mjs', "ends: [['power', 'Nobody remembers', 'After a restart the list is empty, an assistant would still know'], ", 'ends: ['],
   ['a chapter that asks nothing first', 'teaching', 'asks nothing before it starts', 'pages.mjs', "  ask: ['A book is reserved and a card is charged. Which do you expect to happen first?', 'run-2'],\n", ''],
   ['a question of a chapter answered in another one', 'teaching', 'is not in this chapter', 'pages.mjs', "do you expect to happen first?', 'run-2'],", "do you expect to happen first?', 'map'],"],
-  ['a question about a page asked twice', 'teaching', 'send the reader to the same page', 'pages.mjs', "hint: '[Six terms used in this document](#words)'", "hint: '[Only the payment service sends requests to Stripe](#map)'"],
+  ['a question about a page asked twice', 'teaching', 'send the reader to the same page', 'pages.mjs', "hint: '[Look at the terms](#words)'", "hint: '[Look at the map](#map)'"],
   ['a failure without a status', 'logic', 'whether that is a problem or meant', 'pages.mjs', "example: true, status: 'problem'}", 'example: true}'],
   ['something bad without a status', 'logic', 'the reader cannot see whether', 'pages.mjs', "title: 'Before', status: 'solved'}", "title: 'Before'}"],
   ['a status that does not exist', 'options', 'no status "broken"', 'pages.mjs', "example: true, status: 'problem'}", "example: true, status: 'broken'}"],
@@ -411,6 +417,9 @@ try {
     const seen = await inspect(work, 'check', {browser: false}), first = writeList({work, pages: seen.pages}), list = JSON.parse(fs.readFileSync(path.join(work, 'out/read-list.json'), 'utf8'))
     const ok = Object.fromEntries(list.map((_, i) => [i + 1, 'ok'])), at = list.findIndex((x) => x.startsWith('A paid cart that'))
     if (!/\(verdict: Should change\) /.test(fs.readFileSync(path.join(work, 'out/read.md'), 'utf8'))) fail('the verdict of a finding in the list for the reader', '')
+    // A new wording must not turn a drawn page into one written by hand: then its card would be ignored from there on.
+    const drawnPage = (id, text, sum) => `// [${id}]\n${text}\n// [/${id} ${sum}]`, was = drawnPage('a', 'old', sumOf('old')) + '\n\n' + drawnPage('b', 'old, mine', '0')
+    if (sameHand(was, was.replaceAll('old', 'new')) !== drawnPage('a', 'new', sumOf('new')) + '\n\n' + drawnPage('b', 'new, mine', '0')) fail('a new wording makes a page one written by hand', '')
     if (!takeAnswers({work, answers: {1: 'ok'}}).problems[0]?.includes('no answer for')) fail('texts without an answer', '')
     if (!takeAnswers({work, answers: ok}).problems[0]?.includes('five weakest')) fail('a reader who likes everything', '')
     const done = takeAnswers({work, answers: {...ok, [at + 1]: "(solved) It's a paid cart. Table `orders`"}})
@@ -488,25 +497,31 @@ try {
       for (const part of ['no such file', 'kind is "recall"', 'names no place', '3 questions, 10 are needed', '"change" needs at least two']) if (!bad.includes(part)) fail('questions nobody can use', `${part} is not in ${bad}`)
       put_('1-questions/questions.json', questions)
       const two = await run()
-      if (!two.includes('2-control') || !two.includes('3-newcomer')) fail('the tasks for the readers', two)
-      if (!['2-control/task.md', '3-newcomer/task.md'].every((f) => read(f).includes('Open nothing outside this folder')) || /KEY/.test(read('2-control/questions.md') + read('3-newcomer/questions.md'))) fail('a reader who is told the key, or not told what is closed', '')
+      if (!['2-control', '3-newcomer', '3-full'].every((x) => two.includes(x))) fail('the tasks for the readers', two)
+      if (!['2-control/task.md', '3-newcomer/task.md', '3-full/task.md'].every((f) => read(f).includes('Open nothing outside this folder')) || /KEY/.test(read('2-control/questions.md') + read('3-newcomer/questions.md') + read('3-full/questions.md'))) fail('a reader who is told the key, or not told what is closed', '')
       if (fs.readdirSync(path.join(home, '3-newcomer/pages')).some((f) => !/^page-\d+\.png$/.test(f))) fail('pictures with telling names', '')
+      // The reader of the full version gets every page as text, but not the answers to the questions of the chapters.
+      const text = fs.readdirSync(path.join(home, '3-full/pages')).map((f) => read(`3-full/pages/${f}`)).join(''), told = (await inspect(work, 'check', {browser: false})).pages, closed = ['index', 'answers', 'contents']
+      for (const p of told) if (text.includes(`## Page ${p.number}. `) === closed.includes(p.kind)) fail('the text for the reader of the full version', `page ${p.number}, ${p.kind}`)
+      if (/<\w+[ >]/.test(textParts([{number: 1, title: 'One', kind: 'page', html: '<svg><text>drawn</text></svg><p>a &lt;b&gt;</p><footer>x</footer>'}])[0].replace('<b>', ''))) fail('tags in the text for the reader', '')
+      if (textParts([1, 2, 3].map((number) => ({number, title: 'P', kind: 'page', html: 'x'.repeat(50)})), 100).length !== 3) fail('a long document is given in parts', '')
       const all = (x) => Object.fromEntries(questions.map((_, i) => [i + 1, x]))
       put_('2-control/answers.json', all('GUESS')); put_('3-newcomer/answers.json', {...all({answer: 'READ', page: 3}), 4: {answer: ''}, stumbled: ['page 7: two words']})
+      put_('3-full/answers.json', {...all({answer: 'WHOLE', page: 3}), stumbled: ['page 9: two limits']})
       if (!(await run()).includes('no answer yet to 4')) fail('a question without an answer', heard.join('\n'))
       put_('3-newcomer/answers.json', {...all({answer: 'READ', page: 3}), stumbled: ['page 7: two words']})
       await run()
       const sheet = read('4-grade/answers.md'), firsts = [...sheet.matchAll(/^A: (\w+)$/gm)].map((x) => x[1])
-      if (!read('4-grade/task.md').includes('Open nothing outside this folder') || /newcomer|control/i.test(sheet + read('4-grade/task.md')) || new Set(firsts).size !== 2 || !sheet.includes('KEY 3')) fail('a grader who can tell who answered', firsts.join())
+      if (!read('4-grade/task.md').includes('Open nothing outside this folder') || /newcomer|control/i.test(sheet + read('4-grade/task.md')) || new Set(firsts).size !== 3 || !sheet.includes('KEY 3')) fail('a grader who can tell who answered', firsts.join())
       // The letters are mixed, so the grades are given by the word of the answer.
-      const grade = (points) => Object.fromEntries(questions.map((_, i) => { const [read_, guess] = points(i + 1); return [i + 1, {...(firsts[i] === 'READ' ? {A: read_, B: guess} : {A: guess, B: read_}), missing: 'the limit'}] }))
+      const grade = (points) => Object.fromEntries(questions.map((_, i) => { const [read_, guess] = points(i + 1), own = Object.fromEntries(['A', 'B', 'C'].map((l) => [l, sheet.split(/^## /m)[i + 1].match(new RegExp(`^${l}: (\\w+)`, 'm'))[1]])), of = {READ: 0, WHOLE: read_, GUESS: guess}; return [i + 1, {...Object.fromEntries(Object.entries(own).map(([l, w]) => [l, of[w]])), missing: Object.fromEntries(Object.entries(own).map(([l, w]) => [l, `the limit ${w}`]))}] }))
       put_('4-grade/grades.json', grade((n) => [2, n < 6 ? 2 : 0]))
       if (!(await run()).includes('only 5 count') || !read('1-questions/task.md').includes('from number 11 on') || fs.existsSync(file)) fail('too many questions that can be guessed', heard.join('\n'))
       put_('4-grade/grades.json', {...grade(() => [2, 0]), 2: {A: 3, B: 0}})
-      if (!(await run()).includes('question 2: give A and B')) fail('a grade that does not exist', heard.join('\n'))
+      if (!(await run()).includes('question 2: give A and B and C')) fail('a grade that does not exist', heard.join('\n'))
       put_('4-grade/grades.json', grade((n) => [n === 3 ? 1 : n === 5 ? 0 : 2, n < 3 ? 2 : 0]))
       const last = await run(), test = JSON.parse(fs.readFileSync(file, 'utf8'))
-      if (test.left !== 8 || test.points !== 13 || test.most !== 16 || test.control !== 0 || !last.includes('Stumbled: page 7')) fail('the points of the test', last)
+      if (test.left !== 8 || test.points !== 13 || test.most !== 16 || test.control !== 0 || test.short !== 0 || test.version !== 'full' || test.questions[2].missing !== 'the limit WHOLE' || !['Stumbled: page 9', 'Stumbled: short version, page 7'].every((x) => last.includes(x))) fail('the points of the test', last)
       const open = await stopped()
       if (!open.includes('question 3') || !open.includes('question 5') || open.includes('question 1 ')) fail('an incomplete answer without a correction', open)
       const answer = (n, x) => { Object.assign(test.questions[n - 1], x); fs.writeFileSync(file, JSON.stringify(test)) }
@@ -515,13 +530,17 @@ try {
       answer(3, {fixed: 'words'})
       if (!(await stopped()).includes('is the same as in the test')) fail('a correction that changed nothing', await stopped())
       put('pages.mjs', ['Books that the buyer has chosen but not paid for.', 'Books that the buyer wants and has not paid for.'])
+      if (!/stumbled 1 [\s\S]*stumbled 2 /.test(await stopped())) fail('a place where a reader stumbled without a decision', await stopped())
+      test.stumbled[0].fixed = 'words'; test.stumbled[1].why = 'The word is explained one page later'; fs.writeFileSync(file, JSON.stringify(test))
       if (await stopped()) fail('a test with every answer followed up', await stopped())
+      if (openAnswers({...test, stumbled: ['page 7: from an older test']}, {...test.pages, words: 'new'}).length) fail('an older test must stay as it is', '')
       const runs = [await inspect(work, 'build', {browser: false})], end = handOver({work, runs}).join('\n')
-      for (const part of ['13 of 16', 'an AI agent, not a person', 'not tried out again: words', 'The team decides', 'Confirmed by running: tests']) if (!end.includes(part)) fail('what is said at the end', `${part} is not in ${end}`)
+      for (const part of ['13 of 16', 'one with the short version 0', 'A reader stopped here', 'an AI agent, not a person', 'not tried out again: words', 'The team decides', 'Confirmed by running: tests']) if (!end.includes(part)) fail('what is said at the end', `${part} is not in ${end}`)
       if (!openAnswers({skipped: 'no'}, {}).length) fail('a test left out without a reason', '')
       fs.rmSync(file)
       await run('--skip', 'this place cannot start another agent')
       if (await stopped() || !handOver({work, runs}).join('\n').includes('No newcomer has tried the document out: this place')) fail('a test left out with a reason', await stopped())
+      if (readersOf({versions: ['short']}).main !== 'newcomer' || readersOf({subject: {}}).who.join() !== 'newcomer,full') fail('who reads', '')
       if (countPoints({questions: [questions[0]], grades: null}).problems.length !== 1) fail('no grades at all', '')
     } finally { console.log = log; fs.rmSync(file, {force: true}); fs.rmSync(home, {recursive: true, force: true}); restore() }
   }
@@ -577,6 +596,9 @@ try {
     const {project, colors} = seen[0], make = (change = (x) => x) => makeReader({versions: seen.map((x) => change(x.view)), project, colors, work, pack})
     const made = make(), clean = [...made.problems, ...await tryHtml(out, made)]
     if (clean.length) fail('the HTML of the sample must be clean', clean.join('\n  '))
+    // Two rules for every page: if they look through everything inside the pages, a step takes more than half a second in a document of 450 pages.
+    const slow = made.html.match(/^[^{\n]*:has\(#[\w-]+(?:\.shown|:target)[^{\n]*/m)
+    if (slow || !made.html.includes(':has(>.main>#')) fail('a rule for one page looks through the whole document', slow?.[0].slice(0, 100) ?? 'the rules are not there')
     if (/(?:src|href)="(?!#|https:|data:)/.test(made.html) || /url\((?!data:|#|&quot;#|"#)/.test(made.html)) fail('the HTML needs another file', made.html.match(/.{40}url\((?!data:|#|&quot;#|"#).{40}/)?.[0] ?? '')
     if (!make((v) => ({...v, dom: v.dom.replace('</h1>', ' \u4e2d</h1>')})).problems[0]?.includes('no letters for: \u4e2d')) fail('a letter the font does not have', '')
     // Code on a page has names and addresses of its own. They stay as they are in the file, also beside a drawing with the same name.

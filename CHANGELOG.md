@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.19.0
+
+- **A lesson about a technology is as deep as the technology.** The card `topics` splits it into the topics a developer meets at work, and each topic becomes a chapter of its own: how it works, how it is set up, what to try, what to look up, what goes wrong. Without a limit of pages a lab with many sources needs at least eight topics. Every chapter has something to try, code or a mistake, and its own questions at the end.
+- **The full version has at most 100 pages**, for code and for a technology. Whoever wants more says so ("300 pages", "no limit"), and `pages` of the first card takes it. The card `topics` counts how many topics have room, the plan of a topic how many pages, and what stays out is told at the end.
+- **The full version takes an exam as well.** Until now only the short one was tried out. A second reader gets the whole text of the full version, answers from it with the number of the page, and names contradictions, unexplained words and steps that cannot be followed. A lesson gets 20 questions. `build` waits for a decision about every incomplete answer and every place where a reader stumbled.
+- **An icon shows the thing its title names.** 0.18.0 put a number wherever no word of the title decided, so whole pages had numbers in the place of icons. Now the last card, `icons`, asks for these titles by name, one choice counts on all pages, and the check refuses a number that is not a rank or a mark on a screen. The words that choose icons are better in English and Russian.
+- **An icon stands in the middle of its square.** On the page about the choice a rule for text moved it to the top. The check now measures every square and names the page.
+- **The illustrations show the subject.** 0.18.0 drew the same boxes for everything. The new kit has recognisable objects, chooses them by the names of the parts or by the card, and has a scene of its own for every chapter.
+- **A link beside a question does not give the answer away.** Its text was the title of the page with the answer.
+- **Nothing sticks together.** The step cards of a failure page ran into the tiles below, and the line under a title touched it. The limits of eight fields are measured again.
+- A place in the documentation is named by its nearest heading, never cut with "…". A heading that is only a number, or stands on several pages, gives way to the title of the page.
+- **A long document stays easy to look through.** A table on several pages has one line in the contents, the index lists names and not numbers or single lines of a file, and the line at the bottom keeps to its place with 27 chapters. The check reports a line at the bottom that does not fit.
+- **A step to the next page is quick in a long document.** With 476 pages it took 640 ms, now 46 ms: two rules for every page looked through the whole document. The build can also try out more than 200 pages, where Chrome used to stop it.
+- A new wording from the language reader no longer cuts a page off from its card.
+- The rows of a table have the same height, and the script counts the lines before it divides a table over pages.
+- The names in a sequence with more than three participants keep away from their frames, and the check measures it.
+- What is not clear about a technology no longer sends the reader to "the team".
+- The steps of the run change sides, so that five pages in a row do not look the same, and the check says when three pages with code stand alike.
+
+- **A lesson about a technology has two versions again**, as everything else: a short one of about 20 pages and the full one, in one file with the switch. 0.17.0 made only the full one. The short version takes its pages from the full one and asks for three questions more.
+- **Two versions without a wish, everywhere.** The first card took the short version alone for a pull request and for up to ten files, against what the skill promises. Now an empty field means both, and `full` or `short` makes only that one. `full` alone was not possible with the cards before.
+- A question of the short version sends the reader only to a page that the short version has.
+- A document with the short version alone keeps the pages its cheat sheet repeats.
+
+### Work folders from before
+
+- A full version of more than 100 pages needs `"pages": "all"` in `cards/start.json`, or `"maxPages": "all"` in a `project.json` without cards.
+- A test on a newcomer that is finished stays as it is.
+- `next` asks for the topics and for the icons that are open. A part whose name decides no icon needs `icon` in `cards/start.json`.
+- A folder about a technology that has only the full version stays as it is, and `next` says how to get the short one: `"versions": "both"` in `cards/start.json`.
+
 ## 0.18.0
 
 The document now teaches, not only tells. Each of these has one job for the reader.

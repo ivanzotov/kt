@@ -3,11 +3,12 @@
 import {execFileSync} from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import {CHAPTER_SCENES, draw} from './art.mjs'
+import {CHAPTER_SCENES, CODE_SCENES, OBJECTS, draw, drawTopicArt} from './art.mjs'
 import {block, each, group, iconsOf, label, many, pick, put, raw, say, seenLength, setProject, yes} from './cards.mjs'
 import {libraries} from './claims.mjs'
 import {QUOTE_WORDS, git, notQuoted, repoFolder} from './facts.mjs'
-import {boxAt, route} from './kit.mjs'
+import {iconsFor, iconsForGoal} from './signs.mjs'
+import {ICONS, boxAt, nearest, route} from './kit.mjs'
 import {crossings} from './logic.mjs'
 import {brokenRows} from './patterns.mjs'
 import {skill} from './skill.mjs'
@@ -20,7 +21,7 @@ export const BLOCKS = ['assessment', 'bars', 'beforeAfter', 'chapter', 'code', '
 
 /** Fixed words of the drawn pages. They stand beside the words of the engine, so nobody has to read or compare them again. */
 export const WORDS = {
-  en: {codeDoes: 'What the code does', wasSo: 'Before the change', isSo: 'After the change', comesIn: 'What comes in', comesOut: 'What comes out', atThisStep: 'What happens for the user', whySo: 'Why it is done this way', withoutIt: 'What breaks without it',
+  en: {decidedAt: 'It is written here', whereToLook: 'Where to look for answer', codeDoes: 'What the code does', wasSo: 'Before the change', isSo: 'After the change', comesIn: 'What comes in', comesOut: 'What comes out', atThisStep: 'What happens for the user', whySo: 'Why it is done this way', withoutIt: 'What breaks without it',
     limitHeads: ['Limit', 'Value', 'What happens then', 'Where it is set'], silentHeads: ['Where the work stops', 'Place in the code', 'What the data looks like', 'Where the cause is seen'],
     changeHeads: ['Change', 'What to edit', 'What else is affected', 'What proves it'], outsideHeads: ['Entry', 'When it is used', 'What comes back'], stateHeads: ['What is kept', 'What one entry means', 'Who changes it'],
     restHeads: ['File', 'What it does'], restTitle: 'What the other files do', startsIn: 'Start both commands in the main folder of the project.', youSee: 'What you should see', replaced: 'What is not real there', actionHead: 'Action',
@@ -28,7 +29,7 @@ export const WORDS = {
     originRun: 'Somebody ran it and kept the record', originRead: 'It stands in the code of this commit', originDoc: 'A document or a comment says it', originIdea: 'The author of this document proposes it',
     statFiles: 'source files', statLines: 'lines of code', statTests: 'test files', statFolders: 'folders', statParts: 'main parts', largest: 'Lines of code, the largest files first',
     chapters: ['Purpose and size', 'One real run', 'What others see of it', 'The ideas inside', 'Rules and failures', 'Reading the code', 'Practice']},
-  ru: {codeDoes: 'Что делает код', wasSo: 'До изменения', isSo: 'После изменения', comesIn: 'Что приходит', comesOut: 'Что получается', atThisStep: 'Что происходит у пользователя', whySo: 'Почему сделано так', withoutIt: 'Что сломается без этого',
+  ru: {decidedAt: 'Это описано здесь', whereToLook: 'Где искать ответ', codeDoes: 'Что делает код', wasSo: 'До изменения', isSo: 'После изменения', comesIn: 'Что приходит', comesOut: 'Что получается', atThisStep: 'Что происходит у пользователя', whySo: 'Почему сделано так', withoutIt: 'Что сломается без этого',
     limitHeads: ['Ограничение', 'Значение', 'Что происходит потом', 'Где задано'], silentHeads: ['Где работа останавливается', 'Место в коде', 'Как выглядят данные', 'Где видна причина'],
     changeHeads: ['Изменение', 'Что править', 'Что ещё затронуто', 'Чем проверить'], outsideHeads: ['Вход', 'Когда используется', 'Что возвращается'], stateHeads: ['Что хранится', 'Что значит одна запись', 'Кто её меняет'],
     restHeads: ['Файл', 'Что он делает'], restTitle: 'Что делают остальные файлы', startsIn: 'Обе команды запускайте в главной папке проекта.', youSee: 'Что вы увидите', replaced: 'Что там ненастоящее', actionHead: 'Действие',
@@ -94,7 +95,7 @@ const naming = (texts) => texts.some((t) => /`[^`]+`/.test(String(t)))
 const USUAL = {about: 'essentials', words: 'glossary', whatif: 'whatIf', files: 'firstFiles', findings: 'assessment', repairs: 'priorities', stack: 'stack', tree: 'tree', complaints: 'complaints'}
 /** The pages a question can send the reader to: [{id, title, chapter}]. chapters: which cards stand in which chapter. */
 export function pagesOf({good, words}, chapters, first = true) {
-  const title = (id, n) => (id.startsWith('step-') ? good.run?.steps?.[n - 1] : id.startsWith('idea-') ? good.ideas?.ideas?.[n - 1] : good[id].title) || words.titles?.[USUAL[id]] || id
+  const title = (id, n) => (/^t\d+-\d+$/.test(id) ? good[`topic-${id.match(/\d+/)[0]}`]?.pages?.[n - 1]?.title : id.startsWith('step-') ? good.run?.steps?.[n - 1] : id.startsWith('idea-') ? good.ideas?.ideas?.[n - 1] : good[id].title) || words.titles?.[USUAL[id]] || id
   return Object.keys(good).flatMap((id) => {
     const [, name, n] = id.match(/^(.+?)(?:-(\d+))?$/), at = id === 'about' ? (first ? 0 : -1) : chapters.findIndex((list) => list.includes(name) || name === 'idea' && list.includes('insight')) + 1
     return (at > 0 || !at && id === 'about') && !good[id].none ? [{id: id.replace(/^step-/, 'run-'), title: String(title(id, Number(n))).replace(/`/g, ''), chapter: at}] : []
@@ -102,7 +103,7 @@ export function pagesOf({good, words}, chapters, first = true) {
 }
 /** The first page of a chapter. Goals like "Explain it in two minutes" are true for many documents. */
 export function chapterForm(chapters, example) {
-  const own = (all) => pagesOf(all, chapters(), false).filter((p) => p.chapter === all.n), list = (pages) => pages.map((p) => `${p.id} (${p.title})`).join('; ')
+  const own = (all) => pagesOf(all, chapters(all), false).filter((p) => p.chapter === all.n), list = (pages) => pages.map((p) => `${p.id} (${p.title})`).join('; ')
   return {mayRepeat: true, example,
     ask: (all) => [`The first page of chapter ${all.n}, "${all.words.chapters[all.n - 1]}": its one idea, what the reader can do afterwards, and one question to think about before reading on.`,
       'The question asks for a guess, not for knowledge: "What do you expect to happen when…?" A page of this chapter gives the answer, the more surprising the better.', `Pages of this chapter: ${list(own(all))}`],
@@ -112,10 +113,27 @@ export function chapterForm(chapters, example) {
   }
 }
 
+/** Which versions of the document are made. An empty field leaves what project.json has: both in a new folder, and in an older one what was made there. */
+export const VERSIONS = pick(['both', 'full', 'short'], 'only if the user has asked for one of them: full or short. Empty: both in one document, a short version of about twenty pages and the full one', {optional: true})
+export const versionsOf = (wish, had) => wish ? {both: ['full', 'short'], full: ['full'], short: ['short']}[wish] : had ?? ['full', 'short']
+export const LENGTH = raw('only if the user has asked for another length: the number of pages, or all for no limit. Empty: at most 100 pages', {optional: true})
+export const checkLength = (wish) => { const s = String(wish ?? '').trim(); return s && s !== 'all' && !(/^\d+$/.test(s) && +s >= 40) && 'pages: a number from 40 on, or all for no limit. For less take the short version' }
+/** For project.json: a number, 'all', or nothing for the usual limit. */
+export const lengthOf = (wish) => { const s = String(wish ?? '').trim(); return !s ? undefined : s === 'all' ? s : +s }
+/** A version that nobody wants has no file, if the file is still the one of the sample. */
+export function dropSample(work, versions) {
+  for (const [v, f] of [['full', 'pages.mjs'], ['short', 'short.mjs']]) {
+    const file = path.join(work, f)
+    if (!versions.includes(v) && fs.existsSync(file) && fs.readFileSync(file, 'utf8') === fs.readFileSync(path.join(skill.template, f), 'utf8')) fs.rmSync(file)
+  }
+}
+
 /** Three questions, each with the page that answers it. chapters: () => the chapters of this kind of document. */
-/** first: is the page with the summary in this document? In a document about code only the short version has it. */
-export function asking(chapters, first = () => true) {
-  const known = (own) => pagesOf(own, chapters(), first(own.n)), list = (pages) => pages.map((p) => `${p.id} (${p.title})`).join('; ') || 'none yet'
+/** first: is the page with the summary in this document? In a document about code only the short version has it.
+    short: () => the forms whose pages the short version can have, its questions send the reader only to them. */
+export function asking(chapters, short, first = () => true) {
+  const inShort = (id) => short().some((name) => name === 'code' ? id === 'code-1' : name === id || {step: /^run-/, idea: /^idea-/, insight: /^idea-/}[name]?.test(id))
+  const known = (own) => pagesOf(own, chapters(own), first(own.n)).filter((p) => own.n || p.id === 'about' || inShort(p.id)), list = (pages) => pages.map((p) => `${p.id} (${p.title})`).join('; ') || 'none yet'
   return {
     ask: (own) => { const {n, words} = own, pages = known(own)
       return [n === 0 ? 'Three questions about the main thing: why it exists, where to look, what happens in the main failure.' : `Three questions for chapter ${n}, "${words.chapters[n - 1]}".`,
@@ -137,17 +155,34 @@ export function asking(chapters, first = () => true) {
 
 const partsOf = (good) => Object.fromEntries(good.start.parts.map((x) => [x.name, x.what]))
 
-const SPARE = ['cube', 'cloud', 'monitor', 'gear-six', 'plugs', 'stack', 'users', 'browser']
 /** The name of a part keeps its colour wherever it is a title. */
-export const toneOf = (title, project, usual = 'none') => project.parts?.[String(title).replace(/`/g, '')]?.tone ?? usual
-export const tilesOf = (items, project) => { const icons = iconsOf(items.map((x) => x.title), project); return items.map((x, i) => [x.w ?? 4, x.h ?? 3, block('tile', {icon: x.icon ?? icons[i], tone: x.tone ?? toneOf(x.title, project), title: x.title, text: x.text, small: x.small, status: x.status})]) }
+export const toneOf = (title, project, usual = 'none') => {
+  const name = String(title ?? '').replace(/`/g, ''), parts = project.parts ?? {}
+  if (parts[name]) return parts[name].tone ?? usual
+  const named = Object.keys(parts).filter((p) => new RegExp(`(?<![\\p{L}\\d])${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\d])`, 'u').test(name))
+  return named.length === 1 ? parts[named[0]].tone ?? usual : usual
+}
+/** Icons that the skill puts on its own pages. A part cannot have them, an icon of a part means only this part. */
+export const OWN_SIGNS = ['compass', 'path', 'question', 'warning', 'info', 'check-circle', 'shield-check', 'eye', 'user', 'code', 'files', 'file-text', 'test-tube', 'stack', 'folder-open', 'list-checks', 'terminal-window', 'timer', 'warning-circle', 'x-circle', 'lightbulb', 'wrench', 'clock', 'bug', 'plugs-connected', 'fire', 'scales', 'package', 'flask', 'cube', 'git-fork']
+/** An icon of a part stands for this part on every page, so it is chosen first: by its name, or by the author. */
+export const partIcons = (s) => { const found = iconsOf(s.parts.map((x) => x.name), {language: s.language}, {quiet: true, taken: [...OWN_SIGNS, ...s.parts.map((x) => x.icon).filter(Boolean)]}); return s.parts.map((x, i) => x.icon || found[i]) }
+export const checkParts = (s) => partIcons(s).flatMap((icon, i, all) => {
+  const own = `parts[${i + 1}].icon`, name = s.parts[i].name
+  if (!icon) return [`${own}: no icon belongs to the word "${name}". Choose one of these: ${Object.entries(ICONS).filter(([n]) => !OWN_SIGNS.includes(n) && !n.startsWith('number-circle')).map(([n, m]) => `${n} (${m})`).join(', ')}`]
+  if (!ICONS[icon]) return [`${own}: there is no icon "${icon}". Close: ${nearest(icon, Object.keys(ICONS))}`]
+  if (OWN_SIGNS.includes(icon)) return [`${own}: "${icon}" has a meaning of its own on many pages. Take another one`]
+  return all.indexOf(icon) < i ? [`${own}: "${icon}" belongs to another part already`] : []
+})
+export const tilesOf = (items, project) => { const free = items.filter((x) => !x.icon), found = iconsOf(free.map((x) => x.title), project, {taken: items.map((x) => x.icon).filter(Boolean), texts: free.map((x) => x.text)}), icons = items.map((x) => x.icon ?? found[free.indexOf(x)]); return items.map((x, i) => [x.w ?? 4, x.h ?? 3, block('tile', {icon: x.icon ?? icons[i], tone: x.tone ?? toneOf(x.title, project), title: x.title, text: x.text, small: x.small, status: x.status})]) }
 export const listOf = (items, project, tone = 'none') => { const icons = iconsOf(items.map((x) => x.title), project); return block('list', items.map((x, i) => [icons[i], {title: x.title, text: x.text, status: statusOf(x.status)}, toneOf(x.title, project, tone)]), {tone, even: true}) }
 /** A table, or a list when there are too few rows to compare. rows: [[title, ...cells], ...]. What does not fit goes on on the next page. */
 export function tables(id, title, heads, rows, widths, options, project) {
-  // A line of a cell holds about as many letters as its column is wide; the first one gives a part of it to the icon.
-  const linesOf = (r) => Math.max(...r.map((x, k) => Math.ceil(seenLength(x) / ((1344 * widths[k] / 100 - (k ? 24 : 60)) / (/`/.test(x) ? 10.4 : 9.4)))))
-  const weight = (r) => linesOf(r) * 24 + 20, letters = (r) => r.reduce((n, x) => n + seenLength(x), 0), most = {weight: 470, letters: 960}
-  const fits = (p) => p.length <= 8 && p.reduce((n, x) => n + weight(x), 0) <= most.weight && p.reduce((n, x) => n + letters(x), 0) <= most.letters
+  // A line of a cell holds about as many letters as its column is wide; the first one gives a part of it to the icon. Words go to the next line as a whole.
+  const linesIn = (text, room) => { let lines = 1, used = 0; for (const w of String(text).replace(/\]\([^)]*\)/g, '').replace(/[`*[]/g, '').split(/\s+/)) { if (used && used + 1 + w.length > room) { lines++; used = 0 } used += (used ? 1 : 0) + w.length; while (used > room) { lines++; used -= room } } return lines }
+  const linesOf = (r) => Math.max(...r.map((x, k) => linesIn(x, Math.floor((1344 * widths[k] / 100 - (k ? 24 : 60)) / (/`/.test(x) ? 10.4 : 9.4)))))
+  // All rows get the same height, in steps of 8, and a row needs 6 px above and below its text.
+  const high = (n) => Math.floor(488 / n / 8) * 8, need = (r) => linesOf(r) * 28 + 12, letters = (r) => r.reduce((n, x) => n + seenLength(x), 0), most = 960
+  const fits = (p) => p.length <= 8 && p.every((r) => need(r) <= high(p.length)) && p.reduce((n, x) => n + letters(x), 0) <= most
   const pages = [[]]
   for (const r of rows) {
     const now = [...pages.at(-1), r]
@@ -157,7 +192,7 @@ export function tables(id, title, heads, rows, widths, options, project) {
   // Pages of about the same length look better than a full one and a rest: a page with fewer rows takes the last ones of the page before it.
   for (let i = pages.length - 1; i > 0; i--) while (pages[i - 1].length - pages[i].length > 1 && fits([pages[i - 1].at(-1), ...pages[i]])) pages[i].unshift(pages[i - 1].pop())
   return pages.map((own, i) => {
-    const icons = iconsOf(own.map((r) => r[0]), project), name = pages.length > 1 ? `${title}, ${i + 1}` : title
+    const icons = iconsOf(own.map((r) => r[0]), project, {texts: own.map((r) => r.slice(1).join(' '))}), name = pages.length > 1 ? `${title}, ${i + 1}` : title
     return {id: i ? `${id}-${i + 1}` : id, src: put('page', name, {...options, id: i ? `${id}-${i + 1}` : id}, [12, 6, own.length < 3
       ? block('panel', {title: heads[0], icon: 'list-checks', tone: 'none'}, own.length < 2 ? block('text', own[0].join('. ')) : block('list', own.map((r, n) => [icons[n], {title: r[0], text: r.slice(1).join('. ')}, toneOf(r[0], project)]), {tone: 'none', even: true}))
       : block('table', heads, own.map((r, n) => [[icons[n], r[0], toneOf(r[0], project)], ...r.slice(1)]), widths)])}
@@ -165,7 +200,7 @@ export function tables(id, title, heads, rows, widths, options, project) {
 }
 const LONG = /^(limits|silent|change|outside|state|rest|choice|pieces|settings|safety|uses|next)(-\d+)?$/
 /** Pages on which one table goes on. */
-export const seriesOf = ({id = ''}) => id.match(LONG)?.[1]
+export const seriesOf = ({id = ''}) => id.match(LONG)?.[1] ?? id.match(/^(t\d+-\d+)(-\d+)?$/)?.[1]
 
 /** Finds a place for every name of a map: neighbours on the left, the parts in the middle, what the module uses on the right.
     It tries every order and both ways of every arrow, and takes the picture in which the least crosses. bad: arrows for which there is no clear way. */
@@ -174,7 +209,7 @@ function seats({left, right, arrows}, project) {
   /** Every way to put the names into five rows. gap: how far apart two of them must be. The wish: evenly, in the order of the card. */
   const rows = (names, gap) => { const wish = {1: [2], 2: [1, 3], 3: [0, 2, 4]}[names.length], out = [], add = (used) => used.length < names.length ? [0, 1, 2, 3, 4].filter((r) => used.every((u) => Math.abs(u - r) >= gap)).forEach((r) => add([...used, r])) : out.push({rows: used, cost: used.reduce((n, r, k) => n + Math.abs(r - wish[k]) * .4, 0)}); add([]); return out }
   const pairs = arrows.map((a) => [a.from, a.to].sort().join('|')), twin = (i) => pairs.indexOf(pairs[i]) !== pairs.lastIndexOf(pairs[i]), first = (i) => pairs.indexOf(pairs[i]) === i
-  const side = (n) => columns.findIndex((c) => c.includes(n)), extra = arrows.map((a, i) => ({shift: twin(i) ? (first(i) ? -12 : 12) : undefined, text: side(a.from) === 2 || side(a.to) === 2 || twin(i) && !first(i) ? undefined : a.text}))
+  const side = (n) => columns.findIndex((c) => c.includes(n)), extra = arrows.map((a, i) => ({shift: twin(i) ? (first(i) ? -12 : 12) : undefined, text: twin(i) && !first(i) ? undefined : a.text}))
   const over = (p, q, gap = 0) => p.x < q.x + q.w + gap && q.x < p.x + p.w + gap && p.y < q.y + q.h + gap && q.y < p.y + p.h + gap
   let best
   const all = rows(columns[0], 1).flatMap((l) => rows(columns[1], 2).flatMap((m) => rows(columns[2], 1).map((r) => ({places: [l.rows, m.rows, r.rows], cost: l.cost + m.cost + r.cost})))).sort((a, b) => a.cost - b.cost)
@@ -200,7 +235,7 @@ function seats({left, right, arrows}, project) {
   return best
 }
 export function drawMap(card, project, whats) {
-  const {left, right, arrows} = card, best = seats(card, project), icons = iconsOf([...left, ...right].map((x) => x.name), project, {spare: SPARE}), id = (name) => name.toLowerCase().replace(/[^\p{L}\d]+/gu, '-')
+  const {left, right, arrows} = card, best = seats(card, project), icons = iconsOf([...left, ...right].map((x) => x.name), project, {texts: [...left, ...right].map((x) => x.what)}), id = (name) => name.toLowerCase().replace(/[^\p{L}\d]+/gu, '-')
   const nodes = [...left.map((x, i) => ({...x, icon: icons[i], tone: 'none'})), ...Object.entries(project.parts).map(([name, x]) => ({name, what: whats[name], icon: x.icon, tone: x.tone})), ...right.map((x, i) => ({...x, icon: icons[left.length + i], tone: 'none'}))]
   return block('map', nodes.map((n) => ({id: id(n.name), at: best.at[n.name], icon: project.logos?.[n.name] ? `logo:${n.name}` : n.icon, tone: n.tone, title: n.name, text: n.what})),
     arrows.map((a, i) => ({from: id(a.from), to: id(a.to), text: best.lines[i].text, tone: project.parts[a.from]?.tone ?? project.parts[a.to]?.tone ?? 'none', back: a.answer || undefined, shift: best.lines[i].shift, down: best.lines[i].down})))
@@ -254,11 +289,11 @@ export const FORMS = {
       color: raw('the brand colour of the project as #2456c9. Leave it empty if the project has none', {optional: true}),
       colorFrom: label(80, 'the file where you have found the colour', {optional: true}),
       font: label(40, 'the font of the texts in the project, like "Figtree"', {optional: true}),
-      versions: pick(['short', 'both'], 'short: ten to twenty pages, the fifth that gives most of the understanding. both: the full document too, about fifty pages and forty more cards. Take what the user asked for. Without a wish: short for a pull request or up to ten files, both for the rest'),
-      parts: many(2, 3, group({name: label(18, 'one or two words that a reader understands, no class name'), what: label(24, 'what it does')}), 'The main parts of the module in the order in which the work goes through them. They get a colour each'),
+      versions: VERSIONS, pages: LENGTH,
+      parts: many(2, 3, group({name: label(18, 'one or two words that a reader understands, no class name'), what: label(24, 'what it does'), object: pick(Object.keys(OBJECTS), 'the object that shows it in the illustrations, only if you know a better one than its name gives', {optional: true}), icon: raw('the name of its icon, only if a message asks for it', {optional: true})}), 'The main parts of the module in the order in which the work goes through them. They get a colour each'),
     },
-    example: {title: 'Book shop: order payment', project: 'Book shop', language: 'en', scope: ['src', 'db'], base: '', color: '#2456c9', colorFrom: 'web/theme.css, --brand', font: 'Figtree', versions: 'short', parts: [{name: 'Payments', what: 'charges the card'}, {name: 'Stock', what: 'keeps books for carts'}]},
-    check: (c, {source}) => [...c.scope.filter((s) => !source.files.some((f) => f === s.replace(/\/$/, '') || f.startsWith(s.replace(/\/$/, '') + '/'))).map((s) => `scope: there is no "${s}" in the commit`),
+    example: {title: 'Book shop: order payment', project: 'Book shop', language: 'en', scope: ['src', 'db'], base: '', color: '#2456c9', colorFrom: 'web/theme.css, --brand', font: 'Figtree', versions: '', parts: [{name: 'Payments', what: 'charges the card'}, {name: 'Stock', what: 'keeps books for carts'}]},
+    check: (c, {source}) => [...checkParts(c), checkLength(c.pages), ...c.scope.filter((s) => !source.files.some((f) => f === s.replace(/\/$/, '') || f.startsWith(s.replace(/\/$/, '') + '/'))).map((s) => `scope: there is no "${s}" in the commit`),
       c.color && !/^#([\da-f]{3}|[\da-f]{6})$/i.test(c.color) && 'color: write it as #2456c9', c.color && !c.colorFrom && 'colorFrom: name the file where the colour stands', !/^[a-z]{2,3}(-[A-Za-z]+)?$/.test(c.language) && 'language: a code like en or ru']},
 
   run: {stop: true,
@@ -293,7 +328,7 @@ export const FORMS = {
     fields: {
       in: DATA('The data at the start of this step'),
       out: DATA('The data at the end of this step'),
-      does: many(2, 3, ITEM(105), 'What the code does, in its order. At least one names the function or the file in `code type`'),
+      does: many(2, 3, ITEM(96), 'What the code does, in its order. At least one names the function or the file in `code type`'),
       user: say(100, 'what the user or the caller notices at this moment, or that nothing changes for them yet'),
     },
     example: {in: {title: 'What comes in', lang: 'json', text: '{\n  "cart": 77,\n  "card": "card"\n}'}, out: {title: 'What Stripe answers', lang: 'json', text: '{\n  "id": "ch_1"\n}'}, does: [{title: 'Lock', text: '`lockById` lets one request of this cart in.'}, {title: 'Search', text: '`findByCart` finds no order, so the cart is not paid yet.'}], user: 'Nothing changes on the page until the answer arrives.'},
@@ -348,9 +383,9 @@ export const FORMS = {
 
   code: {
     ask: ({n, good, source}) => [n === 1 ? 'The one function a newcomer must understand. The heart of the module, not the entry.' : `Function ${n} to read: another one than in the cards before (${Array.from({length: n - 1}, (_, i) => good[`code-${i + 1}`]?.code).filter(Boolean).map((c) => `${path.basename(c.file)} ${c.lines}`).join(', ')}).`, `The largest files: ${largest(source).slice(0, 6).map((x) => `${x.file} (${x.lines})`).join(', ')}`],
-    fields: {title: TITLE('What this function does'), called: say(125, 'who calls it and when'), code: CODE(9, 16), notes: many(2, 4, group({line: raw('a number among the lines you show'), title: label(30, 'what happens there'), text: say(88, 'why it matters, or what breaks if it is changed'), status: {...STATUS, optional: true, what: 'only if the line looks like a mistake'}}), 'From top to bottom, their lines at least four apart or with a short text above')},
+    fields: {title: TITLE('What this function does'), called: say(125, 'who calls it and when'), code: CODE(9, 16), notes: many(2, 4, group({line: raw('a number among the lines you show'), title: label(30, 'what happens there'), text: say(88, 'why it matters, or what breaks if it is changed. About 72 characters if there are four notes'), status: {...STATUS, optional: true, what: 'only if the line looks like a mistake'}}), 'From top to bottom, their lines at least four apart or with a short text above')},
     example: {title: 'One function holds the whole payment', called: 'The route of the button "Pay" calls it, once for every click.', code: {file: 'src/OrderService.js', lines: '12-26'}, notes: [{line: '14', title: 'One at a time', text: 'A second request of this cart waits here until the order is saved.'}, {line: '21', title: 'The money moves', text: 'Everything above can be repeated, everything below must not be lost.'}]},
-    check: (c, {source}) => { const wrong = checkCode(c.code, source, 9, 16); return wrong ? [wrong] : [...checkNotes(c.notes, c.code.lines), ...c.notes.map((x, i) => i && Number(x.line) <= Number(c.notes[i - 1].line) && `notes[${i + 1}].line: the notes go from top to bottom`), ...c.notes.map((x, i) => checkStatus(x.status, source, `notes[${i + 1}].status`))] }},
+    check: (c, {source}) => { const wrong = checkCode(c.code, source, 9, 16); return wrong ? [wrong] : [...checkNotes(c.notes, c.code.lines), c.notes.length > 3 && c.notes.reduce((n, x) => n + seenLength(x.text), 0) > 288 && `notes: four of them have ${c.notes.reduce((n, x) => n + seenLength(x.text), 0)} characters together, 288 fit. Shorten them or take three`, ...c.notes.map((x, i) => i && Number(x.line) <= Number(c.notes[i - 1].line) && `notes[${i + 1}].line: the notes go from top to bottom`), ...c.notes.map((x, i) => checkStatus(x.status, source, `notes[${i + 1}].status`))] }},
 
   failure: {
     ask: 'The failure that hurts most, step by step in time. Take a real one: an answer that is lost, a page that has changed, two things at once. Follow it in the code to the end.',
@@ -364,7 +399,7 @@ export const FORMS = {
 
   whatif: {
     ask: 'What happens if. On one side what the module survives by itself, on the other side what needs a person. Look up each one in the code: a missing answer, an empty list, a repeated event, a restart, two at once.',
-    fields: {holds: many(3, 4, ITEM(70), 'The module goes on working'), hands: many(3, 4, ITEM(70, {status: STATUS}), 'Somebody has to do something, or it stays wrong')},
+    fields: {holds: many(3, 4, ITEM(70), 'The module goes on working'), hands: many(3, 4, ITEM(70, {status: {...STATUS, optional: true, what: 'only if the reader would take it for a mistake in the code. A consequence or an attack has none'}}), 'Somebody has to do something, or it stays wrong')},
     example: {holds: [{title: 'A second click', text: 'It waits and receives the same order.'}], hands: [{title: 'A restart', text: 'All carts are empty, because they are kept in memory.', status: {is: 'intended', at: 'src/Carts.js:4'}}]},
     check: (c, {source}) => c.hands.map((x, i) => checkStatus(x.status, source, `hands[${i + 1}].status`))},
 
@@ -434,7 +469,7 @@ export const FORMS = {
     example: {none: '', title: 'The refund goes through the one class that knows Stripe', wrong: "await http.post('/v1/refunds',\n  {charge: paymentId})", right: {file: 'src/RefundService.js', lines: '8-11'}, breaks: 'The payment stays marked as paid, and support refunds it a second time.', works: '`refund` marks the payment after Stripe has answered.', rule: 'Every request to Stripe goes through `StripeClient`.'},
     check: (c, {source}) => c.none ? [] : [...['title', 'wrong', 'right', 'breaks', 'works', 'rule'].filter((k) => !c[k]).map((k) => `${k} is empty. Fill it in, or say in "none" why no mistake is worth a page`), c.right && checkContrast(c, source)]},
 
-  ask: {...asking(() => CHAPTERS, (n) => n === 0),
+  ask: {...asking(() => CHAPTERS, () => SHORT_ORDER, (n) => n === 0),
     example: {questions: [{question: 'A buyer has paid but has no order. Where do you look for the cause?', from: 'failure', hint: '', answer: 'In the payments', why: 'A payment without an order means that the answer came too late.'}]}},
 
   // ---- only the full version
@@ -554,9 +589,14 @@ export function planCode({project, source, found, cards}) {
 
 // ---- from cards to pages
 
-/** A question names the page with the answer, and the reader gets its title as a link. */
-const questionsOf = (c, all) => { const icons = iconsOf(c.questions.map((q) => q.question), all.project), pages = pagesOf(all, all.chapters)
-  return put('questions', null, {id: all.id}, c.questions.map((q, i) => ({icon: icons[i], question: q.question, hint: q.from ? `[${pages.find((p) => p.id === q.from)?.title ?? q.from}](#${q.from})` : q.hint, answer: [q.answer, q.why]}))) }
+/** A question leads to the page with the answer. The title of that page is its main thought, so it would give the answer away. */
+/** The sign of a goal is its verb. Two goals with one verb: the second takes a word after it. */
+const goalIcons = (goals, project) => iconsOf(goals, project, {find: (g) => [...iconsForGoal(g), ...iconsFor(g, project.language, project.icons, true), 'check-circle', 'lightbulb', 'chat-circle-text']})
+/** What a page is about. A question has the sign of the page that answers it. */
+const PAGE_SIGN = {about: 'info', words: 'book-open', legend: 'info', map: 'map-trifold', analogy: 'lightbulb', choice: 'git-fork', stack: 'stack', size: 'files', tree: 'tree-structure', files: 'folder-open', calls: 'paper-plane-tilt', before: 'clock-counter-clockwise', run: 'path', screen: 'monitor', outside: 'cloud', request: 'plugs-connected', state: 'database', operations: 'table', idea: 'lightbulb', myths: 'x-circle', rest: 'files', pieces: 'puzzle-piece', settings: 'sliders-horizontal', failure: 'warning-circle', whatif: 'power', limits: 'timer', silent: 'eye-slash', safety: 'shield-check', complaints: 'bug', findings: 'scales', repairs: 'wrench', code: 'code', uses: 'file-code', contrast: 'scales', local: 'terminal-window', change: 'pencil-simple', next: 'compass', sheet: 'list-checks'}
+const TOPIC_SIGN = {read: 'book-open', parts: 'puzzle-piece', order: 'paper-plane-tilt', howto: 'list-checks', try: 'flask', table: 'table', choose: 'git-fork', code: 'code', failure: 'warning-circle', mistake: 'scales'}
+const questionsOf = (c, all) => { const icons = c.questions.map((q) => TOPIC_SIGN[all.good[`topic-${q.from?.match(/^t(\d+)-/)?.[1]}`]?.pages[q.from.split('-')[1] - 1]?.kind] ?? PAGE_SIGN[String(q.from ?? '').replace(/-\d+$/, '')] ?? 'question'), {words} = all
+  return put('questions', null, {id: all.id}, c.questions.map((q, i) => ({icon: icons[i], question: q.question, hint: q.from ? `[${words.whereToLook} ${all.n ? `${all.n}.` : ''}${i + 1}](#${q.from})` : q.hint, answer: [q.answer, q.why]}))) }
 /** How not to do it and how the code does it, side by side. small: the source of the rule, if it has one. */
 export function contrastOf(c, {words, source, project}, small) {
   if (c.none) return []
@@ -576,13 +616,16 @@ const sides = (c, words) => [{title: words.wasSo, text: c.was, icon: 'clock'}, {
 export const PAGES = {
   about: (c) => put('essentials', null, {id: 'about', from: ['read']}, c),
   map: (c, {project, good}) => put('page', c.title, {id: 'map', from: ['read']}, [12, 5, drawMap(c, project, partsOf(good))], [12, 1, block('note', 'info', c.note)]),
-  words: (c, {project}) => { const icons = iconsOf(c.words.map((w) => w.word), project); return put('glossary', null, {id: 'words', from: ['read']}, {words: c.words.map((w, i) => [icons[i], w.word, w.meaning, toneOf(w.word, project)])}) },
+  words: (c, {project}) => { const icons = iconsOf(c.words.map((w) => w.word), project, {texts: c.words.map((w) => w.meaning)}); return put('glossary', null, {id: 'words', from: ['read']}, {words: c.words.map((w, i) => [icons[i], w.word, w.meaning, toneOf(w.word, project)])}) },
   step: (c, {project, words, good, n}) => {
     const run = good.run, from = run.record ? {from: ['run'], proof: run.record} : {from: ['read'], sub: words.madeUp}
-    const icons = iconsOf(c.does.map((x) => x.title), project), [a, b] = [c.in, c.out].map(rowsOf), left = 6 - a - b
-    const does = c.does.map((x, i) => [icons[i], {title: x.title, text: x.text}]), user = {title: words.atThisStep, text: c.user}
+    const icons = iconsOf(c.does.map((x) => x.title), project, {taken: ['code', 'user'], texts: c.does.map((x) => x.text)}), [a, b] = [c.in, c.out].map(rowsOf), left = 6 - a - b
+    const does = c.does.map((x, i) => [icons[i], {title: x.title, text: x.text}, toneOf(x.title, project)]), user = {title: words.atThisStep, text: c.user}
     const told = block('panel', {icon: 'code', tone: 'none', title: words.codeDoes}, block('list', left ? does : [...does, ['user', user]], {tone: 'none', even: true})), options = {id: `run-${n}`, role: 'run', ...from}
     // Short data leaves room under itself.
+    // Several steps in a row with one look tire the eye, so they take turns. What is shown decides which ways there are.
+    if (left === 2 && n % 2 === 0) return put('page', run.steps[n - 1], options, [6, 2, exampleOf(c.in, true)], [6, 2, exampleOf(c.out)], ...c.does.map((x, i) => [12 / c.does.length, 3, block('tile', {icon: icons[i], tone: toneOf(x.title, project), title: x.title, text: x.text})]), [12, 1, block('note', 'user', c.user)])
+    if (left !== 2 && n % 3 === 0) return put('page', run.steps[n - 1], options, [7, a + b, told], [5, a, exampleOf(c.in, true)], [5, b, exampleOf(c.out)], ...(left ? [[12, 1, block('note', 'user', c.user)]] : []))
     if (left === 2) return put('page', run.steps[n - 1], options, [6, 2, exampleOf(c.in, true)], [6, 6, told], [6, 2, exampleOf(c.out)], [6, 2, block('tile', {icon: 'user', tone: 'none', ...user, wide: true})])
     return put('page', run.steps[n - 1], options, [5, a, exampleOf(c.in, true)], [7, a + b, told], [5, b, exampleOf(c.out)], ...(left ? [[12, 1, block('note', 'user', c.user)]] : []))
   },
@@ -600,27 +643,27 @@ export const PAGES = {
     ...whyOf(tilesOf([{title: words.flow, text: c.how, icon: 'path'}, {title: words.whySo, text: c.why ?? '', icon: 'question', small: c.whyAt ? `\`${c.whyAt}\`` : undefined}, {title: words.withoutIt, text: c.without, icon: 'warning', tone: 'warn'}], project), c, words, c.whyAt)),
   tree: (c) => put('tree', null, {id: 'tree', from: ['read']}, c),
   code: (c, {n}) => put('walkthrough', c.title, {id: `code-${n}`, from: ['read']}, {file: c.code.file, lines: linesOf(c.code.lines), called: c.called, notes: c.notes.map((x) => [Number(x.line), x.title, x.text, ...(x.status ? [statusOf(x.status)] : [])])}),
-  failure: (c, {project}) => { const icons = iconsOf(c.steps.map((x) => x.title), project); return put('failure', c.title, {id: 'failure', from: c.record ? ['run'] : ['read'], proof: c.record || undefined, status: statusOf(c.status), ...(c.status.is === 'intended' && {sub: c.why})}, {steps: c.steps.map((x, i) => ({icon: icons[i], tone: x.bad ? 'bad' : 'none', title: x.title, text: x.text})), why: c.why, threat: c.threat, fix: c.fix}) },
-  whatif: (c, {project}) => { const icons = iconsOf(c.holds.map((x) => x.title), project), others = iconsOf(c.hands.map((x) => x.title), project, {taken: icons}); return put('whatIf', null, {id: 'whatif', from: ['read']}, {holds: c.holds.map((x, i) => [icons[i], x.title, x.text]), hands: c.hands.map((x, i) => [others[i], x.title, x.text, statusOf(x.status)])}) },
+  failure: (c, {project, words}) => { const icons = iconsOf(c.steps.map((x) => x.title), project, {taken: ['question', 'fire', 'wrench', ...(c.steps.some((x) => x.bad) ? ['check-circle'] : [])], texts: c.steps.map((x) => x.text)}); return put('failure', c.title, {id: 'failure', from: c.record ? ['run'] : ['read'], proof: c.record || undefined, status: statusOf(c.status), ...(c.status.is === 'intended' && {sub: `${words.decidedAt}: \`${c.status.at}\``})}, {steps: c.steps.map((x, i) => ({icon: icons[i], tone: x.bad ? 'bad' : 'none', title: x.title, text: x.text})), why: c.why, threat: c.threat, fix: c.fix}) },
+  whatif: (c, {project}) => { const icons = iconsOf(c.holds.map((x) => x.title), project, {texts: c.holds.map((x) => x.text)}), others = iconsOf(c.hands.map((x) => x.title), project, {taken: [...icons, 'check-circle'], texts: c.hands.map((x) => x.text)}); return put('whatIf', null, {id: 'whatif', from: ['read']}, {holds: c.holds.map((x, i) => [icons[i], x.title, x.text]), hands: c.hands.map((x, i) => [others[i], x.title, x.text, ...(x.status ? [statusOf(x.status)] : [])])}) },
   limits: (c, {words, project}) => c.rows?.length ? tables('limits', c.title, words.limitHeads, c.rows.map((r) => [r.what, r.value, r.then, `\`${r.where}\``]), [27, 16, 32, 25], {role: 'limits', from: ['read']}, project) : [],
   silent: (c, {words, project}) => c.rows?.length ? tables('silent', c.title, words.silentHeads, c.rows.map((r) => [r.what, `\`${r.where}\``, r.data, r.cause]), [26, 24, 25, 25], {role: 'silent', from: ['read'], status: statusOf(c.status)}, project) : [],
   local: (c, {words, project}) => put('page', c.title, {id: 'local', role: 'local', from: ['read']}, ...c.commands.map((x) => [6, 2, block('example', {title: x.title, lang: 'bash', text: x.command, proof: x.record || undefined})]),
     ...tilesOf([{title: words.youSee, text: c.see, icon: 'eye'}, {title: words.replaced, text: c.replaced, icon: 'info'}, {title: words.startBreak ?? words.start, text: c.first, icon: 'bug'}], project), [12, 1, block('note', 'folder-open', words.startsIn)]),
   change: (c, {words, project}) => tables('change', c.title, words.changeHeads, c.rows.map((r) => [r.what, r.edit, r.also, r.test]), [24, 28, 26, 22], {role: 'change', from: ['read']}, project),
-  myths: (c) => c.rows?.length ? put('myths', c.title, {id: 'myths', from: ['read']}, {rows: c.rows.map((r) => [r.think, r.fact, `\`${r.where}\``]), source: c.source ? `\`${c.source}\`` : undefined}) : [],
-  analogy: (c, {project}) => c.none ? [] : put('analogy', c.title, {id: 'analogy'}, {like: c.like, ...Object.fromEntries(['same', 'ends'].map((k) => { const icons = iconsOf(c[k].map((x) => x.title), project); return [k, c[k].map((x, i) => [icons[i], x.title, x.text])] }))}),
+  myths: (c, {project}) => c.rows?.length ? put('myths', c.title, {id: 'myths', from: ['read']}, {rows: c.rows.map((r, i) => [r.think, r.fact, `\`${r.where}\``, iconsOf(c.rows.map((x) => x.think), project, {taken: ['x-circle', 'check-circle'], texts: c.rows.map((x) => x.fact)})[i]]), source: c.source ? `\`${c.source}\`` : undefined}) : [],
+  analogy: (c, {project}) => c.none ? [] : put('analogy', c.title, {id: 'analogy'}, {like: c.like, ...Object.fromEntries(['same', 'ends'].map((k) => { const icons = iconsOf(c[k].map((x) => x.title), project, {texts: c[k].map((x) => x.text)}); return [k, c[k].map((x, i) => [icons[i], x.title, x.text])] }))}),
   contrast: (c, all) => contrastOf(c, all),
   questions: (c, all) => questionsOf(c, all),
-  chapter: (c, {n, words, project}) => { const icons = iconsOf(c.goals, project); return put('chapter', words.chapters[n - 1], {icon: ['compass', 'path', 'plugs-connected', 'lightbulb', 'shield-check', 'code', 'wrench'][n - 1], art: `art/chapter-${n}.svg`, text: c.text, goals: c.goals.map((g, i) => [icons[i], g]), ask: [c.ask, c.answer]}) },
-  stack: (c, {project}) => { const icons = iconsOf(c.items.map((x) => x.name), project, {spare: SPARE}); return put('stack', null, {id: 'stack', from: ['read']}, c.items.map((x, i) => ({...x, ...(!project.logos?.[x.name] && {icon: icons[i]})}))) },
+  chapter: (c, {n, words, project}) => { const icons = goalIcons(c.goals, project); return put('chapter', words.chapters[n - 1], {icon: (n === words.chapters.length ? 'wrench' : ['compass', 'path', 'plugs-connected', 'lightbulb', 'shield-check', 'code'][n - 1]) ?? iconsOf([words.chapters[n - 1]], project)[0], art: `art/chapter-${n}.svg`, text: c.text, goals: c.goals.map((g, i) => [icons[i], g]), ask: [c.ask, c.answer]}) },
+  stack: (c, {project}) => { const icons = iconsOf(c.items.map((x) => x.name), project); return put('stack', null, {id: 'stack', from: ['read']}, c.items.map((x, i) => ({...x, ...(!project.logos?.[x.name] && {icon: icons[i]})}))) },
   files: (c, {project}) => put('firstFiles', null, {id: 'files', from: ['read']}, {parts: Object.fromEntries(Object.keys(project.parts).map((name) => { const files = c.parts.find((p) => p.part === name)?.files ?? [], icons = iconsOf(files.map((f) => `\`${f.file}\``), project); return [name, files.map((f, i) => [icons[i], `\`${f.file}\``, f.what])] })), note: ['info', c.note]}),
-  calls: (c, {project}) => { const icons = iconsOf(c.who.map((x) => x.name), project, {spare: SPARE}), id = (name) => 'c' + c.who.findIndex((x) => x.name === name)
+  calls: (c, {project}) => { const icons = iconsOf(c.who.map((x) => x.name), project), id = (name) => 'c' + c.who.findIndex((x) => x.name === name)
     return put('page', c.title, {id: 'calls', from: ['read']}, [8, 6, block('sequence', c.who.map((x, i) => [id(x.name), x.name, project.logos?.[x.name] ? `logo:${x.name}` : project.parts[x.name]?.icon ?? icons[i], project.parts[x.name]?.tone ?? 'none', ...(x.file ? [path.basename(x.file)] : [])]), c.calls.map((x) => [id(x.from), id(x.to), x.call ? `\`${x.call}\`: ${x.text}` : x.text, {call: '', answer: 'back', event: 'event'}[x.kind], 'none']))], ...tilesOf([c.first, c.second], project)) },
   outside: (c, {words, project}) => tables('outside', c.title, words.outsideHeads, c.rows.map((r) => [r.name, r.when, r.back]), [32, 34, 34], {from: ['read']}, project),
   request: (c, {project}) => { const icons = iconsOf(c.errors.map((x) => x.title), project); return put('request', c.title, {id: 'request', from: ['read']}, {...c, title: undefined, note: c.answer.split('\n').length < 5 ? ['info', c.note] : undefined, errors: c.errors.map((x, i) => [icons[i], x.title, x.text])}) },
   state: (c, {words, project}) => tables('state', c.title, words.stateHeads, c.rows.map((r) => [r.name, r.means, r.who]), [27, 43, 30], {from: ['read']}, project),
   operations: (c, {words, found, project}) => { const names = found.tables.slice(0, 5).map((t) => t.name), icons = iconsOf(c.rows.map((r) => r.action), project); return put('operations', c.title, {id: 'operations', from: ['read']}, {head: [words.actionHead, ...names.map((n) => `\`${n}\``)], rows: c.rows.map((r, i) => [[icons[i], r.action, 'none'], ...names.map((n) => r[n] === 'nothing' ? '' : r[n])]), code: c.rows.map((r) => r.code)}) },
-  complaints: (c, {project}) => { const icons = iconsOf(c.rows.map((r) => r.says), project); return put('complaints', null, {id: 'complaints', from: ['read']}, {rows: c.rows.map((r, i) => [icons[i], r.says, r.look, r.fix]), note: ['info', c.note]}) },
+  complaints: (c, {project}) => { const icons = iconsOf(c.rows.map((r) => r.says), project, {texts: c.rows.map((r) => r.fix)}); return put('complaints', null, {id: 'complaints', from: ['read']}, {rows: c.rows.map((r, i) => [icons[i], r.says, r.look, r.fix]), note: ['info', c.note]}) },
   findings: (c) => put('assessment', null, {id: 'findings', from: ['read']}, c.items.map((x) => ({...x, from: 'read'}))),
   repairs: (c, {words, project}) => put('priorities', null, {id: 'repairs', from: ['idea']}, {rows: c.rows.map((r) => [r.what, r.harm, r.fix, words.idea, r.serious ? 'bad' : 'warn'])}),
   // Two files make no page. The reason why they are left out says what they are.
@@ -637,8 +680,8 @@ const sizeOf = ({words, source, good, project, found}) => put('size', null, {id:
 export function sheetOf({good, project}) {
   const {local, complaints, whatif} = good, rows = good.limits?.rows ?? []
   if (!local || !(complaints ?? whatif)) return []
-  const items = (list, most) => { const own = list.slice(0, most), icons = iconsOf(own.map((x) => x[0]), project); return own.map(([title, text], i) => [icons[i], title, text]) }
-  const limits = rows.length > 1 ? items(rows.map((r) => [r.value, r.what]), 4) : undefined
+  const items = (list, most) => { const own = list.slice(0, most), icons = iconsOf(own.map((x) => x[2] ?? x[0]), project); return own.map(([title, text], i) => [icons[i], title, text]) }
+  const limits = rows.length > 1 ? items(rows.map((r) => [r.value, r.what, r.what]), 4) : undefined
   const fails = complaints ? complaints.rows.map((r) => [r.says, r.fix]) : whatif.hands.map((x) => [x.title, x.text])
   // Beside the limits a column is narrow: three things to do fit only if they are short.
   const most = !limits ? 4 : fails.slice(0, 3).every(([title, text]) => seenLength(title) <= 30 && seenLength(text) <= 48) ? 3 : 2
@@ -647,16 +690,18 @@ export function sheetOf({good, project}) {
 
 /** Which pages stand in which chapter of the full version. */
 const CHAPTERS = [['words', 'legend', 'map', 'analogy', 'stack', 'size', 'tree', 'files'], ['calls', 'before', 'step', 'screen'], ['outside', 'request', 'state', 'operations'], ['idea', 'myths', 'rest'], ['failure', 'whatif', 'limits', 'silent', 'complaints', 'findings'], ['code', 'contrast'], ['local', 'change', 'repairs', 'sheet']]
+/** The same for the short version, and what it leaves to the full one first when it gets too long. */
+const SHORT_LEAVES = [(x) => x.name === 'whatif', (x) => x.name === 'idea' && x.n > 2]
 const SHORT_ORDER = ['words', 'map', 'before', 'step', 'screen', 'idea', 'tree', 'code', 'failure', 'whatif', 'limits', 'silent', 'local', 'change', 'sheet']
 
 /** What the good cards make: {name of the form: [{id, page, src, n}]}. */
 function madeOf(all, pages) {
   const made = {}
   for (const c of all.cards) if (c.state === 'good') {
-    const {n, id, form, value} = c, name = form.page ?? Object.keys(FORMS).find((k) => FORMS[k] === form), make = pages[name === 'ask' ? 'questions' : name]
+    const {n, id, form, value} = c, name = form.page ?? Object.keys(FORMS).find((k) => FORMS[k] === form), make = pages[name === 'ask' ? 'questions' : name], key = name === 'ask' ? id : name === 'topic' && /^t\d+-/.test(id) ? id.split('-')[0] : name
     if (!make) continue
-    const out = make(value, {...all, n, id})
-    ;(made[name === 'ask' ? id : name] ??= []).push(...(Array.isArray(out) ? out : [{id, src: out, page: name === 'step' ? `run-${n}` : id}]).map((x) => ({page: x.id, ...x, n})))
+    const out = make(value, {...all, n, id, form})
+    ;(made[key] ??= []).push(...(Array.isArray(out) ? out : [{id, src: out, page: name === 'step' ? `run-${n}` : id}]).map((x) => ({page: x.id, ...x, n})))
   }
   return made
 }
@@ -667,8 +712,25 @@ function chaptersOf(made, chapters, start) {
   chapters.forEach((names, i) => { if (complete) full.push(openers[i + 1]); for (const n of names) full.push(...(made[n] ?? [])); full.push(...(made[`questions-${i + 1}`] ?? [])) })
   return full
 }
-/** A document of one version from another set of cards. first: the page after the cover. */
-export const drawChapters = ({pages, chapters, first, more, ...all}) => { const made = {...madeOf({...all, chapters}, pages), ...more?.(all)}; return {'pages.mjs': chaptersOf(made, chapters, [coverOf(all.project), ...(made[first] ?? [])])} }
+/** The pages of the short version. order: the forms in their order. leaves: what goes first when it is longer than SHORT_AIM, one page after another. */
+function shortOf(all, made, order, leaves) {
+  const {project, good} = all, alone = !(project.versions ?? ['full', 'short']).includes('full'), asked = (good.questions?.questions ?? []).map((q) => q.from)
+  const own = order.flatMap((n) => (made[n] ?? []).filter((x) => n !== 'code' || x.n === 1).map((x) => ({...x, name: n})))
+  // The page a question sends to stays. The cheat sheet repeats what other pages say, so without a full version it needs the page about the failures.
+  const drop = (find) => { const i = own.findLastIndex((x) => find(x) && !asked.includes(x.page) && !(alone && x.name === 'whatif')); if (i < 0) return false; own.splice(i, 1); return true }
+  // The cover, the summary, the questions, the contents and the answers are five more pages, the cheat sheet does not count.
+  while (own.filter((x) => x.name !== 'sheet').length + 5 > SHORT_AIM && leaves.some(drop)) { /* one page less */ }
+  if (alone && !own.some((x) => x.name === 'limits')) own.splice(0, Infinity, ...own.flatMap((x) => x.name === 'sheet' ? sheetOf({...all, good: {...good, limits: undefined}}).map((y) => ({...y, name: 'sheet'})) : [x]))
+  return [coverOf(project), ...(made.about ?? []), ...own, ...(made.questions ?? [])].map(({id, page, src}) => ({id, src: alone || ['cover', 'questions'].includes(id) || !all.inFull(page) ? src : `reuse(${JSON.stringify(page)})`}))
+}
+/** The files of a document from another set of cards. first: the page after the cover. short: {order, leaves} of the short version. */
+export function drawChapters({pages, chapters, first, more, short, ...all}) {
+  const made = {...madeOf({...all, chapters}, pages), ...more?.(all)}, versions = all.project.versions ?? ['full', 'short']
+  return {
+    ...(versions.includes('full') && {'pages.mjs': chaptersOf(made, chapters, [coverOf(all.project), ...(made[first] ?? [])])}),
+    ...(versions.includes('short') && {'short.mjs': shortOf({...all, inFull: () => true}, made, short.order, short.leaves)}),
+  }
+}
 
 /** {file: [{id, src}]}. While cards are missing, only the pages of the good ones stand there. */
 export function drawCode(all) {
@@ -676,22 +738,15 @@ export function drawCode(all) {
   if (good.stack && Object.keys(project.parts).length > 1) made.legend = [{id: 'legend', page: 'legend', src: legendOf(all)}]
   if (good.about && good.stack) made.size = [{id: 'size', page: 'size', src: sizeOf(all)}]
   made.sheet = sheetOf(all)
-  const cover = coverOf(project), full = chaptersOf(made, CHAPTERS, [cover])
-  const out = {'pages.mjs': full}
-  if (versions.includes('short')) {
-    const own = SHORT_ORDER.flatMap((n) => (made[n] ?? []).filter((x) => n !== 'code' || x.n === 1).map((x) => ({...x, name: n})))
-    // The short version keeps to its length: first the second view of the failures goes, then the ideas after the second one. The full version has them all.
-    // The cover, the summary, the questions, the contents and the answers are five more pages, the cheat sheet does not count.
-    const size = () => own.filter((x) => x.name !== 'sheet').length + 5, drop = (find) => { const i = own.findLastIndex(find); if (i < 0) return false; own.splice(i, 1); return true }
-    while (size() > SHORT_AIM && (drop((x) => x.name === 'whatif') || drop((x) => x.name === 'idea' && x.n > 2))) { /* one page less */ }
-    out['short.mjs'] = [cover, ...(good.about ? made.about : []), ...own.map((x) => versions.includes('full') ? {id: x.id, src: `reuse(${JSON.stringify(x.page)})`} : {id: x.id, src: x.src}), ...(made.questions ?? [])]
+  return {
+    ...(versions.includes('full') && {'pages.mjs': chaptersOf(made, CHAPTERS, [coverOf(project)])}),
+    // The full version of a document about code has no page with the summary.
+    ...(versions.includes('short') && {'short.mjs': shortOf({...all, inFull: (page) => page !== 'about'}, made, SHORT_ORDER, SHORT_LEAVES)}),
   }
-  if (!versions.includes('full')) delete out['pages.mjs']
-  return out
 }
 
 /** The page of a card has the id of the card, except for a few. */
-export const cardOf = ({id = ''}) => id === 'about' || id === 'size' ? 'about' : id === 'legend' ? 'start' : id === 'sheet' ? 'local' : id.replace(/^run-/, 'step-').replace(LONG, '$1')
+export const cardOf = ({id = ''}) => /^t\d+-\d+/.test(id) ? id.match(/^t\d+-\d+/)[0] : id === 'about' || id === 'size' ? 'about' : id === 'legend' ? 'start' : id === 'sheet' ? 'local' : id.replace(/^run-/, 'step-').replace(LONG, '$1')
 
 /** The font of the project, if there is a package with it. Otherwise the one of the sample, and the file says so. */
 export function dress(work, font, commit) {
@@ -719,16 +774,13 @@ export function dress(work, font, commit) {
 export function settle({work, good, source, words}) {
   const s = good.start, model = JSON.parse(fs.readFileSync(path.join(skill.template, 'project.json'), 'utf8'))
   dress(work, s.font, source.commit)
-  // A document with the short version alone has no pages.mjs.
-  const pages = path.join(work, 'pages.mjs')
-  if (s.versions === 'short' && fs.existsSync(pages) && fs.readFileSync(pages, 'utf8') === fs.readFileSync(path.join(skill.template, 'pages.mjs'), 'utf8')) fs.rmSync(pages)
   const project = setProject(work, (p) => {
     if (p.title === model.title && p.footer === model.footer) for (const k of ['terms', 'example', 'icons', 'facts', 'numbers', 'notInCode', 'logos', 'parts']) p[k] = {}
-    Object.assign(p, {title: s.title, footer: s.project, author: p.author === model.author ? s.project : p.author, language: s.language, scope: s.scope, versions: s.versions === 'both' ? ['full', 'short'] : ['short']}, s.base ? {base: s.base} : {})
+    Object.assign(p, {title: s.title, footer: s.project, author: p.author === model.author ? s.project : p.author, language: s.language, scope: s.scope, versions: versionsOf(s.versions, p.versions), maxPages: lengthOf(s.pages)}, s.base ? {base: s.base} : {})
     if (!s.base) delete p.base
     p.colors = s.color ? {brand: s.color, from: s.colorFrom} : {brand: '#2456c9', from: 'proposed: no brand colour was found in the project'}
-    const icons = iconsOf(s.parts.map((x) => x.name), {language: s.language}, {taken: ['compass'], spare: ['cube', 'stack', 'cpu']})
-    p.parts = Object.fromEntries(s.parts.map((x, i) => [x.name, {icon: icons[i], tone: 'abc'[i]}]))
+    const icons = partIcons(s)
+    p.parts = Object.fromEntries(s.parts.map((x, i) => [x.name, {icon: icons[i], tone: 'abc'[i], ...(x.object && {object: x.object})}]))
     if (good.words) p.terms = Object.fromEntries(good.words.words.map((w) => [w.word, {instead: w.instead ?? [], ...(p.terms?.[w.word]?.known && {known: p.terms[w.word].known})}]))
     const stack = good.stack?.items ?? [], things = [...stack.filter((x) => x.kind !== 'approach').map((x) => x.name), ...(good.map ? [...good.map.left, ...good.map.right].map((x) => x.name) : []), ...(good.calls?.who ?? []).map((x) => x.name)]
     for (const name of new Set(things)) {
@@ -737,12 +789,12 @@ export function settle({work, good, source, words}) {
       else if (stack.some((x) => x.name === name && x.kind !== 'approach') && !p.logos?.[name]) (p.noLogo ??= {})[name] ??= 'simple-icons has no logo of this name'
     }
     if (good.stack) p.notInStack = Object.fromEntries((good.stack.left ?? []).map((x) => [x.name, x.why]))
-    if (good.stack && good.about && s.versions === 'both') {
+    if (good.stack && good.about && p.versions.includes('full')) {
       const count = {...Object.fromEntries(largest(source).slice(0, 4).map((x) => [factName(x.file), `wc -l < '${x.file}'`])), folders: `find ${s.scope.map((x) => `'${x}'`).join(' ')} -type d | wc -l`}
       for (const [k, v] of Object.entries(count)) (p.facts ??= {})[k] ??= v
     }
     // Only the full version shows the size.
-    if (s.versions === 'short') for (const k of ['folders', ...largest(source).slice(0, 4).map((x) => factName(x.file))]) delete p.facts?.[k]
+    if (!p.versions.includes('full')) for (const k of ['folders', ...largest(source).slice(0, 4).map((x) => factName(x.file))]) delete p.facts?.[k]
     const reason = (name, why) => { if (why) (p.noPage ??= {})[name] = why; else if (p.noPage) delete p.noPage[name] }
     if (good.limits) reason('limits', good.limits.rows?.length ? '' : good.limits.none)
     if (good.silent) reason('silent', good.silent.rows?.length ? '' : good.silent.none)
@@ -751,14 +803,17 @@ export function settle({work, good, source, words}) {
     if (good.before) reason('before', good.before.none)
     if (good.rest && few(good.rest.files)) for (const [f, what] of Object.entries(good.rest.files)) (p.leaveOut ??= {})[f] = what
   })
+  dropSample(work, project.versions)
   paint({work, project})
 }
 /** The illustrations, unless somebody has put better ones there. */
 export function paint({work, project}) {
-  const parts = Object.entries(project.parts).map(([name, x]) => ({name, tone: x.tone})), folder = path.join(work, 'art')
+  const parts = Object.entries(project.parts).map(([name, x]) => ({name, tone: x.tone, object: x.object})), topics = (project.versions ?? ['full']).includes('full') ? project.subject?.topicArt ?? [] : [], folder = path.join(work, 'art')
   fs.mkdirSync(folder, {recursive: true})
-  for (const [i, scene] of ['cover', ...CHAPTER_SCENES].entries()) {
-    const file = path.join(folder, i ? `chapter-${i}.svg` : 'cover.svg'), svg = draw(scene, parts).replace('<svg ', '<svg data-made="cards" ')
+  // The chapters about the topics stand before the last one, the practice.
+  const scenes = project.subject ? CHAPTER_SCENES : CODE_SCENES
+  for (const [i, scene] of ['cover', ...scenes.slice(0, -1), ...topics, scenes.at(-1)].entries()) {
+    const file = path.join(folder, i ? `chapter-${i}.svg` : 'cover.svg'), svg = (Array.isArray(scene) ? drawTopicArt(scene, i - scenes.length) : draw(scene, parts)).replace('<svg ', '<svg data-made="cards" ')
     const old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
     if ((!old || old.includes('data-made="cards"')) && old !== svg) fs.writeFileSync(file, svg)
   }
