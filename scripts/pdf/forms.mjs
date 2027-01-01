@@ -104,7 +104,7 @@ export function pagesOf({good, words}, chapters, first = true) {
 /** The first page of a chapter. Goals like "Explain it in two minutes" are true for many documents. */
 export function chapterForm(chapters, example) {
   const own = (all) => pagesOf(all, chapters(all), false).filter((p) => p.chapter === all.n), list = (pages) => pages.map((p) => `${p.id} (${p.title})`).join('; ')
-  return {mayRepeat: true, example,
+  return {mayRepeat: true, plain: true, example,
     ask: (all) => [`The first page of chapter ${all.n}, "${all.words.chapters[all.n - 1]}": its one idea, what the reader can do afterwards, and one question to think about before reading on.`,
       'The question asks for a guess, not for knowledge: "What do you expect to happen when…?" A page of this chapter gives the answer, the more surprising the better.', `Pages of this chapter: ${list(own(all))}`],
     fields: {text: say(150, 'the idea of the chapter'), goals: many(3, 3, label(58, 'starts with a verb: "Choose the file to read first"'), 'What the reader can do after it'),
@@ -135,6 +135,7 @@ export function asking(chapters, short, first = () => true) {
   const inShort = (id) => short().some((name) => name === 'code' ? id === 'code-1' : name === id || {step: /^run-/, idea: /^idea-/, insight: /^idea-/}[name]?.test(id))
   const known = (own) => pagesOf(own, chapters(own), first(own.n)).filter((p) => own.n || p.id === 'about' || inShort(p.id)), list = (pages) => pages.map((p) => `${p.id} (${p.title})`).join('; ') || 'none yet'
   return {
+    plain: true,
     ask: (own) => { const {n, words} = own, pages = known(own)
       return [n === 0 ? 'Three questions about the main thing: why it exists, where to look, what happens in the main failure.' : `Three questions for chapter ${n}, "${words.chapters[n - 1]}".`,
         'They test whether the reader can use what they have read: a situation and a decision, nothing to learn by heart. The page you name in "from" must hold the answer.',
@@ -181,7 +182,7 @@ export function tables(id, title, heads, rows, widths, options, project) {
   const linesIn = (text, room) => { let lines = 1, used = 0; for (const w of String(text).replace(/\]\([^)]*\)/g, '').replace(/[`*[]/g, '').split(/\s+/)) { if (used && used + 1 + w.length > room) { lines++; used = 0 } used += (used ? 1 : 0) + w.length; while (used > room) { lines++; used -= room } } return lines }
   const linesOf = (r) => Math.max(...r.map((x, k) => linesIn(x, Math.floor((1344 * widths[k] / 100 - (k ? 24 : 60)) / (/`/.test(x) ? 10.4 : 9.4)))))
   // All rows get the same height, in steps of 8, and a row needs 6 px above and below its text.
-  const high = (n) => Math.floor(488 / n / 8) * 8, need = (r) => linesOf(r) * 28 + 12, letters = (r) => r.reduce((n, x) => n + seenLength(x), 0), most = 960
+  const high = (n) => Math.floor(488 / n / 8) * 8, need = (r) => linesOf(r) * 28 + 12, letters = (r) => r.reduce((n, x) => n + seenLength(x), 0), most = 1350
   const fits = (p) => p.length <= 8 && p.every((r) => need(r) <= high(p.length)) && p.reduce((n, x) => n + letters(x), 0) <= most
   const pages = [[]]
   for (const r of rows) {
@@ -249,7 +250,9 @@ export function checkMap(card, project) {
     ...names.filter((n) => !arrows.some((a) => a.from === n || a.to === n)).map((n) => `no arrow leads to or from "${n}"`)]
   if (wrong.length) return wrong
   const bad = seats(card, project)?.bad ?? []
-  return bad.length ? [`arrows: there is no picture without crossing arrows. Leave out the least important of these: ${bad.map((a) => `${a.from} to ${a.to}`).join(', ')}`] : []
+  // Between a part and what stands right of it there is room for 13 letters.
+  const long = arrows.filter((a) => a.text.length > 13 && [a.from, a.to].some((n) => column(n) === 2)).map((a) => `"${a.text}"`)
+  return bad.length ? [`arrows: there is no picture without crossing arrows. ${long.length ? `First shorten the words on the right side to 13 letters: ${long.join(', ')}. If that is not enough, leave` : 'Leave'} out the least important of these: ${bad.map((a) => `${a.from} to ${a.to}`).join(', ')}`] : []
 }
 
 /** The colour of the project: candidates a script can find. */
@@ -272,8 +275,9 @@ export const logoOf = (work, name) => {
 
 const LANGS = ['json', 'text', 'bash', 'html', 'sql', 'yaml', 'xml', 'http', 'javascript', 'typescript', 'java', 'python']
 /** Prism knows no plain text and no HTTP messages in its smallest set. */
-export const DATA = (what, more) => group({title: label(30, 'what it is, like "Request" or "Row in the database"'), lang: pick(LANGS, 'the language of the data'), text: raw('the real data, copied from the record. … where you leave something out', {lines: 8, wide: 46})}, what, more)
-export const exampleOf = (d, given) => block('example', {title: d.title, lang: d.lang, text: d.text, given: given || undefined})
+/** Above two lines of data has a page room for what they are, so a longer piece takes three rows. */
+export const DATA = (what, more) => group({title: label(34, 'what it is, like "The request of the browser" or "A row of the table orders"'), about: say(112, 'for somebody who sees it for the first time: who sends it to whom and when, or which table of which database it is and what one row stands for', {least: 30}), lang: pick(LANGS, 'the language of the data'), text: raw('the real data, copied from the record. … where you leave something out', {lines: 6, wide: 46})}, what, more)
+export const exampleOf = (d, given) => block('example', {title: d.title, about: d.about, lang: d.lang, text: d.text, given: given || undefined})
 export const ITEM = (max, more = {}) => group({title: label(34, 'two to four words that name the thing'), text: say(max, 'what happens, in one or two sentences'), ...more})
 
 /** Names of products and abbreviations in the texts of the cards: whoever is new here does not know them. In a language with other letters every Latin word is one. */
@@ -287,7 +291,7 @@ export function namesIn(good, project) {
 const COMMON = new Set('HTTP HTTPS JSON API URL SQL HTML CSS ID UI OK GET POST PUT PATCH DELETE TODO Git GitHub'.split(' '))
 
 export const FORMS = {
-  start: {stop: true,
+  start: {stop: true, plain: true,
     ask: ({source, work, project}) => ['The settings of the document. Read the README and the main files of the module first.', source.scope.length ? '' : `Folders of the project: ${[...new Set(source.files.map((f) => f.split('/').slice(0, 2).join('/')))].slice(0, 30).join(', ')}`,
       `Colours a script has found: ${colorsIn(source).join(', ') || 'none'}`, `Fonts a script has found: ${fontsIn(source).join(', ') || 'none'}`, `Branches: ${(() => { try { return git(repoFolder(work, project), 'branch', '-a', '--format=%(refname:short)').split('\n').slice(0, 8).join(', ') } catch { return 'unknown' } })()}`],
     fields: {
@@ -306,7 +310,7 @@ export const FORMS = {
     check: (c, {source}) => [...checkParts(c), checkLength(c.pages), ...c.scope.filter((s) => !source.files.some((f) => f === s.replace(/\/$/, '') || f.startsWith(s.replace(/\/$/, '') + '/'))).map((s) => `scope: there is no "${s}" in the commit`),
       c.color && !/^#([\da-f]{3}|[\da-f]{6})$/i.test(c.color) && 'color: write it as #2456c9', c.color && !c.colorFrom && 'colorFrom: name the file where the colour stands', !/^[a-z]{2,3}(-[A-Za-z]+)?$/.test(c.language) && 'language: a code like en or ru']},
 
-  run: {stop: true,
+  run: {stop: true, plain: true,
     ask: ({work}) => ['One real run of the module, the most usual one. It is the story of the document, so it comes before everything else.',
       'A service: one request from the address to the answer. A library: one call from the arguments to the result. A pull request: the same action before and after the change.',
       `First run it and keep the record. A small script that prints the data at every step is the best way; it stands beside the work folder, never in the project:`,
@@ -328,9 +332,9 @@ export const FORMS = {
     fields: {
       none: say(120, 'only if there was nothing before, or it cannot be run: say why', {optional: true}), title: {...TITLE('What the change changes for the user'), optional: true}, record: raw('the name of the record of the old code', {optional: true}),
       old: DATA('The result before the change', {optional: true}), now: DATA('The result after the change', {optional: true}),
-      was: say(130, 'what the user had before', {optional: true}), is: say(130, 'what the user has now', {optional: true}), how: say(130, 'which function or file makes the difference, in `code type`', {optional: true}),
+      was: say(160, 'what the user had before', {optional: true}), is: say(160, 'what the user has now', {optional: true}), how: say(160, 'which function or file makes the difference, in `code type`', {optional: true}),
     },
-    example: {none: '', title: 'Two clicks charged the card twice, now once', record: 'before', old: {title: 'Before', lang: 'json', text: '{"payments": 2}'}, now: {title: 'Now', lang: 'json', text: '{"payments": 1}'}, was: 'The buyer paid twice for one cart.', is: 'The second click receives the first order.', how: '`findByCart` looks for an order before the card is charged.'},
+    example: {none: '', title: 'Two clicks charged the card twice, now once', record: 'before', old: {title: 'Before', about: 'The answer the shop sent to the browser after two clicks on "Pay".', lang: 'json', text: '{"payments": 2}'}, now: {title: 'Now', about: 'The answer to the same two clicks with the change.', lang: 'json', text: '{"payments": 1}'}, was: 'The buyer paid twice for one cart.', is: 'The second click receives the first order.', how: '`findByCart` looks for an order before the card is charged.'},
     check: (c, {source}) => c.none ? [] : [...['title', 'record', 'old', 'now', 'was', 'is', 'how'].filter((k) => !c[k]).map((k) => `${k} is empty. Fill it in, or say in "none" why there is nothing to compare`), c.record && !source.proofs[c.record] && `record: there is no record "${c.record}". Records: ${Object.keys(source.proofs).join(', ') || 'none'}`, c.how && !naming([c.how]) && 'how: name the function or the file in `code type`']},
 
   step: {
@@ -338,17 +342,17 @@ export const FORMS = {
     fields: {
       in: DATA('The data at the start of this step'),
       out: DATA('The data at the end of this step'),
-      does: many(2, 3, ITEM(96), 'What the code does, in its order. At least one names the function or the file in `code type`'),
-      user: say(106, 'what the user or the caller notices at this moment, or that nothing changes for them yet'),
+      does: many(2, 3, ITEM(118), 'What the code does, in its order. At least one names the function or the file in `code type`'),
+      user: say(118, 'what the user or the caller notices at this moment, or that nothing changes for them yet'),
     },
-    example: {in: {title: 'What comes in', lang: 'json', text: '{\n  "cart": 77,\n  "card": "card"\n}'}, out: {title: 'What Stripe answers', lang: 'json', text: '{\n  "id": "ch_1"\n}'}, does: [{title: 'Lock', text: '`lockById` lets one request of this cart in.'}, {title: 'Search', text: '`findByCart` finds no order, so the cart is not paid yet.'}], user: 'Nothing changes on the page until the answer arrives.'},
+    example: {in: {title: 'The request of the browser', about: 'The page of the cart sends it to the shop when the buyer presses "Pay".', lang: 'json', text: '{\n  "cart": 77,\n  "card": "card"\n}'}, out: {title: 'The answer of Stripe', about: 'Stripe, the service that charges cards, sends it back to the shop.', lang: 'json', text: '{\n  "id": "ch_1"\n}'}, does: [{title: 'Lock', text: '`lockById` lets one request of this cart in.'}, {title: 'Search', text: '`findByCart` finds no order, so the cart is not paid yet.'}], user: 'Nothing changes on the page until the answer arrives.'},
     check: (c) => [!naming(c.does.map((x) => x.text)) && 'does: name the function or the file that does this step in `code type`']},
 
   about: {
     ask: ['The whole module in six short texts. A reader who reads only this page must know what it is for.', 'In the short version it is the first page, before every explanation. Say what a thing is before you name it: "a service that charges cards (Stripe)". Leave out names the reader can do without.'],
     fields: {
-      purpose: say(125, 'why the module exists: who has what from it'), flow: say(125, 'how it works, in one sentence from the start to the end'), start: say(100, 'which file and function to open first, in `code type`'),
-      sure: say(125, 'what is guaranteed, with its condition. Try it just before and just after the decisive step: is it still true?'), breaks: say(125, 'the most important known problem, when it happens'), before: say(125, 'what somebody must know before they change the code'),
+      purpose: say(165, 'why the module exists: who has what from it'), flow: say(165, 'how it works, in one sentence from the start to the end'), start: say(130, 'which file and function to open first, in `code type`'),
+      sure: say(165, 'what is guaranteed, with its condition. Try it just before and just after the decisive step: is it still true?'), breaks: say(165, 'the most important known problem, when it happens'), before: say(140, 'what somebody must know before they change the code'),
     },
     example: {purpose: 'The module charges the buyer once and saves the order.', flow: 'It locks the cart, keeps the book, charges the card and saves the order.', start: 'Open `OrderService` and read `pay`.', sure: 'After the order from the first click is saved, the second click receives it too.', breaks: 'If the answer of Stripe is lost, the buyer has paid but has no order.', before: 'The lock works on one server only. A second server needs another one.'}},
 
@@ -358,8 +362,8 @@ export const FORMS = {
       title: TITLE('What the reader sees from the map'),
       left: many(1, 3, group({name: label(18, 'its name'), what: label(24, 'what it does here')}), 'Who starts the work: people, screens, other services'),
       right: many(1, 3, group({name: label(18, 'its name'), what: label(24, 'what the module wants from it')}), 'What the module uses: a database, another service, the page of the browser'),
-      arrows: many(3, 9, group({from: label(18, 'a name'), to: label(18, 'a name'), text: label(20, 'two or three words'), answer: yes('true for an answer that comes back')})),
-      note: say(140, 'one thing the map does not show and the reader must know'),
+      arrows: many(3, 9, group({from: label(18, 'a name'), to: label(18, 'a name'), text: label(20, 'two or three words. Up to 13 letters beside a name on the right'), answer: yes('true for an answer that comes back')})),
+      note: say(220, 'one thing the map does not show and the reader must know'),
     },
     example: {title: 'Only the payment service sends requests to Stripe', left: [{name: 'Website', what: 'cart and checkout'}], right: [{name: 'Stripe', what: 'charges the card'}, {name: 'PostgreSQL', what: 'keeps the orders'}], arrows: [{from: 'Website', to: 'Payments', text: 'pay this cart', answer: false}, {from: 'Payments', to: 'Stripe', text: 'charge the card', answer: false}], note: 'The website never receives the card number.'},
     check: (c, {project}) => checkMap(c, project)},
@@ -368,11 +372,11 @@ export const FORMS = {
     ask: ({good, project}) => ['The words without which the reader cannot follow. This page stands near the beginning, so it explains what all later pages use: names of the business, words with a special meaning here, and every service, product or protocol outside the module that takes part. No words that every developer knows, such as HTTP or a database.',
       'Put them in an order in which each meaning uses only words that stand above it. Say what the thing is first, then what it does here.',
       `Names in the cards so far: ${namesIn(good, project).join(', ') || 'none'}. Each of them is explained here, or in a few words where it first stands.`],
-    fields: {words: many(5, 12, group({word: label(22, 'the word, written as in all other texts'), meaning: say(150, 'what it is, in plain words, and what it does here'), instead: many(0, 4, raw('another name'), 'other names of the same thing in the project. The document will not use them', {optional: true})}))},
+    fields: {words: many(5, 12, group({word: label(22, 'the word, written as in all other texts'), meaning: say(200, 'what it is, in plain words, and what it does here'), instead: many(0, 4, raw('another name'), 'other names of the same thing in the project. The document will not use them', {optional: true})}))},
     example: {words: [{word: 'Cart', meaning: 'Books that the buyer has chosen but not paid for. Table `carts`.', instead: ['basket']}, {word: 'Stripe', meaning: 'A service on the internet that charges bank cards. The shop sends it the amount and receives a number of the payment.', instead: []}]},
     check: (c) => c.words.filter((x, i, all) => all.findIndex((y) => y.word.toLowerCase() === x.word.toLowerCase()) !== i).map((x) => `words: "${x.word}" is there twice`)},
 
-  ideas: {stop: true,
+  ideas: {stop: true, plain: true,
     ask: 'Two to four ideas without which the behaviour looks strange. Not a list of features: something that makes a newcomer ask "why like this?". Look at comments, at unusual code, at what the tests insist on.',
     fields: {ideas: many(2, 4, TITLE('The idea itself, not its topic'))},
     example: {ideas: ['The book is kept before the money is taken', 'One lock lets one request of a cart in']}},
@@ -381,9 +385,9 @@ export const FORMS = {
     ask: ({good, n}) => [`Idea ${n}: "${good.ideas.ideas[n - 1]}". How it works, why it is so, what breaks without it.`, 'The reason needs a source. If nobody has written it down, leave whyAt empty: the page then says that it is not clear whether it is meant.',
       'If a comment or a document gives the reason in its own words, copy them into quote, letter by letter, and leave why empty: the reader hears the team itself.'],
     fields: {
-      code: CODE(5, 8), notes: many(2, 2, group({line: raw('a number among the lines you show'), title: label(28, 'what the line does'), text: say(70, 'one sentence')}), 'Two notes beside the code'),
-      how: say(125, 'how it works'), why: say(125, 'why it is done this way, in your words. May stay empty if quote says it', {optional: true}), whyAt: raw('where somebody says so: a comment, a document or a test, like "File.java:31" or "docs/decisions.md:12"', {optional: true}),
-      quote: QUOTE('the words that stand at whyAt'), without: say(125, 'what would go wrong without it, as something the user or the developer sees'),
+      code: CODE(5, 8), notes: many(2, 2, group({line: raw('a number among the lines you show'), title: label(28, 'what the line does'), text: say(100, 'what happens there and why it matters')}), 'Two notes beside the code'),
+      how: say(165, 'how it works, from the one who starts it to the result'), why: say(135, 'why it is done this way, in your words. May stay empty if quote says it', {optional: true}), whyAt: raw('where somebody says so: a comment, a document or a test, like "File.java:31" or "docs/decisions.md:12"', {optional: true}),
+      quote: QUOTE('the words that stand at whyAt'), without: say(165, 'what would go wrong without it, as something the user or the developer sees'),
     },
     example: {code: {file: 'src/Stock.js', lines: '3-10'}, notes: [{line: '4', title: 'Already kept', text: 'A copy of this cart is not counted twice.'}, {line: '7', title: 'Sold out', text: 'The payment stops here.'}], how: '`setAside` takes a copy off the shelf and writes it to the cart.', why: 'A refund costs money and trust, a kept book costs nothing.', whyAt: 'docs/decisions.md:12', without: 'Two buyers could pay for the last copy, and one gets the money back.'},
     check: (c, {source}) => { const wrong = checkCode(c.code, source, 5, 8); return wrong ? [wrong] : [...checkNotes(c.notes, c.code.lines), c.whyAt && noPlace(c.whyAt, source) && `whyAt ${noPlace(c.whyAt, source)}`, ...checkQuote(c, c.whyAt, source, 'whyAt')] }},
@@ -395,7 +399,7 @@ export const FORMS = {
 
   code: {
     ask: ({n, good, source}) => [n === 1 ? 'The one function a newcomer must understand. The heart of the module, not the entry.' : `Function ${n} to read: another one than in the cards before (${Array.from({length: n - 1}, (_, i) => good[`code-${i + 1}`]?.code).filter(Boolean).map((c) => `${path.basename(c.file)} ${c.lines}`).join(', ')}).`, `The largest files: ${largest(source).slice(0, 6).map((x) => `${x.file} (${x.lines})`).join(', ')}`],
-    fields: {title: TITLE('What this function does'), called: say(155, 'who calls it and when'), code: CODE(9, 16), notes: many(2, 4, group({line: raw('a number among the lines you show'), title: label(30, 'what happens there'), text: say(110, 'why it matters, or what breaks if it is changed. About 72 characters if there are four notes'), status: {...STATUS, optional: true, what: 'only if the line looks like a mistake'}}), 'From top to bottom, their lines at least four apart or with a short text above')},
+    fields: {title: TITLE('What this function does'), called: say(220, 'who calls it and when'), code: CODE(9, 16), notes: many(2, 4, group({line: raw('a number among the lines you show'), title: label(30, 'what happens there'), text: say(130, 'why it matters, or what breaks if it is changed. About 72 characters if there are four notes'), status: {...STATUS, optional: true, what: 'only if the line looks like a mistake'}}), 'From top to bottom, their lines at least four apart or with a short text above')},
     example: {title: 'One function holds the whole payment', called: 'The route of the button "Pay" calls it, once for every click.', code: {file: 'src/OrderService.js', lines: '12-26'}, notes: [{line: '14', title: 'One at a time', text: 'A second request of this cart waits here until the order is saved.'}, {line: '21', title: 'The money moves', text: 'Everything above can be repeated, everything below must not be lost.'}]},
     check: (c, {source}) => { const wrong = checkCode(c.code, source, 9, 16); return wrong ? [wrong] : [...checkNotes(c.notes, c.code.lines), c.notes.length > 3 && c.notes.reduce((n, x) => n + seenLength(x.text), 0) > 288 && `notes: four of them have ${c.notes.reduce((n, x) => n + seenLength(x.text), 0)} characters together, 288 fit. Shorten them or take three`, ...c.notes.map((x, i) => i && Number(x.line) <= Number(c.notes[i - 1].line) && `notes[${i + 1}].line: the notes go from top to bottom`), ...c.notes.map((x, i) => checkStatus(x.status, source, `notes[${i + 1}].status`))] }},
 
@@ -403,15 +407,15 @@ export const FORMS = {
     ask: 'The failure that hurts most, step by step in time. Take a real one: an answer that is lost, a page that has changed, two things at once. Follow it in the code to the end.',
     fields: {
       title: TITLE('What goes wrong for the user'), status: STATUS, record: raw('the name of a record in which you made it happen, if there is one', {optional: true}),
-      steps: many(3, 4, group({title: label(26, 'what happens'), text: say(70, 'one sentence'), bad: yes('true for the step where it goes wrong and those after it')}), 'In the order of time'),
-      why: say(112, 'the cause, in the code'), threat: say(112, 'who is harmed and how'), fix: say(112, 'what to do now, or what would repair it'),
+      steps: many(3, 4, group({title: label(26, 'what happens'), text: say(110, 'who does it or where it happens, and what it leads to. Up to 90 characters if there are four steps'), bad: yes('true for the step where it goes wrong and those after it')}), 'In the order of time'),
+      why: say(165, 'the cause, in the code'), threat: say(165, 'who is harmed and how'), fix: say(165, 'what to do now, or what would repair it'),
     },
     example: {title: 'A lost answer leaves a payment without an order', status: {is: 'problem', at: ''}, record: '', steps: [{title: 'The card is charged', text: 'Stripe has taken the money.', bad: false}, {title: 'The answer is lost', text: '`charge` stops waiting after ten seconds.', bad: true}, {title: 'No order is saved', text: 'The buyer sees an error and tries again.', bad: true}], why: 'The order is saved only after the answer.', threat: 'The buyer pays twice.', fix: 'Look for the payment in Stripe before the buyer tries again.'},
-    check: (c, {source}) => [checkStatus(c.status, source, 'status'), !c.steps.some((x) => x.bad) && 'steps: no step is marked bad, so nothing goes wrong', c.record && !source.proofs[c.record] && `record: there is no record "${c.record}"`]},
+    check: (c, {source}) => [checkStatus(c.status, source, 'status'), ...c.steps.flatMap((x, i) => c.steps.length > 3 && seenLength(x.text) > 90 ? [`steps[${i + 1}].text: ${seenLength(x.text)} characters, with four steps 90 fit`] : []), !c.steps.some((x) => x.bad) && 'steps: no step is marked bad, so nothing goes wrong', c.record && !source.proofs[c.record] && `record: there is no record "${c.record}"`]},
 
   whatif: {
     ask: 'What happens if. On one side what the module survives by itself, on the other side what needs a person. Look up each one in the code: a missing answer, an empty list, a repeated event, a restart, two at once.',
-    fields: {holds: many(3, 4, ITEM(82), 'The module goes on working'), hands: many(3, 4, ITEM(82, {status: {...STATUS, optional: true, what: 'only if the reader would take it for a mistake in the code. A consequence or an attack has none'}}), 'Somebody has to do something, or it stays wrong')},
+    fields: {holds: many(3, 4, ITEM(90), 'The module goes on working'), hands: many(3, 4, ITEM(90, {status: {...STATUS, optional: true, what: 'only if the reader would take it for a mistake in the code. A consequence or an attack has none'}}), 'Somebody has to do something, or it stays wrong')},
     example: {holds: [{title: 'A second click', text: 'It waits and receives the same order.'}], hands: [{title: 'A restart', text: 'All carts are empty, because they are kept in memory.', status: {is: 'intended', at: 'src/Carts.js:4'}}]},
     check: (c, {source}) => c.hands.map((x, i) => checkStatus(x.status, source, `hands[${i + 1}].status`))},
 
@@ -446,7 +450,7 @@ export const FORMS = {
     fields: {
       title: TITLE('What the reader does to see it work'),
       commands: many(2, 2, group({title: label(34, 'what it does'), command: raw('the command', {lines: 3, wide: 60}), record: raw('the name of its record', {optional: true})})),
-      see: say(125, 'what the reader sees when it has worked'), replaced: say(125, 'what is not real there (a fake service, a clock, a page made by the test), and what it therefore does not prove'), first: say(125, 'where to set the first breakpoint, and what to look at there'),
+      see: say(165, 'what the reader sees when it has worked'), replaced: say(165, 'what is not real there (a fake service, a clock, a page made by the test), and what it therefore does not prove'), first: say(165, 'where to set the first breakpoint, and what to look at there'),
     },
     example: {title: 'One test shows that two clicks pay once', commands: [{title: 'All tests', command: 'node --test', record: 'tests'}, {title: 'Only the two clicks', command: 'node --test --test-name-pattern=clicks', record: 'clicks'}], see: 'The last lines say `pass 9` and `fail 0`.', replaced: 'The tests use a fake Stripe that always answers, so a lost answer is not tested.', first: 'Stop in `pay` on the line that calls `setAside` and look at the cart.'},
     check: (c, {source}) => c.commands.map((x, i) => x.record && !source.proofs[x.record] && `commands[${i + 1}].record: there is no record "${x.record}". Records: ${Object.keys(source.proofs).join(', ') || 'none'}`)},
@@ -468,7 +472,7 @@ export const FORMS = {
   analogy: {
     ask: ['Is there an everyday thing that works like this? A comparison helps only if most people know the thing and if you can say where it stops being true.', 'A forced comparison is worse than none: then say so in "none". The page says that it is your suggestion.'],
     fields: {none: say(120, 'only if no comparison helps: say so', {optional: true}), title: {...TITLE('What the comparison makes clear'), optional: true}, like: label(60, 'the everyday thing, like "a cloakroom with numbered tickets"', {optional: true}),
-      same: many(0, 3, ITEM(90), 'What is alike: the thing of everyday life as the title, what it is here as the text. Two or three', {optional: true}), ends: many(0, 3, ITEM(90), 'Where the likeness ends: what this system does that the everyday thing does not. Two or three', {optional: true})},
+      same: many(0, 3, ITEM(135), 'What is alike: the thing of everyday life as the title, what it is here as the text. Two or three', {optional: true}), ends: many(0, 3, ITEM(135), 'Where the likeness ends: what this system does that the everyday thing does not. Two or three', {optional: true})},
     example: {none: '', title: 'A kept copy is a book behind the counter', like: 'a book the shop assistant puts behind the counter', same: [{title: 'The counter', text: 'The list of kept copies, one for each cart.'}, {title: 'Your name on it', text: 'The number of the cart that asked for it.'}], ends: [{title: 'Nobody remembers', text: 'After a restart the list is empty, an assistant would still know.'}, {title: 'No closing time', text: 'A copy goes back only when `releaseOld` is called.'}]},
     check: (c) => c.none ? [] : [...['title', 'like'].filter((k) => !c[k]).map((k) => `${k} is empty. Fill it in, or say in "none" why no comparison helps`), (c.same?.length ?? 0) < 2 && 'same: two or three things that are alike',
       (c.ends?.length ?? 0) < 2 && 'ends: say in two or three points where the likeness ends. A comparison without its limits teaches something wrong']},
@@ -477,7 +481,7 @@ export const FORMS = {
     ask: ['One mistake a newcomer makes in this code, beside the way the code does it. Two pieces side by side: how not to do it, and the real lines.', 'Take a mistake that looks reasonable: the order of two calls, a check that is left out, a call around the one place that is meant for it.'],
     fields: {none: say(120, 'only if no mistake is worth a page: say so', {optional: true}), title: {...TITLE('The rule the two pieces show'), optional: true},
       wrong: raw('how not to do it: a few lines that you write yourself. The page says that they are made up', {optional: true, lines: 8, wide: 46}), right: {...CODE(1, 8), optional: true},
-      breaks: say(100, 'what goes wrong with the first piece, as the user or the developer sees it', {optional: true}), works: say(100, 'why the second piece does not have this problem', {optional: true}), rule: say(100, 'the rule to remember, in one sentence', {optional: true})},
+      breaks: say(160, 'what goes wrong with the first piece, as the user or the developer sees it', {optional: true}), works: say(160, 'why the second piece does not have this problem', {optional: true}), rule: say(125, 'the rule to remember, in one sentence', {optional: true})},
     example: {none: '', title: 'The refund goes through the one class that knows Stripe', wrong: "await http.post('/v1/refunds',\n  {charge: paymentId})", right: {file: 'src/RefundService.js', lines: '8-11'}, breaks: 'The payment stays marked as paid, and support refunds it a second time.', works: '`refund` marks the payment after Stripe has answered.', rule: 'Every request to Stripe goes through `StripeClient`.'},
     check: (c, {source}) => c.none ? [] : [...['title', 'wrong', 'right', 'breaks', 'works', 'rule'].filter((k) => !c[k]).map((k) => `${k} is empty. Fill it in, or say in "none" why no mistake is worth a page`), c.right && checkContrast(c, source)]},
 
@@ -499,7 +503,7 @@ export const FORMS = {
 
   files: {
     ask: ({project}) => `Where to start reading: two or three files for each part (${Object.keys(project.parts).join(', ')}), the most telling first.`,
-    fields: ({project}) => ({parts: many(Object.keys(project.parts).length, Object.keys(project.parts).length, group({part: pick(Object.keys(project.parts), 'the part'), files: many(2, 3, group({file: raw('the name of the file, like OrderService.js'), what: say(75, 'what the reader finds there')}))}), 'Every part once'), note: say(140, 'in which order to read them')}),
+    fields: ({project}) => ({parts: many(Object.keys(project.parts).length, Object.keys(project.parts).length, group({part: pick(Object.keys(project.parts), 'the part'), files: many(2, 3, group({file: raw('the name of the file, like OrderService.js'), what: say(75, 'what the reader finds there')}))}), 'Every part once'), note: say(220, 'in which order to read them')}),
     start: ({project}) => ({parts: Object.keys(project.parts).map((part) => ({part, files: [{file: '', what: ''}, {file: '', what: ''}]})), note: ''}),
     check: (c, {source}) => c.parts.flatMap((p) => p.files.filter((f) => !source.files.some((x) => x === f.file || x.endsWith('/' + f.file))).map((f) => `parts: there is no file "${f.file}"`))},
 
@@ -508,7 +512,7 @@ export const FORMS = {
     fields: {
       title: TITLE('What the order of the calls shows'), who: many(2, 4, group({name: label(16, 'the class, the file or the system'), file: raw('its file, empty for something outside the project', {optional: true})}), 'The columns from left to right'),
       calls: many(4, 9, group({from: label(16, 'a name'), to: label(16, 'a name'), call: raw('the name of the function that is called, as it stands in the file of "from"', {optional: true}), text: label(22, 'two to four words'), kind: pick(['call', 'answer', 'event'], 'an event is something nobody waits for')}), 'From top to bottom'),
-      first: ITEM(100), second: ITEM(100),
+      first: ITEM(138), second: ITEM(138),
     },
     example: {title: 'The order is saved only after Stripe confirms the payment', who: [{name: 'Website', file: 'routes.js'}, {name: 'Payments', file: 'OrderService.js'}], calls: [{from: 'Website', to: 'Payments', call: 'pay', text: 'the cart', kind: 'call'}, {from: 'Payments', to: 'Website', call: '', text: 'the order', kind: 'answer'}], first: {title: 'One request at a time', text: 'The lock is held until the order is saved.'}, second: {title: 'The slowest step', text: 'The cart stays locked while Stripe works.'}},
     check: (c, {source}) => { const names = c.who.map((x) => x.name), open = []
@@ -518,13 +522,13 @@ export const FORMS = {
 
   outside: {
     ask: ({found}) => ['Everything others can call or trigger: endpoints, public functions, commands, events, screens. What they get back.', found.endpoints.length ? 'The endpoints a script has found are filled in. Keep their names as they are.' : ''],
-    fields: {title: TITLE('How others use the module'), rows: many(3, 21, group({name: label(48, 'the entry in `code type`'), when: label(80, 'who uses it and when'), back: label(80, 'what comes back or changes, also when it fails')}))},
+    fields: {title: TITLE('How others use the module'), rows: many(3, 21, group({name: label(48, 'the entry in `code type`'), when: label(110, 'who uses it and when'), back: label(110, 'what comes back or changes, also when it fails')}))},
     start: ({found}) => ({title: '', rows: [...found.endpoints.map((e) => ({name: `\`${e.method} ${e.route}\``, when: '', back: ''})), ...Array.from({length: Math.max(0, 3 - found.endpoints.length)}, () => ({name: '', when: '', back: ''}))]}),
     check: (c, {found}) => found.endpoints.filter((e) => !c.rows.some((r) => r.name.includes(`${e.method} ${e.route}`))).map((e) => `rows: the endpoint \`${e.method} ${e.route}\` is missing`)},
 
   request: {
     ask: ({found}) => `The main one of the endpoints in detail: ${found.endpoints.slice(0, 8).map((e) => `${e.method} ${e.route}`).join(', ')}. Take the data from a record.`,
-    fields: {title: TITLE('What this request does'), method: pick(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], 'the method'), route: raw('the path as in the code'), when: label(60, 'who sends it and when'), request: raw('the body as JSON, {} if there is none', {lines: 4, wide: 56}), status: label(30, 'the heading of the answer, like "Answer 201"'), answer: raw('the answer as JSON', {lines: 8, wide: 56}), errors: many(3, 3, ITEM(88), 'The three most important ways it can go wrong, the code and what it means'), note: say(140, 'for a short answer: what else a caller must know, for example whether the request may be repeated', {optional: true})},
+    fields: {title: TITLE('What this request does'), method: pick(['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], 'the method'), route: raw('the path as in the code'), when: label(60, 'who sends it and when'), request: raw('the body as JSON, {} if there is none', {lines: 4, wide: 56}), status: label(30, 'the heading of the answer, like "Answer 201"'), answer: raw('the answer as JSON', {lines: 8, wide: 56}), errors: many(3, 3, ITEM(88), 'The three most important ways it can go wrong, the code and what it means'), note: say(220, 'for a short answer: what else a caller must know, for example whether the request may be repeated', {optional: true})},
     check: (c) => c.answer.split('\n').length < 5 && !c.note && 'note: the answer is short, so there is room for one more sentence. Fill it in'},
 
   state: {
@@ -539,7 +543,7 @@ export const FORMS = {
 
   complaints: {
     ask: 'What users or colleagues will say, where to look then, what to do. The place to look must exist where the reader works. Try each advice just before and just after the decisive step: could it do harm?',
-    fields: {rows: many(4, 5, group({says: label(40, 'the complaint in the words of the user'), look: label(72, 'where to look, exactly'), fix: label(60, 'what to do')})), note: say(110, 'what the reader should know about looking for causes here')},
+    fields: {rows: many(4, 5, group({says: label(40, 'the complaint in the words of the user'), look: label(72, 'where to look, exactly'), fix: label(60, 'what to do')})), note: say(200, 'what the reader should know about looking for causes here')},
     example: {rows: [{says: 'I was charged twice', look: 'Payments in Stripe for the same card and total', fix: 'Refund the second payment'}], note: 'The module writes no log.'}},
 
   findings: {
@@ -622,11 +626,11 @@ export function contrastOf(c, {words, source, project}, small) {
 /** Three tiles of an idea: how, why, what breaks. If a source says why in its own words, they stand in the place of the second tile. */
 export const whyOf = (tiles, c, words, at, from) => c.quote ? [tiles[0], [4, 3, block('quote', {title: words.whySo, text: c.quote, at, from})], tiles[2]] : tiles
 /** How many rows a piece of data needs. */
-export const rowsOf = (d) => d.text.split('\n').length > 4 ? 3 : 2
+export const rowsOf = (d) => d.text.split('\n').length > 2 ? 3 : 2
 const sides = (c, words) => [{title: words.wasSo, text: c.was, icon: 'clock'}, {title: words.isSo, text: c.is, icon: 'check-circle', tone: 'good'}]
 /** The page a card makes. Shared by every plan: {id: (card, everything) => src or [{id, src}]} */
 export const PAGES = {
-  about: (c) => put('essentials', null, {id: 'about', from: ['read']}, c),
+  about: ({lead, ...c}) => put('essentials', null, {id: 'about', from: ['read']}, c),
   map: (c, {project, good}) => put('page', c.title, {id: 'map', from: ['read']}, [12, 5, drawMap(c, project, partsOf(good))], [12, 1, block('note', 'info', c.note)]),
   // Long meanings take two lines, and six such rows fill a page.
   words: (c, {project}) => { const {length} = c.words, two = length > 8 || length > 6 && c.words.some((w) => seenLength(w.meaning) > 100), half = Math.ceil(length / 2)
@@ -656,7 +660,7 @@ export const PAGES = {
   idea: (c, {words, good, n, project}) => put('page', good.ideas.ideas[n - 1], {id: `idea-${n}`, role: 'idea', from: ['read'], status: c.whyAt ? undefined : 'open'},
     [8, 3, block('code', {file: c.code.file, lines: linesOf(c.code.lines), marks: Object.fromEntries(c.notes.map((x, i) => [x.line, i + 1]))})], [4, 3, block('notes', c.notes.map((x) => [x.title, x.text]))],
     ...whyOf(tilesOf([{title: words.flow, text: c.how, icon: 'path'}, {title: words.whySo, text: c.why ?? '', icon: 'question', small: c.whyAt ? `\`${c.whyAt}\`` : undefined}, {title: words.withoutIt, text: c.without, icon: 'warning', tone: 'warn'}], project), c, words, c.whyAt)),
-  tree: (c) => put('tree', null, {id: 'tree', from: ['read']}, c),
+  tree: ({lead, ...c}) => put('tree', null, {id: 'tree', from: ['read']}, c),
   code: (c, {n}) => put('walkthrough', c.title, {id: `code-${n}`, from: ['read']}, {file: c.code.file, lines: linesOf(c.code.lines), called: c.called, notes: c.notes.map((x) => [Number(x.line), x.title, x.text, ...(x.status ? [statusOf(x.status)] : [])])}),
   failure: (c, {project, words}) => { const icons = iconsOf(c.steps.map((x) => x.title), project, {taken: ['question', 'fire', 'wrench', ...(c.steps.some((x) => x.bad) ? ['check-circle'] : [])], texts: c.steps.map((x) => x.text)}); return put('failure', c.title, {id: 'failure', from: c.record ? ['run'] : ['read'], proof: c.record || undefined, status: statusOf(c.status), ...(c.status.is === 'intended' && {sub: `${words.decidedAt}: \`${c.status.at}\``})}, {steps: c.steps.map((x, i) => ({icon: icons[i], tone: x.bad ? 'bad' : 'none', title: x.title, text: x.text})), why: c.why, threat: c.threat, fix: c.fix}) },
   whatif: (c, {project}) => { const icons = iconsOf(c.holds.map((x) => x.title), project, {texts: c.holds.map((x) => x.text)}), others = iconsOf(c.hands.map((x) => x.title), project, {taken: [...icons, 'check-circle'], texts: c.hands.map((x) => x.text)}); return put('whatIf', null, {id: 'whatif', from: ['read']}, {holds: c.holds.map((x, i) => [icons[i], x.title, x.text]), hands: c.hands.map((x, i) => [others[i], x.title, x.text, ...(x.status ? [statusOf(x.status)] : [])])}) },
@@ -675,7 +679,7 @@ export const PAGES = {
   calls: (c, {project}) => { const icons = iconsOf(c.who.map((x) => x.name), project), id = (name) => 'c' + c.who.findIndex((x) => x.name === name)
     return put('page', c.title, {id: 'calls', from: ['read']}, [8, 6, block('sequence', c.who.map((x, i) => [id(x.name), x.name, project.logos?.[x.name] ? `logo:${x.name}` : project.parts[x.name]?.icon ?? icons[i], project.parts[x.name]?.tone ?? 'none', ...(x.file ? [path.basename(x.file)] : [])]), c.calls.map((x) => [id(x.from), id(x.to), x.call ? `\`${x.call}\`: ${x.text}` : x.text, {call: '', answer: 'back', event: 'event'}[x.kind], 'none']))], ...tilesOf([c.first, c.second], project)) },
   outside: (c, {words, project}) => tables('outside', c.title, words.outsideHeads, c.rows.map((r) => [r.name, r.when, r.back]), [32, 34, 34], {from: ['read']}, project),
-  request: (c, {project}) => { const icons = iconsOf(c.errors.map((x) => x.title), project); return put('request', c.title, {id: 'request', from: ['read']}, {...c, title: undefined, note: c.answer.split('\n').length < 5 ? ['info', c.note] : undefined, errors: c.errors.map((x, i) => [icons[i], x.title, x.text])}) },
+  request: (c, {project}) => { const icons = iconsOf(c.errors.map((x) => x.title), project); return put('request', c.title, {id: 'request', from: ['read']}, {...c, lead: undefined, title: undefined, note: c.answer.split('\n').length < 5 ? ['info', c.note] : undefined, errors: c.errors.map((x, i) => [icons[i], x.title, x.text])}) },
   state: (c, {words, project}) => tables('state', c.title, words.stateHeads, c.rows.map((r) => [r.name, r.means, r.who]), [27, 43, 30], {from: ['read']}, project),
   operations: (c, {words, found, project}) => { const names = found.tables.slice(0, 5).map((t) => t.name), icons = iconsOf(c.rows.map((r) => r.action), project); return put('operations', c.title, {id: 'operations', from: ['read']}, {head: [words.actionHead, ...names.map((n) => `\`${n}\``)], rows: c.rows.map((r, i) => [[icons[i], r.action, 'none'], ...names.map((n) => r[n] === 'nothing' ? '' : r[n])]), code: c.rows.map((r) => r.code)}) },
   complaints: (c, {project}) => { const icons = iconsOf(c.rows.map((r) => r.says), project, {texts: c.rows.map((r) => r.fix)}); return put('complaints', null, {id: 'complaints', from: ['read']}, {rows: c.rows.map((r, i) => [icons[i], r.says, r.look, r.fix]), note: ['info', c.note]}) },
@@ -709,6 +713,8 @@ const CHAPTERS = [['words', 'stack', 'legend', 'map', 'analogy', 'size', 'tree',
 const SHORT_LEAVES = [(x) => x.name === 'whatif', (x) => x.name === 'idea' && x.n > 2]
 const SHORT_ORDER = ['words', 'map', 'before', 'step', 'screen', 'idea', 'tree', 'code', 'failure', 'whatif', 'limits', 'silent', 'local', 'change', 'sheet']
 
+/** The lead of a card goes to every page the card makes: a list that goes on over two pages is opened at either of them. */
+const leading = (src, lead) => lead && typeof src === 'string' ? src.replace(/^(\w+\((?:null|"(?:[^"\\]|\\.)*"), \{)/, (head) => `${head}lead: ${JSON.stringify(lead)}, `) : src
 /** What the good cards make: {name of the form: [{id, page, src, n}]}. */
 function madeOf(all, pages) {
   const made = {}
@@ -716,7 +722,7 @@ function madeOf(all, pages) {
     const {n, id, form, value} = c, name = form.page ?? Object.keys(FORMS).find((k) => FORMS[k] === form), make = pages[name === 'ask' ? 'questions' : name], key = name === 'ask' ? id : name === 'topic' && /^t\d+-/.test(id) ? id.split('-')[0] : name
     if (!make) continue
     const out = make(value, {...all, n, id, form})
-    ;(made[key] ??= []).push(...(Array.isArray(out) ? out : [{id, src: out, page: name === 'step' ? `run-${n}` : id}]).map((x) => ({page: x.id, ...x, n})))
+    ;(made[key] ??= []).push(...(Array.isArray(out) ? out : [{id, src: out, page: name === 'step' ? `run-${n}` : id}]).map((x) => ({page: x.id, ...x, src: leading(x.src, value.lead), n})))
   }
   return made
 }

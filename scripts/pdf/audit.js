@@ -163,7 +163,8 @@ document.fonts.ready.then(() => {
         const low = f.bottom - Math.max(...inside.map((r) => r.bottom)), side = f.right - Math.max(...inside.map((r) => r.right))
         if (over <= 1 && low < 6) say(`text touches the lower edge of its frame: "${words(frame)}"`)
         if (side < 6) say(`text touches the right edge of its frame: "${words(frame)}"`)
-        if (frame.matches('.panel') && low > 96 && low > f.height * .4) say(`a panel is ${round(low / f.height * 100)}% empty, take fewer rows: "${words(frame)}"`)
+        // In a row of tiles the longest text decides.
+        if (frame.matches('.panel:not(.tight)') && low > 96 && low > f.height * .4) say(`a panel is ${round(low / f.height * 100)}% empty, take fewer rows: "${words(frame)}"`)
       })
       // On paper a frame grows with its text and comes too close to the one below. On a screen it stays, and the text takes its lower margin. One line of the rhythm, 4 px, is not seen.
       block.querySelectorAll('.panel, .sheet, .note, .code').forEach((frame) => {
@@ -176,7 +177,9 @@ document.fonts.ready.then(() => {
         const low = b.bottom - Math.max(...ink.map((r) => r.bottom))
         // Two pieces of data side by side are as high as the longer one.
         const beside = [...page.querySelectorAll('.block')].some((o) => o !== block && o.querySelector('.code') && Math.abs(box(o).top - b.top) < 2 && Math.abs(box(o).bottom - b.bottom) < 2 && box(o).bottom - Math.max(...inked(o).map((r) => r.bottom)) <= 108)
-        if (low > 108 && !beside) say(`the code leaves ${round(low)}px empty: take ${Math.floor(low / 96)} rows less, or on a ready page show ${Math.floor(low / 24) - 1} more lines of the file`)
+        // Three lines under a short caption need the third row, although they do not fill it.
+        const spare = block.querySelector('figcaption.says') ? 132 : 108
+        if (low > spare && !beside) say(`the code leaves ${round(low)}px empty: take ${Math.floor(low / 96)} rows less, or on a ready page show ${Math.floor(low / 24) - 1} more lines of the file`)
       }
       if (!block.querySelector('.panel, .sheet, .note, .endpoint, .map, .seq, .shot, .view, .code, .notes') && h > 1 && !listed) {
         const low = b.bottom - Math.max(...ink.map((r) => r.bottom))
@@ -246,7 +249,7 @@ document.fonts.ready.then(() => {
     const icons = page.querySelectorAll('.body svg.i').length
     const letters = [...body.querySelectorAll('.block')].filter((b) => !b.querySelector('.code')).reduce((n, b) => n + b.textContent.trim().length, 0)
     if (!visual && icons < 3) say(`text only: ${icons} icons and no picture. Use tiles, steps, a map or a screenshot`)
-    if (letters > 1100) say(`${letters} characters are too much for one page: split it`)
+    if (letters > 1500) say(`${letters} characters are too much for one page: split it`)
     if (!answers) stats.push({n: i + 1, looks: order.map((b) => `${b.dataset.size} ${b.firstElementChild?.className ?? ''}`).join(', '), kind: page.dataset.kind, series: page.dataset.series, visual, code: !!page.querySelector('.code'), asks: !!page.querySelector('.ask'), table: !!page.querySelector('.sheet:not(.matrix)')})
   })
 

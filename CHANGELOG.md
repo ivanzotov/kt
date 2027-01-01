@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.21.0
+
+The texts were too short. A page said "the request is checked" and showed "a row in `payments`", and the reader could not tell who sends the request, what it is about and where that table is. The writer knew it, and no check asked for it.
+
+- **Every page begins with a lead**: two or three sentences under the title that say who acts, on what, when, from where and to where, and how the page follows from the one before. Every card asks for it. The pages without a card (the symbols, the size, the questions, the answers, the cheat sheet) have one that is always the same.
+- **Every piece of data says what it is**: who sends it to whom and when, or which table of which database it is and what one row stands for. On the page of an endpoint the lead says it.
+- **More room for text.** A page is one row higher, 1536×960, so the lead takes nothing away from the content. In a tile with a long text the sign goes beside the title. Most explanations have up to a third more room. All limits are measured again, in English and Russian.
+- **The reader who goes through the pages in their order** now also names every place where they cannot tell who does what, to whom, or where something is kept. `build` waits until each is answered.
+- **Every arrow of a map touches its boxes.** An arrow between two neighbours could be drawn above them, and no check saw it.
+- The rules for the texts say it, with examples of bad and good: clear comes before short.
+
+### Work folders from before
+
+- Every card of a page needs the new field `lead`, and every piece of data the new field `about`. `next` names them.
+- A piece of data has up to six lines, not eight. The line that says what it is takes the room of the other two.
+- Pages written by hand stay as they are. `check --advice` names those without a lead.
+
 ## 0.20.0
 
 The reader of a page knows only the pages before it. Until now a script compared only the 5 to 8 words of the glossary with their first place, and products, protocols and names of the project came without a word about what they are.

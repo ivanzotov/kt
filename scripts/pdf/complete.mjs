@@ -45,7 +45,8 @@ export function timesOf(pages, project) {
   const {units, numbers, every} = WORDING.time[project.language?.slice(0, 2)] ?? WORDING.time.en
   const unit = Object.keys(units).join('|'), found = {}
   const valueOf = (table, word) => Object.entries(table).find(([re]) => new RegExp(`^(?:${re})$`, 'iu').test(word))?.[1]
-  const amount = new RegExp(`(?<![\\p{L}\\d.,:])(\\d+(?:[.,]\\d+)?|${Object.keys(numbers).join('|')})[\\s\u00a0-]*(${unit})(?![\\p{L}\\d])`, 'giu')
+  // "10s" is a span of time, "ones" is none.
+  const amount = new RegExp(`(?<![\\p{L}\\d.,:])(\\d+(?:[.,]\\d+)?|(?:${Object.keys(numbers).join('|')})(?=[\\s\u00a0-]))[\\s\u00a0-]*(${unit})(?![\\p{L}\\d])`, 'giu')
   const once = new RegExp(`(?<!\\p{L})(?:${every})\\s+(${unit})(?![\\p{L}\\d])`, 'giu')
   for (const said of textsOf(pages)) {
     for (const [whole, n, word] of said.matchAll(amount)) if (!(n in (project.numbers ?? {}))) found[(valueOf(numbers, n) ?? Number(n.replace(',', '.'))) * valueOf(units, word)] ??= whole

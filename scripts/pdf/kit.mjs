@@ -49,19 +49,21 @@ class Block {
   constructor(kind, sizes, render, data = {}) { Object.assign(this, {kind, sizes, render, ...data}) }
 }
 
-/** The way of an arrow between two boxes of a map, or nothing if there is none. down: leave the first box at its top or bottom. */
+/** The way of an arrow between two boxes of a map, or nothing if there is none. A shift must not move an end past the edge of its box. down: leave the first box at its top or bottom. */
 export function route(a, b, {shift: s = 0, down: first} = {}) {
   const [ax, ay, bx, by] = [a.x + a.w / 2, a.y + a.h / 2, b.x + b.w / 2, b.y + b.h / 2]
-  const beside = a.x + a.w <= b.x || b.x + b.w <= a.x, right = bx > ax, down = by > ay
+  const beside = a.x + a.w <= b.x || b.x + b.w <= a.x, right = bx > ax, down = by > ay, past = (...sizes) => sizes.some((size) => Math.abs(s) > size / 2 - 12)
   if (Math.abs(ay - by) < 1) {
+    if (past(a.h, b.h)) return null
     const x1 = right ? a.x + a.w : a.x, x2 = right ? b.x - 6 : b.x + b.w + 6
     return {points: [[x1, ay + s], [x2, ay + s]], d: `M${x1} ${ay + s}H${x2}`, lx: (x1 + x2) / 2, ly: ay + s - 28, mode: 'middle'}
   }
   if (Math.abs(ax - bx) < 1) {
+    if (past(a.w, b.w)) return null
     const y1 = down ? a.y + a.h : a.y, y2 = down ? b.y - 6 : b.y + b.h + 6
     return {points: [[ax + s, y1], [ax + s, y2]], d: `M${ax + s} ${y1}V${y2}`, lx: ax + s + 8, ly: (y1 + y2) / 2 - 12, mode: 'start'}
   }
-  if (!beside) return null
+  if (!beside || past(first ? a.w : b.w)) return null
   const r = down ? 8 : -8, q = right ? 8 : -8
   if (first) {
     const y1 = down ? a.y + a.h : a.y, x2 = right ? b.x - 6 : b.x + b.w + 6
@@ -79,7 +81,7 @@ export function makeKit({work, project, source, colors}) {
   const {words, logos} = project, ORIGINS = {...FROM, ...skill.origins}, MARKS = {...STATES, ...skill.states}
   const pages = [], questions = [], used = {icons: new Set(), arts: [], facts: new Set(), proofs: new Set(), lines: new Set(), web: new Map(), stack: null}
   let shelter = null, cellNow = null, pageProof = [], pending = [], texts = [], chapterNow = 0, full = null, now = '', data = [], asked = null
-  const fixed = new Set([words, words.titles ?? {}].flatMap(Object.values).filter((x) => typeof x === 'string'))
+  const fixed = new Set([words, words.titles ?? {}, words.leads ?? {}].flatMap(Object.values).filter((x) => typeof x === 'string'))
   /** What a block shows, kept for the proofs of logic.mjs. */
   const record = (kind, x) => { data.push({kind, ...x}) }
   const versions = project.versions ?? ['full', 'short']
@@ -260,9 +262,10 @@ export function makeKit({work, project, source, colors}) {
     add({kind: 'opener', id: 'ch' + chapterNow, ...(asked && {asks: asked.to}), title, icon: (icon(o.icon), iconNames.includes(o.icon) ? o.icon : 'question'), html: `<div class="words ${question ? 'more' : ''} ${title.length > 32 ? 'long' : ''}"><h1>${rich(title)}</h1>${p(o.text)}<h2>${esc(words.goals)}</h2>${list(goals).render()}${question ? `<h2>${esc(words.guess)}</h2><p class="guess">${rich(question)}</p>` : ''}</div><div class="art" aria-hidden="true">${art(o.art)}</div>`})
   }
 
-  /** page('Title that states the thought', {from: ['run'], proof: 'tests', id, sub, explains: ['Word']}, [8, 6, block], [4, 3, block], ...) */
+  /** page('Title that states the thought', {from: ['run'], proof: 'tests', id, lead, sub, explains: ['Word']}, [8, 6, block], [4, 3, block], ...) */
+  /* lead: two or three sentences under the title: who does what, when, where it comes from and where it goes. */
   const page = (title, options, ...blocks) => {
-    const o = take(`page "${title}"`, options, [], ['from', 'proof', 'id', 'sub', 'explains', 'example', 'status', ...(skill.pageOptions ?? [])])
+    const o = take(`page "${title}"`, options, [], ['from', 'proof', 'id', 'lead', 'sub', 'explains', 'example', 'status', ...(skill.pageOptions ?? [])])
     const status = o.status ? statusOf(o.status, 'the page') : null
     // A skill may give a page marks of its own, and remember something about it.
     const more = skill.page?.(o, {problem, title}) ?? {}, marks = (more.marks ?? []).filter((m) => MARKS[m])
@@ -296,7 +299,7 @@ export function makeKit({work, project, source, colors}) {
     if (kinds.includes('code') !== kinds.includes('notes')) problem('notes', 'code and notes go together on one page')
     if (kinds.includes('matrix') && !kinds.includes('key')) problem('block', 'a matrix needs its key on the same page')
     if (kinds.filter((k) => k === 'quote').length > 1) problem('quote', 'two quotes on one page. One voice of somebody else is enough')
-    add({id: o.id, title, kinds, status, ...(told && {answers: chapterNow}), example: !!o.example, explains: [].concat(o.explains ?? []), kind: main?.kind ?? 'empty', from: origins.filter((x) => ORIGINS[x]), proof: [].concat(o.proof ?? []), ...more.record, html: `<h1>${(now = 'title', rich(title))}</h1>${o.sub || status || marks.length ? `<div class="sub">${marks.map((m) => badge(m, false)).join('')}${badge(status, false)}<span>${o.sub ? (now = 'sub', rich(o.sub)) : esc((status === 'open' && words.openSays) || (words.states?.[status ?? (marks.length === 1 ? marks[0] : '')]?.[1] ?? ''))}</span></div>` : ''}<div class="body">${html}</div>`})
+    add({id: o.id, title, kinds, status, ...(told && {answers: chapterNow}), lead: !!o.lead, example: !!o.example, explains: [].concat(o.explains ?? []), kind: main?.kind ?? 'empty', from: origins.filter((x) => ORIGINS[x]), proof: [].concat(o.proof ?? []), ...more.record, html: `<h1>${(now = 'title', rich(title))}</h1>${o.lead ? `<div class="lead">${(now = 'lead', p(o.lead))}</div>` : ''}${o.sub || status || marks.length ? `<div class="sub">${marks.map((m) => badge(m, false)).join('')}${badge(status, false)}<span>${o.sub ? (now = 'sub', rich(o.sub)) : esc((status === 'open' && words.openSays) || (words.states?.[status ?? (marks.length === 1 ? marks[0] : '')]?.[1] ?? ''))}</span></div>` : ''}<div class="body">${html}</div>`})
     now = ''
   }
   // ---- the short version
@@ -346,7 +349,7 @@ export function makeKit({work, project, source, colors}) {
     record('tile', {icon: open ? 'null' : String(o.icon), title: String(o.title), tone: t})
     const flag = state(o.status, o.title, t)
     return new Block('tile', o.wide ? [[6, 12], [2, 2]] : [[3, 6], [3, 3]], () => under(o.status, () =>
-      `<div class="panel tile ${o.wide ? 'wide' : ''} ${o.tint ? 'tint' : ''} t-${t}">${flag && !o.wide ? `<div class="top">${chip(o.icon, t)}${flag}</div>` : chip(o.icon, t)}<div class="in">${flag && o.wide ? `<div class="head"><h2>${rich(o.title)}</h2>${flag}</div>` : `<h2>${rich(o.title)}</h2>`}${p(o.text)}${o.small ? `<small>${rich(o.small)}</small>` : ''}</div></div>`))
+      `<div class="panel tile ${o.wide ? 'wide' : ''} ${o.tint ? 'tint' : ''} t-${t}">${o.wide ? `${chip(o.icon, t)}<div class="in">${flag ? `<div class="head"><h2>${rich(o.title)}</h2>${flag}</div>` : `<h2>${rich(o.title)}</h2>`}` : `<header>${chip(o.icon, t)}<h2>${rich(o.title)}</h2>${flag}</header><div class="in">`}${p(o.text)}${o.small ? `<small>${rich(o.small)}</small>` : ''}</div></div>`))
   }
 
   /** items: [[icon, text, tone], ...] or [[icon, {title, text, right, status}, tone], ...]. even: rows of equal height that fill the panel. */
@@ -469,7 +472,7 @@ export function makeKit({work, project, source, colors}) {
     const s = take('step', given, ['title', 'text'], ['icon', 'tone', 'when'])
     s.icon = sign(s.icon, s.title)
     part(s.title, s.icon, tone(s.tone ?? 'accent'), s.text)
-    return `<li class="panel t-${tone(s.tone ?? 'accent')}"><header>${chip(s.icon, s.tone)}${s.when ? `<small>${rich(s.when)}</small>` : ''}</header><div class="in"><h2>${rich(s.title)}</h2>${p(s.text)}</div>${i < items.length - 1 ? `<span class="next">${icon('arrow-right', 20)}</span>` : ''}</li>`
+    return `<li class="panel t-${tone(s.tone ?? 'accent')}"><header>${chip(s.icon, s.tone)}${s.when ? `<small>${rich(s.when)}</small>` : ''}<h2>${rich(s.title)}</h2></header><div class="in">${p(s.text)}</div>${i < items.length - 1 ? `<span class="next">${icon('arrow-right', 20)}</span>` : ''}</li>`
   }).join('')}</ol>`))
 
   /** The arrows in words, for people who listen to the page: Anna → Website: pay the cart. */
@@ -498,7 +501,7 @@ export function makeKit({work, project, source, colors}) {
       const [from, to] = [e.from, e.to].map((id) => good.find((n) => n.id === id)), at = (n) => n.file ?? claims.fileOf(String(n.title).replace(/`/g, ''))
       claims.call({from: from.title, to: to.title, fromFile: at(from), toFile: at(to), label: e.text, back: e.back})
       const way = route(a, b, e)
-      if (!way) { problem('map', `map: "${e.from}" and "${e.to}" need the same row, the same column or separate columns`); return [] }
+      if (!way) { problem('map', `map: "${e.from}" and "${e.to}" need the same row, the same column or separate columns${e.shift ? `, and shift: ${e.shift} must not move the arrow past the edge of a box` : ''}`); return [] }
       const {d, points, lx, ly, mode} = way
       return [{d, t, points, from: from.title, to: to.title, back: e.back, text: e.text, lx, ly, mode}]
     })
@@ -596,11 +599,11 @@ export function makeKit({work, project, source, colors}) {
   const paint = (tokens, kind) => [].concat(tokens).map((t) => typeof t === 'string'
     ? (kind ? t.split('\n').map((l) => l && `<span class="k-${kind}">${esc(l)}</span>`).join('\n') : esc(t))
     : paint(t.content, kinds[t.type] ?? kind)).join('')
-  const listing = ({caption, lang, rows, marks = {}, t, extra = ''}) => {
+  const listing = ({caption, about, lang, rows, marks = {}, t, extra = ''}) => {
     load([lang])
     const seen = new Set()
     const painted = paint(Prism.tokenize(rows.map((r) => r.text).join('\n'), Prism.languages[lang] ?? {})).split('\n')
-    return `<figure role="group" class="code t-${t}" data-visual><figcaption>${icon('file-code', 20)}<span>${caption}</span><span>${extra || esc(lang === 'text' ? '' : lang)}</span></figcaption><pre>${painted.map((l, i) => {
+    return `<figure role="group" class="code t-${t}" data-visual>${about ? '<figcaption class="says"><div>' : '<figcaption>'}${icon('file-code', 20)}${about ? `<b>${caption}</b>` : `<span>${caption}</span>`}<span>${extra || esc(lang === 'text' ? '' : lang)}</span>${about ? `</div>${about}` : ''}</figcaption><pre>${painted.map((l, i) => {
       const {n, text: raw} = rows[i], mark = marks[n], first = mark && !seen.has(mark)
       seen.add(mark)
       const indent = raw.match(/^ */)[0].length
@@ -638,9 +641,10 @@ export function makeKit({work, project, source, colors}) {
   const outputOf = (name) => { const run = source.proofs[name], seen = run ? null : screenOf(name); return run ? run.output : seen?.answer ? JSON.stringify(seen.answer.body) : '' }
   /** Code that is not in a file: a request, an answer, a command, a query. Commands say themselves whether they were run.
       On a page that was confirmed by running, the data is compared with the runs of the page, or with proof of its own.
+      about: who sends it to whom and when, or where it is kept and what one row of it means.
       given: true is for what goes in, like the body of a request: it is not a result. */
   const example = (options) => {
-    const o = take('example', options, ['title', 'lang', 'text'], ['proof', 'tone', 'given'])
+    const o = take('example', options, ['title', 'lang', 'text'], ['about', 'proof', 'tone', 'given'])
     return new Block('example', [[4, 12], [2, 6]], () => {
       const body = String(o.text ?? '').replace(/^\n+|\s+$/g, '')
       source.checkExample(o.lang, body, problem)
@@ -664,7 +668,7 @@ export function makeKit({work, project, source, colors}) {
           else if (more.length) problem('proof', `the example "${o.title}" leaves out ${more.slice(0, 3).join(', ')} of the recorded answer and does not say so. Put … where something is left out`)
         }
       }
-      return listing({caption: rich(o.title), lang: o.lang === 'sh' || o.lang === 'shell' ? 'bash' : o.lang, rows: body.split('\n').map((l, i) => ({n: i + 1, text: l})), t: tone(o.tone ?? 'accent'), extra})
+      return listing({caption: rich(o.title), about: o.about ? ((now = 'about'), p(o.about)) : '', lang: o.lang === 'sh' || o.lang === 'shell' ? 'bash' : o.lang, rows: body.split('\n').map((l, i) => ({n: i + 1, text: l})), t: tone(o.tone ?? 'accent'), extra})
     })
   }
   /** The notes of the code on the same page, one for every mark. Each one moves next to its line. [[title, text], ...] */
@@ -874,14 +878,14 @@ export function makeKit({work, project, source, colors}) {
   const answerPages = () => {
     const openers = pages.filter((x) => x.kind === 'opener' && questions.some((q) => q.chapter === x.chapter))
     if (full && questions.length) {
-      page(words.answers, {id: 'answers', from: ['read'], example: questions.some((q) => q.example)}, ...questions.map((q) => [12, 2, tile({icon: q.icon, title: `${q.number}. ${q.answer[0]}`, text: q.answer[1], wide: true})]))
+      page(words.answers, {id: 'answers', lead: words.leads?.answers, from: ['read'], example: questions.some((q) => q.example)}, ...questions.map((q) => [12, 2, tile({icon: q.icon, title: `${q.number}. ${q.answer[0]}`, text: q.answer[1], wide: true})]))
       Object.assign(pages.at(-1), {from: [], kind: 'answers', asked: questions.map((q) => [q.number, q.question])})
     }
     chapterNow = 0
     for (let i = 0; i < openers.length; i += 2) {
       const pair = openers.slice(i, i + 2)
       const title = words.answers + (openers.length > 2 ? `: ${pair.map((x) => x.chapter).join(', ')}` : '')
-      page(title, {id: 'answers' + pair[0].chapter, from: ['read']}, ...pair.map((x) => [pair.length === 1 ? 12 : 6, 6, panel({icon: x.icon, title: x.title},
+      page(title, {id: 'answers' + pair[0].chapter, lead: words.leads?.answers, from: ['read']}, ...pair.map((x) => [pair.length === 1 ? 12 : 6, 6, panel({icon: x.icon, title: x.title},
         list(questions.filter((q) => q.chapter === x.chapter).map((q) => [q.icon, {title: `${q.number} ${q.answer[0]}`, text: q.answer[1]}]), {even: true}))]))
       pages.at(-1).from = []
       pages.at(-1).kind = 'answers'

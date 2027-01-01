@@ -46,13 +46,13 @@ Each skill has its own job:
 
 Every document is built on one grid, from ready blocks. HTML is not accepted, and a block takes only the sizes it is made for.
 
-**The grid.** The page is 1536×864 with margins of 72. The content area always starts at 168 and has **12 columns and 6 rows**, 72 modules, all gaps 24. A block takes whole modules, and the blocks of a page fill all 72:
+**The grid.** The page is 1536×960 with margins of 72. Under the title stands the **lead**, two or three lines. The content area always starts at 264 and has **12 columns and 6 rows**, 72 modules, all gaps 24. A block takes whole modules, and the blocks of a page fill all 72:
 
 | Rows | 1 | 2 | 3 | 4 | 5 | 6 |
 |---|---|---|---|---|---|---|
 | Height, px | 72 | 168 | 264 | 360 | 456 | 552 |
 
-**The vertical rhythm** is 4/24. The page is 36 beats of 24 px: margin 3, title 2, gap 2, content 23, gap 2, footer 1, margin 3.
+**The vertical rhythm** is 4/24. The page is 40 beats of 24 px: margin 3, title 2, the lead with its gaps 6, content 23, gap 2, footer 1, margin 3. A page without a lead stands in the middle.
 
 - Every block starts and ends on a 24 px line.
 - Every baseline, row, icon square and frame inside a block sits on a 4 px line, so texts in neighbouring blocks stand on common lines.
@@ -113,7 +113,9 @@ Other combinations are fine as long as they fill the grid.
 - **Every page has something to look at** besides text: a diagram, a screenshot, code, a number or at least three icons. An icon stands in a tinted square at the start of a tile, step, row or diagram block.
 - Never three pages of the same kind in a row. A map, a screenshot or a code page breaks up a series of tiles.
 - Blocks with the same meaning have the same size. No panels inside panels, no small labels above titles.
-- **Too much text? Split the page, do not drop facts** and do not shrink the type. Too little? Take fewer rows and add the block the page lacks: an example, a number, a consequence.
+- **Every page has a lead**, `lead` in its options: two or three sentences that say who acts, on what, when, from where and to where, and how the page follows from the one before. Every `example` has `about`: who sends the data to whom, or which table of which database it is and what one row stands for.
+- A short text leaves the sign of a tile above its title. With a longer one the sign goes beside the title by itself, for the whole row, and the text gets two lines more.
+- **Too much text? Split the page, do not drop facts or the surroundings** and do not shrink the type. Too little? Take fewer rows and add the block the page lacks: an example, a number, a consequence.
 
 The check names the page and the block that break a rule. The options of every block are described above its function in `<skill>/scripts/pdf/kit.mjs`; read them before writing the first page.
 

@@ -10,6 +10,9 @@ import {EXPECTED, ROLES, SIDES, checkComplete, checkLong, checkReasons, checkSho
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 
+/** A page somebody has written by hand may have a reason to begin without a lead, so this is advice. The cards ask for it. */
+const checkLeads = ({pages, advise, plain}) => { const bare = pages.filter((p) => p.kinds && !p.lead && !p.kinds.every((k) => k === 'ask') && p.kind !== 'answers'); if (bare.length) advise(`${bare.length} pages have no lead, the sentences under the title that say who acts, on what, when, from where and to where: ${bare.slice(0, 5).map((p) => `"${plain(p.title)}"`).join(', ')}. Write lead: '...' into the options of the page`) }
+
 export default {
   name: 'kt',
   entry: path.join(HERE, 'kt.mjs'),
@@ -70,7 +73,7 @@ export default {
   cardOf,
   cardBlocks: BLOCKS,
   commands: {follow, facts, newcomer, source: keepSource},
-  checkPages: (all) => { checkReasons(all); checkTeaching(all); checkCopied(all); checkFollow(all); checkFacts(all); checkNewcomer(all) },
+  checkPages: (all) => { checkLeads(all); checkReasons(all); checkTeaching(all); checkCopied(all); checkFollow(all); checkFacts(all); checkNewcomer(all) },
   handOver: (all) => { const [first, ...rest] = handOver(all); return [first, ...followed(all.work), ...rest] },
   artifact: 'Knowledge transfer',
 }

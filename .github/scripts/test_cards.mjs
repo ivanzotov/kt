@@ -46,10 +46,14 @@ if (!only || only === 'code') {
 
   await plant('a card that is missing', 'map', () => null, 'map.json')
   await plant('a card that is no JSON', 'map', () => '{"title": ', 'map.json')
+  await plant('a page that does not say where the reader is', 'failure', (c) => { delete c.lead }, 'failure.json', 'lead: is empty')
+  await plant('a lead of a few words', 'failure', (c) => { c.lead = 'An answer is lost.' }, 'failure.json', 'say too little')
+  await plant('data nobody can place', 'step-1', (c) => { delete c.in.about }, 'step-1.json', 'in.about: is empty')
   await plant('a text that is too long', 'failure', (c) => { c.why = 'The order is saved too late. '.repeat(12) }, 'failure.json', 'characters, at most')
   await plant('a field that does not exist', 'failure', (c) => { c.reason = 'x' }, 'there is no field "reason"')
   await plant('the text of the example', 'map', (c) => { c.note = turn(work).list.find((x) => x.id === 'map').form.example.note }, 'is the text of the example')
   await plant('a record that does not exist', 'run', (c) => { c.record = 'nothing' }, 'run.json', 'nothing')
+  same('the lead stands on the page of the card', pages().includes('lead: ' + JSON.stringify(read('failure').lead)), '')
   await plant('code that is not in the file', 'code-1', (c) => { c.code.lines = '900-910' }, 'code-1.json')
   await plant('a note beside a line that is not shown', 'code-1', (c) => { c.notes[0].line = '1' }, 'is not among the lines you show')
   await plant('more code than fits beside its notes', 'code-1', (c) => { c.code.lines = '1-28'; c.notes[0].line = '7' }, 'at most', 'fit')
@@ -89,7 +93,7 @@ if (!only || only === 'code') {
       decide({fixed: 'words'}); same('an explanation on a page that was not changed', (await told()).includes('is the same as when it was read'), await told())
       decide({fixed: list.at(-1).id}); same('an explanation that comes too late', page.id === list.at(-1).id || /comes later/.test(await told()), await told())
       decide({known: 'no'}); same('a reason without words', (await told()).includes('needs a reason in words'), await told())
-      const old = read('words'); write('words', {words: old.words.map((w, i) => i ? w : {...w, meaning: 'Something that is explained in other words now.'})}); turn(work)
+      const old = read('words'); write('words', {...old, words: old.words.map((w, i) => i ? w : {...w, meaning: 'Something that is explained in other words now.'})}); turn(work)
       decide({fixed: 'words'}); same('a word that is explained now', await told() === '', await told())
       write('words', old); turn(work)
     }
@@ -99,7 +103,7 @@ if (!only || only === 'code') {
   {
     const old = read('words'), log = turn(work).list.find((c) => c.id === 'words')
     same('the words are asked for with the names of the other cards', log.form.ask(log.own).some((l) => l.includes('Stripe')), log.form.ask(log.own).join('\n'))
-    write('words', {words: Array.from({length: 12}, (_, i) => ({word: `Word${'abcdefghijkl'[i]}`, meaning: 'A thing that the reader has never heard of before, told in plain words that need two lines on the page, and what it does in the shop.'}))}); turn(work)
+    write('words', {...old, words: Array.from({length: 12}, (_, i) => ({word: `Word${'abcdefghijkl'[i]}`, meaning: 'A thing that the reader has never heard of before, told in plain words that need two lines on the page, and what it does in the shop.'}))}); turn(work)
     same('twelve words on two pages', (pages().match(/glossary\(/g) ?? []).length === 2, pages().slice(0, 600))
     write('words', old); turn(work)
   }
@@ -172,7 +176,7 @@ if (!only || only === 'change') {
   const {plant, read, write} = tools(work)
   write('start', {...read('start'), base: start})
   same('a change asks for the old code', (await next(work)).text.includes('before.json'), '')
-  write('before', {none: '', title: 'Stripe gets two seconds more to answer', record: 'before', old: {title: 'The call before', lang: 'text', text: 'to Stripe, /v1/charges, waits 10 seconds'}, now: {title: 'The call now', lang: 'text', text: 'to Stripe, /v1/charges, waits 12 seconds'}, was: 'A slow bank ended in an error after 10 seconds.', is: 'The buyer waits up to 12 seconds for the answer.', how: '`StripeClient` ends the call after this time.'})
+  write('before', {lead: 'The payment service asks Stripe to charge the card and waits for the answer. The buyer looks at the page meanwhile. The change moves one number: how long it waits. Both lines come from the same press on "Pay".', none: '', title: 'Stripe gets two seconds more to answer', record: 'before', old: {title: 'The call before', about: 'A line the shop prints for its request to Stripe, with the old code.', lang: 'text', text: 'to Stripe, /v1/charges, waits 10 seconds'}, now: {title: 'The call now', about: 'The same line after the change, for the same cart.', lang: 'text', text: 'to Stripe, /v1/charges, waits 12 seconds'}, was: 'A slow bank ended in an error after 10 seconds.', is: 'The buyer waits up to 12 seconds for the answer.', how: '`StripeClient` ends the call after this time.'})
   same('a change asks for silent errors', (await next(work)).text.includes('silent.json'), '')
   write('silent', {none: 'Every error of the changed call reaches the buyer as an answer.'})
   await clean('the change', work)

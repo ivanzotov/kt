@@ -25,7 +25,7 @@ export function makePatterns({blocks, words, project, take, count, problem, page
     if (usual && title && title !== usual && !(title in (project.style ?? {}))) problem('style', `${name}: write null instead of "${title}", the usual title is "${usual}". If yours is better, give the reason in style of project.json`)
     // Nobody can look up what newcomers think, unless a source says it.
     const guessed = name === 'myths' && !d?.source ? {from: [...new Set(['idea', ...[].concat(options?.from ?? [])])]} : name === 'analogy' && {from: ['idea'], sub: `${words.likeIs}: ${d?.like ?? ''}`}
-    page(title || usual || '', {...(name === 'meet' && {sub: words.madeUp, from: ['idea']}), ...options, ...guessed}, ...build(d))
+    page(title || usual || '', {...(words.leads?.[name] && {lead: words.leads[name]}), ...(name === 'meet' && {sub: words.madeUp, from: ['idea']}), ...options, ...guessed}, ...build(d))
     if (name === 'tree') pages.at(-1).id ??= 'tree'
     if (usual && !title) for (const t of pages.at(-1).texts) if (t.kind === 'title') t.fixed = true
     if (name === 'sheet') for (const t of pages.at(-1).texts) t.fixed = true

@@ -78,6 +78,7 @@ const cases = [
   ['an import', 'import', 'node:fs', 'pages.mjs', '// SAMPLE', "import fs from 'node:fs'\n// SAMPLE"],
   ['an unknown logo', 'logo', 'Payhub', 'pages.mjs', "icon: 'logo:Stripe', title: 'Stripe'", "icon: 'logo:Payhub', title: 'Stripe'"],
   ['an arrow to nowhere', 'map', 'no such node', 'pages.mjs', "{from: 'buyer', to: 'web'}", "{from: 'buyer', to: 'wbe'}"],
+  ['an arrow beside its boxes', 'map', 'past the edge of a box', 'pages.mjs', "to: 'stripe', tone: 'a', shift: -10", "to: 'stripe', tone: 'a', shift: -48"],
   ['a node outside the block', 'map', 'does not fit', 'pages.mjs', "id: 'stripe', at: [9, 2]", "id: 'stripe', at: [10, 2]"],
   ['a class that does not exist', 'name', 'OrderServise', 'pages.mjs', ...text('See `OrderServise`')],
   ['a class in ordinary text', 'name', 'PaymentRouter', 'pages.mjs', ...text('The PaymentRouter decides')],

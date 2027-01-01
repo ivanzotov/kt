@@ -43,7 +43,7 @@ function baseline(e) {
   return y
 }
 
-/** A row of tiles in which the text of one takes the lower margin gets smaller gaps, all of them, so that their titles stay on one line. */
+/** A row of tiles in which the text of one takes the lower margin gets its sign beside the title, all of them, so that their titles stay on one line. */
 function tighten() {
   document.querySelectorAll('.body').forEach((body) => {
     const rows = {}
@@ -91,7 +91,7 @@ function setRhythm() {
 
 /** npm run grid: the 4 px lines, the 24 px beat and the columns over every page. */
 function drawRhythm() {
-  const lines = (step) => Array.from({length: Math.floor(864 / step)}, (_, i) => i * step).map((y) => `M0 ${y + .5}H1536`).join('')
-  const svg = `<svg class="rhythm" width="1536" height="864">${Array.from({length: 12}, (_, i) => `<rect x="${72 + i * 118}" width="94" height="864" fill="#e11d48" opacity=".07"/>`).join('')}<path d="${lines(LINE)}" stroke="#e11d48" opacity=".13"/><path d="${lines(BEAT)}" stroke="#e11d48" opacity=".5"/></svg>`
+  const lines = (step) => Array.from({length: Math.floor(960 / step)}, (_, i) => i * step).map((y) => `M0 ${y + .5}H1536`).join('')
+  const svg = `<svg class="rhythm" width="1536" height="960">${Array.from({length: 12}, (_, i) => `<rect x="${72 + i * 118}" width="94" height="960" fill="#e11d48" opacity=".07"/>`).join('')}<path d="${lines(LINE)}" stroke="#e11d48" opacity=".13"/><path d="${lines(BEAT)}" stroke="#e11d48" opacity=".5"/></svg>`
   document.querySelectorAll('section').forEach((page) => page.insertAdjacentHTML('beforeend', svg))
 }

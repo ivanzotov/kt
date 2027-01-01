@@ -264,7 +264,7 @@ export async function inspect(folder, mode = 'check', {browser = true, short = f
   let summary = '', dom = ''
   if (browser) {
     fs.writeFileSync(path.join(out, `pages${tag}.html`), done.html)
-    dom = chromeRun(out, `pages${tag}.html`, '--window-size=1536,864', '--dump-dom')
+    dom = chromeRun(out, `pages${tag}.html`, '--window-size=1536,960', '--dump-dom')
     const report = dom.match(/<pre id="audit"[^>]*>([\s\S]*?)<\/pre>/)
     if (!report) say('layout', 'the layout check did not run')
     else {

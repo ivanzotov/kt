@@ -17,7 +17,7 @@ const round = async (png, width) => {
 }
 
 // One picture for every question a reader has.
-const pages = await browser.newPage({viewport: {width: 1536, height: 912}, deviceScaleFactor: 1.5})
+const pages = await browser.newPage({viewport: {width: 1536, height: 1008}, deviceScaleFactor: 1.5})
 for (const id of ['change', 'map', 'code', 'look', 'screen', 'failure']) {
   await pages.goto(`${file}#s-${id}`)
   await pages.waitForTimeout(300)
@@ -27,7 +27,7 @@ for (const id of ['change', 'map', 'code', 'look', 'screen', 'failure']) {
 }
 
 // All pages of both versions, so that one look tells how they differ.
-const small = await browser.newPage({viewport: {width: 1536, height: 912}, deviceScaleFactor: .5})
+const small = await browser.newPage({viewport: {width: 1536, height: 1008}, deviceScaleFactor: .5})
 for (const [name, columns, rows] of [['short', 4, 6], ['full', 8, 9]]) {
   await small.goto(file)
   const ids = await small.evaluate((v) => [...document.querySelectorAll(`[data-version="${v}"] .page`)].map((x) => x.id), name)

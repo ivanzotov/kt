@@ -122,11 +122,13 @@ export function cardsOf(work, ctx) {
   for (const {id, form, n} of skill.cards({...ctx, work, cards})) {
     // open: a card before this one is not ready, so a page it speaks of may still come.
     const own = {...ctx, work, cards, good, n, id, open: list.some((c) => c.state !== 'good')}
-    const fields = group(typeof form.fields === 'function' ? form.fields(own) : form.fields)
+    const fields = group({...(form.plain ? {} : {lead: LEAD}), ...(typeof form.fields === 'function' ? form.fields(own) : form.fields)})
     if (broken[id]) { list.push({id, form, n, fields, own, state: 'wrong', problems: [`the card is not JSON: ${broken[id]}`]}); continue }
     if (!(id in cards) || untouched(cards[id])) { list.push({id, form, n, fields, own, state: 'empty', problems: []}); if (form.stop) break; continue }
     const {value, problems} = fit(fields, prune(fields, cards[id]))
     problems.push(...borrowed(cards[id], form.mayRepeat ? {} : form.example))
+    // A card that gives a reason instead of a page needs no lead.
+    if (!form.plain && !value.lead && !value.none) problems.push(`lead: is empty. ${LEAD.what}`)
     if (!problems.length) problems.push(...[].concat(form.check?.(value, own) ?? []).filter(Boolean))
     list.push({id, form, n, fields, own, value, problems, state: problems.length ? 'wrong' : 'good'})
     if (problems.length) { if (form.stop) break; continue }
@@ -146,12 +148,16 @@ export function layOut(work, card) {
   return file
 }
 
+/** The first sentences of a page. A page that is opened alone, or after a break, has to say where the reader is. */
+export const LEAD = say(300, 'two or three sentences under the title that say where the reader is: who acts here (a person, a screen, a service), what they want, when it happens, where it comes from and where it goes. Then how it follows from the page before. Not a summary of the page', {least: 90, optional: true})
+/** The same card once without and once with the surroundings. */
+const PLACED = {bad: 'The cart is checked and a lock is taken.', good: 'The buyer has pressed "Pay" on the page of the cart, and the browser of the buyer has sent the number of the cart to the payment service. Before the service takes any money it makes sure that no second request pays for the same cart.'}
 /** The one thing every card has in common: nobody can look up what the document has not said yet. */
-const MET = 'The reader knows only what earlier pages have said. A name, an abbreviation or a special word that none of them explains gets a few words right where it stands: "Kong, the gateway in front of the API, checks the token". Use the room of a field for that and for the reason, not for more facts.'
+const MET = 'The reader knows only what earlier pages have said. A name, an abbreviation or a special word that none of them explains gets a few words right where it stands: "Kong, the gateway in front of the API, checks the token". Use the room of a field for that and for the reason, not for more facts. And nobody sees what you see: say who sends a request and to whom, what a name is the name of, which table of which database a row stands in, which screen a button is on. "The request is checked" leaves all of that open. "The page of the cart sends the number of the cart to the payment service, which checks it" does not. A longer text that can be understood is better than a short one that cannot.'
 /** What one card asks for, in words. */
 export function askOf(card) {
   const {form, own, fields} = card, lines = (x) => [].concat(typeof x === 'function' ? x(own) : x ?? []).filter(Boolean)
-  return [...lines(form.ask), ...(own.cards?.start ? ['', MET] : []), '', 'Fields:', ...told(fields).map((l) => '  ' + l), ...(form.example ? ['', 'An example from another project. Take the way it is written, not what it says:', ...JSON.stringify(form.example, null, 1).split('\n').map((l) => '  ' + l)] : [])]
+  return [...lines(form.ask), ...(own.cards?.start ? ['', MET] : []), ...(form.plain ? [] : ['', `The field lead. Too little: "${PLACED.bad}" As it should be: "${PLACED.good}"`]), '', 'Fields:', ...told(fields).map((l) => '  ' + l), ...(form.example ? ['', 'An example from another project. Take the way it is written, not what it says:', ...JSON.stringify(form.example, null, 1).split('\n').map((l) => '  ' + l)] : [])]
 }
 
 // ---- pages from cards
@@ -183,7 +189,7 @@ function iconCard(work, ctx) {
   const {cards, broken} = readCards(work), given = cards.icons?.icons ?? {}, extra = Object.keys(given).filter((t) => !open.has(t) && drawn.has(t) && given[t])
   if (!open.size && !extra.length) return null
   const names = Object.keys(ICONS).filter((n) => !n.startsWith('number-circle')), all = {...Object.fromEntries(names.map((n) => [n, ICONS[n]])), ...ctx.project.icons}
-  const form = {ask: ['Some titles name things that the skill has no icon for. Choose one for each, by its meaning. The same title gets the same icon on every page.', 'The icon shows the thing the title names. Titles in one line of "beside" stand together and need different icons. A title you cannot find an icon for says too little: change the title in its card.', '',
+  const form = {plain: true, ask: ['Some titles name things that the skill has no icon for. Choose one for each, by its meaning. The same title gets the same icon on every page.', 'The icon shows the thing the title names. Titles in one line of "beside" stand together and need different icons. A title you cannot find an icon for says too little: change the title in its card.', '',
     ...Object.entries(all).reduce((rows, [n, m]) => { const text = `${n}: ${m}`; if (rows.at(-1).length + text.length > 180) rows.push(text); else rows[rows.length - 1] += (rows.at(-1) ? '; ' : '') + text; return rows }, ['']), '', 'Titles:', ...[...open].map(([t, x]) => `  ${t}${x.text ? ` = ${String(x.text).slice(0, 90)}` : ''}${x.group.length ? ` | beside: ${x.group.slice(0, 5).join('; ')}` : ''}${x.beside.length ? ` | taken: ${x.beside.join(', ')}` : ''}`)]}
   const fields = group({icons: each([...open.keys(), ...extra], raw('the name of an icon from the list'), 'for every title the name of one icon. A title that has an icon already may be added to change it')}), base = {id: 'icons', form, fields, own: {...ctx, work}}
   if (broken.icons) return {...base, state: 'wrong', problems: [`the card is not JSON: ${broken.icons}`]}

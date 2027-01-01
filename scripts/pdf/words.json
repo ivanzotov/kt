@@ -135,7 +135,15 @@
   "otherwise": "In every other case",
   "likeIs": "It is like",
   "likeSame": "What is alike",
-  "likeEnds": "Where the likeness ends"
+  "likeEnds": "Where the likeness ends",
+  "leads": {
+   "legend": "The pages after this one use colours and marks. Each part of the system has one colour everywhere, and a mark says whether something is a problem. The line at the bottom of a page says where its claims come from.",
+   "size": "This page shows how much code there is to read, before you open it. The numbers were counted in the commit this document describes. The longest files stand below, because most of the work happens there.",
+   "sheet": "This page is for the days after the first reading. It repeats what the pages before have explained, and every heading leads back to its page.",
+   "questions": "Try to answer before you open the answer. Every question comes from daily work with the system, and a link leads to the page that explains it.",
+   "meet": "These people and things are made up. The same ones appear on every page that follows the example, so you can trace one case from its start to its end.",
+   "answers": "Each answer is short and has its reason. If the reason is not clear, go back to the page that the question links to."
+  }
  },
  "ru": {
   "contents": "Содержание",
@@ -273,6 +281,14 @@
   "otherwise": "Во всех остальных случаях",
   "likeIs": "Это похоже на",
   "likeSame": "Что общего",
-  "likeEnds": "Где сходство кончается"
+  "likeEnds": "Где сходство кончается",
+  "leads": {
+   "legend": "На следующих страницах встречаются цвета и пометки. У каждой части системы везде один и тот же цвет, а пометка говорит, проблема это или так задумано. Строка внизу страницы сообщает, откуда взяты сведения.",
+   "size": "Страница показывает, сколько здесь кода, ещё до того, как вы его откроете. Числа посчитаны в том коммите, который описывает документ. Ниже стоят самые длинные файлы: в них происходит основная работа.",
+   "sheet": "Эта страница пригодится после первого чтения. Она повторяет то, что объяснили предыдущие страницы, и каждый заголовок ведёт на свою страницу.",
+   "questions": "Сначала попробуйте ответить сами, потом откройте ответ. Вопросы взяты из повседневной работы с системой, и у каждого есть ссылка на страницу с объяснением.",
+   "meet": "Эти люди и вещи придуманы. Они появляются на всех страницах с примером, поэтому один случай можно проследить от начала до конца.",
+   "answers": "Каждый ответ короткий, и рядом стоит его причина. Если причина непонятна, вернитесь на страницу, куда ведёт ссылка у вопроса."
+  }
  }
 }

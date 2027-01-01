@@ -1,4 +1,4 @@
-// The document read in its order: is every word explained before it is used?
+// The document read in its order: is every word explained before it is used, and does every page say who does what, from where and to where?
 // A script knows only the words of the glossary. A reader who sees page after page also stops at a name, an abbreviation or a thing nobody introduced.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -12,7 +12,7 @@ const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8
 const versionsOf = (project) => project.versions ?? ['full', 'short']
 /** Pages that are read one after another. The contents, the index and the answers are looked up. */
 const told = (pages) => pages.filter((p) => !['contents', 'index', 'answers', 'cover'].includes(p.kind) && !p.id?.startsWith('answers'))
-const linesOf = (p) => [...new Set([...(p.texts ?? [])].sort((a, b) => (b.kind === 'title') - (a.kind === 'title')).filter((t) => !['code', 'example', 'shot'].includes(t.kind)).map((t) => String(t.raw ?? t.text).replace(/\]\(#[^)]*\)/g, ']').replace(/\s+/g, ' ').trim()).filter(Boolean))]
+const linesOf = (p) => [...new Set([...(p.texts ?? [])].sort((a, b) => (b.kind === 'title') - (a.kind === 'title')).filter((t) => !['code', 'shot'].includes(t.kind)).map((t) => String(t.raw ?? t.text).replace(/\]\(#[^)]*\)/g, ']').replace(/\s+/g, ' ').trim()).filter(Boolean))]
 const has = (p, word) => linesOf(p).some((l) => mentioning(word).test(l.replace(/`/g, '')))
 
 const TASK = (who, count) => `# Read a document in its order
@@ -26,6 +26,16 @@ Stop at every page and ask: does this page use a word, a name or a thing that ne
 - names of the project itself: a role, a state, a table, a class that appears as if the reader knew it;
 - things that are spoken of as known: "the runs that are already going", "the second check", when nobody has told of them.
 
+Then ask of the same page whether you can picture what happens on it. Try to say in one sentence **who** starts it, **what** they send or do, **to whom**, **when**, and where the result ends up. Look for
+
+- a request, a message or an event without a sender or a receiver ("the request is checked": whose request, sent from where, checked by what?);
+- a name without its owner ("the name is taken": the name of what?);
+- data without a place ("a row of \`payments\`": a table of which database, what does one row stand for?);
+- a button, a screen or a text in quotes without the page it belongs to;
+- a page that begins in the middle: you cannot tell how it follows from the page before.
+
+Name such a place too: \`word\` is the words on the page that leave it open, \`why\` is the question you cannot answer. Do not guess the answer and do not take it from the title alone.
+
 An explanation that comes on a later page is too late. A few words in the same sentence are enough: "Kong, the gateway in front of the API, checks the token". What every developer knows needs none: HTTP, JSON, a database, a test, Git. A name in code type that only says where something stands in the code needs none either, if the sentence says what happens there. Name each word once, at the first page where it stops you. Do not be polite, and do not explain a word to yourself from what you happen to know: the next reader may not know it.
 
 Answer with one JSON file that has every page from 1 to ${count} by its number in this list:
@@ -33,7 +43,7 @@ Answer with one JSON file that has every page from 1 to ${count} by its number i
 \`\`\`json
 {
   "1": "ok",
-  "2": [{"word": "Kong", "why": "it is not said what it is or what it does here"}],
+  "2": [{"word": "Kong", "why": "it is not said what it is or what it does here"}, {"word": "the request is checked", "why": "who has sent this request, and which service checks it?"}],
   "explained": [{"word": "Cart", "page": 3}]
 }
 \`\`\`
@@ -62,7 +72,7 @@ export async function follow(rest, {option}) {
     if (wrong.length) { wrong.forEach((x) => console.log(x)); return 1 }
     const found = list.pages.flatMap((p, i) => answers[i + 1] === 'ok' ? [] : answers[i + 1].map((x) => ({word: x.word.trim(), page: p.id, title: p.title, why: String(x.why ?? '').trim()})))
     fs.writeFileSync(path.join(work, FILE), JSON.stringify({...readJson(path.join(work, FILE)), skipped: undefined, [v]: {pages: Object.fromEntries(list.pages.map((p) => [p.id, p.mark])), found}}, null, 2) + '\n')
-    console.log(found.length ? `${found.length} words stopped the reader of the ${v} version. ${skill.name}.mjs next names them` : `Nothing stopped the reader of the ${v} version`)
+    console.log(found.length ? `${found.length} places stopped the reader of the ${v} version. ${skill.name}.mjs next names them` : `Nothing stopped the reader of the ${v} version`)
     return 0
   }
   fs.mkdirSync(path.join(work, 'out'), {recursive: true})
@@ -121,8 +131,8 @@ export function checkFollow({pages, work, say, mode, short}) {
   if (fresh.length > own.length / 4) { say('follow', `${fresh.length} of ${own.length} pages of the ${v} version are new since it was read in its order. Run again: ${me} --version ${v}`); return }
   const open = openWords({pages, read})
   for (const text of open) say('follow', `${v}: ${text}`)
-  if (open.length) say('follow', `For each word: explain it in a few words where it stands or on an earlier page, or say it in plain words. If the word still stands on its page, write "fixed": "<id of the page that explains it>" beside it in ${FILE}, or "known": "why every developer knows it". That there was no room is no reason: take away something else`)
+  if (open.length) say('follow', `For each word: explain it in a few words where it stands or on an earlier page, or say it in plain words. If the reader could not tell who does what, or where something is kept, answer that question in the lead, in the line about the data or in the text itself. If the word still stands on its page, write "fixed": "<id of the page that explains it>" beside it in ${FILE}, or "known": "why every developer knows it". That there was no room is no reason: take away something else`)
 }
 
 /** What the hand-over says about it. */
-export const followed = (work) => { const all = readJson(path.join(work, FILE)); return !all ? [] : all.skipped ? [`- Nobody has read the document in its order: ${all.skipped}`] : Object.entries(all).map(([v, x]) => `- A reader went through the ${v} version page by page and stopped at ${x.found.length} words. All of them are decided${x.found.some((w) => w.known) ? `; left without an explanation: ${x.found.filter((w) => w.known).map((w) => `${w.word} (${w.known})`).join(', ')}` : ''}`) }
+export const followed = (work) => { const all = readJson(path.join(work, FILE)); return !all ? [] : all.skipped ? [`- Nobody has read the document in its order: ${all.skipped}`] : Object.entries(all).map(([v, x]) => `- A reader went through the ${v} version page by page and stopped at ${x.found.length} places. All of them are decided${x.found.some((w) => w.known) ? `; left without an explanation: ${x.found.filter((w) => w.known).map((w) => `${w.word} (${w.known})`).join(', ')}` : ''}`) }

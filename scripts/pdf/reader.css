@@ -1,7 +1,7 @@
 /* The HTML document around the pages: the bar, the contents, one page at a time. The pages themselves are in layout.css.
    Pages change without scripts: a link leads to #id, and :target shows that page. Where a preview blocks such links, reader.js sets .shown.
    A name used here around the pages must not have a style of its own in layout.css: the whole page would get it.
-   A page is 1536x864 and is shown whole, with the same margins of 72 as in the PDF. */
+   A page is 1536x960 and is shown whole, with the same margins of 72 as in the PDF. */
 html, body { height: 100%; overflow: hidden; background: var(--page) }
 .kt { height: 100vh; height: 100dvh; background: var(--page); color: var(--text); font: 15px/20px var(--font); outline: none }
 .kt [hidden] { display: none !important }
@@ -43,7 +43,7 @@ html, body { height: 100%; overflow: hidden; background: var(--page) }
 .page { min-height: 100%; place-content: center }
 /* The page fills the width. It may fill the height as well, unless its text would get smaller than 12 px.
    --cut is taken from every side of the page: nothing, except in a narrow window, where the text needs the room more than the margins. */
-.fit { --cut: 0px; --pw: calc(1536px - 2 * var(--cut)); --ph: calc(864px - 2 * var(--cut)); --w: tan(atan2(100cqw, var(--pw))); --h: tan(atan2(100cqh, var(--ph))); --k: max(min(var(--w), var(--h)), min(var(--w), .72)); width: calc(var(--pw) * var(--k)); height: calc(var(--ph) * var(--k)); position: relative; overflow: hidden }
+.fit { --cut: 0px; --pw: calc(1536px - 2 * var(--cut)); --ph: calc(960px - 2 * var(--cut)); --w: tan(atan2(100cqw, var(--pw))); --h: tan(atan2(100cqh, var(--ph))); --k: max(min(var(--w), var(--h)), min(var(--w), .72)); width: calc(var(--pw) * var(--k)); height: calc(var(--ph) * var(--k)); position: relative; overflow: hidden }
 .fit section { font: 20px/28px var(--font); transform-origin: 0 0; transform: scale(var(--k)) translate(calc(-1 * var(--cut)), calc(-1 * var(--cut))) }
 @container page (max-width: 1000px) { .fit { --cut: 40px } }
 .fit footer .way, .fit footer .num, .fit footer > a[href*='contents'], .fit .stamp { display: none }
@@ -92,7 +92,7 @@ html, body { height: 100%; overflow: hidden; background: var(--page) }
   .fit { width: auto; height: auto; overflow: visible }
   .fit section { transform: none; min-width: 0; width: auto; height: auto; min-height: 0; overflow: visible; padding: 20px 16px; display: flex; flex-direction: column; gap: 16px }
   .fit section * { translate: none !important }
-  .fit section > :is(h1, .sub, .body, .words, .art, footer) { position: static; width: auto; height: auto }
+  .fit section > :is(h1, .lead, .sub, .body, .words, .art, footer) { position: static; width: auto; height: auto }
   .fit section h1 { font-size: 28px; line-height: 32px; white-space: normal; overflow-wrap: anywhere }
   .fit .cover h1, .fit .opener h1 { font-size: 40px; line-height: 44px }
   .fit .sub { white-space: normal; flex-wrap: wrap; gap: 4px 12px }

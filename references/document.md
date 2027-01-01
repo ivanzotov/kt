@@ -107,6 +107,7 @@ A reason is read by people. Do not use these lists to silence a mistake.
 A reader goes from page to page and knows only what stands on the pages before. The writer knows the whole system and does not notice a word that nobody has explained yet. So:
 
 - **Say what a thing is before you name it, or in the same sentence**: "Kong, the gateway in front of the API, checks the token". Not "Kong checks the token" on page 2 and the explanation on page 7.
+- **Say where the reader is**, on every page. The lead under the title names who acts, on what, when, from where and to where. Every piece of data says who sends it to whom, or which table of which database it is. Somebody who opens one page after a week must be able to tell what it is about.
 - **The glossary stands first and has up to 12 words**: the words of the business and every service, product or protocol outside the module. More than eight, or more than six with long meanings, take two pages. Each meaning uses only words that stand above it. The [stack](#stack) follows at once.
 - **The first page of the short version comes before the glossary.** It says what things do and leaves out the names the reader can do without.
 - **A name in code type comes after what happens there**: "the service looks for an order of this cart (`findByCart`)".
@@ -115,7 +116,8 @@ A reader goes from page to page and knows only what stands on the pages before. 
 `kt.mjs follow` lets somebody else try it, before the texts are compared with the code:
 
 1. It writes one file for each version. Give each to a fresh agent, and nothing else: the short version leaves out pages that explain something, so its reader must not know the full one.
-2. `kt.mjs follow --answers <file.json> --version short` takes the answers: for every page `"ok"` or the words that stopped the reader, and five words with the page that explains them.
+   The reader also asks of every page: who starts this, what do they send, to whom, when, and where does the result end up? A request without a sender and a name without its owner are named like an unknown word.
+2. `kt.mjs follow --answers <file.json> --version short` takes the answers: for every page `"ok"` or the places that stopped the reader, and five words with the page that explains them.
 3. Explain each word where it stands or on an earlier page, or say it in plain words. If the word still stands on its page, write `"fixed": "<id of the page>"` beside it in `follow.json`. The build checks that this page was changed, has the word and does not come later. Is it a word every developer knows? Then `"known": "why"`.
 4. **That there was no room is no reason.** An explanation is worth more than one more fact: take a fact away.
 5. Later changes need no second reading, unless a quarter of the pages is new.
